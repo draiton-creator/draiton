@@ -47,56 +47,58 @@ export function ContentTab() {
   };
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Gestión de Contenido de la Landing Page</CardTitle>
-        <CardDescription>
-          Modifica los textos principales de la página de inicio directamente desde aquí.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSave} className="space-y-8">
-          {/* Hero Section */}
-          <div className="space-y-4 p-4 border rounded-lg">
-            <h3 className="text-lg font-medium">Sección Principal (Hero)</h3>
-            <div className="space-y-2">
-              <Label htmlFor="heroTitle">Título Principal</Label>
-              <Input id="heroTitle" name="heroTitle" defaultValue={initialContent.hero.title} />
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle>Gestión de Contenido de la Landing Page</CardTitle>
+          <CardDescription>
+            Modifica los textos principales de la página de inicio directamente desde aquí.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <form onSubmit={handleSave} className="space-y-8">
+            {/* Hero Section */}
+            <div className="space-y-4 p-4 border rounded-lg">
+              <h3 className="text-lg font-medium">Sección Principal (Hero)</h3>
+              <div className="space-y-2">
+                <Label htmlFor="heroTitle">Título Principal</Label>
+                <Input id="heroTitle" name="heroTitle" defaultValue={initialContent.hero.title} />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="heroSubtitle">Subtítulo</Label>
+                <Textarea id="heroSubtitle" name="heroSubtitle" defaultValue={initialContent.hero.subtitle} rows={3} />
+              </div>
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="heroSubtitle">Subtítulo</Label>
-              <Textarea id="heroSubtitle" name="heroSubtitle" defaultValue={initialContent.hero.subtitle} rows={3} />
+
+            {/* Features Section */}
+            <div className="space-y-4 p-4 border rounded-lg">
+               <h3 className="text-lg font-medium">Sección de Características</h3>
+                <Accordion type="single" collapsible className="w-full">
+                  {initialContent.features.map((feature, index) => (
+                      <AccordionItem value={`item-${index}`} key={index}>
+                          <AccordionTrigger>{feature.title}</AccordionTrigger>
+                          <AccordionContent className="space-y-4">
+                               <div className="space-y-2">
+                                  <Label htmlFor={`featureTitle${index}`}>Título de la Característica</Label>
+                                  <Input id={`featureTitle${index}`} name={`featureTitle${index}`} defaultValue={feature.title} />
+                              </div>
+                              <div className="space-y-2">
+                                  <Label htmlFor={`featureDescription${index}`}>Descripción</Label>
+                                  <Textarea id={`featureDescription${index}`} name={`featureDescription${index}`} defaultValue={feature.description} rows={2} />
+                              </div>
+                          </AccordionContent>
+                      </AccordionItem>
+                  ))}
+              </Accordion>
             </div>
-          </div>
 
-          {/* Features Section */}
-          <div className="space-y-4 p-4 border rounded-lg">
-             <h3 className="text-lg font-medium">Sección de Características</h3>
-              <Accordion type="single" collapsible className="w-full">
-                {initialContent.features.map((feature, index) => (
-                    <AccordionItem value={`item-${index}`} key={index}>
-                        <AccordionTrigger>{feature.title}</AccordionTrigger>
-                        <AccordionContent className="space-y-4">
-                             <div className="space-y-2">
-                                <Label htmlFor={`featureTitle${index}`}>Título de la Característica</Label>
-                                <Input id={`featureTitle${index}`} name={`featureTitle${index}`} defaultValue={feature.title} />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor={`featureDescription${index}`}>Descripción</Label>
-                                <Textarea id={`featureDescription${index}`} name={`featureDescription${index}`} defaultValue={feature.description} rows={2} />
-                            </div>
-                        </AccordionContent>
-                    </AccordionItem>
-                ))}
-            </Accordion>
-          </div>
-
-          <Button type="submit">
-            <Save className="mr-2 h-4 w-4" />
-            Guardar Contenido
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+            <Button type="submit">
+              <Save className="mr-2 h-4 w-4" />
+              Guardar Contenido
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
   );
 }

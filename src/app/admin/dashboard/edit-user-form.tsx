@@ -25,6 +25,11 @@ import { useToast } from '@/hooks/use-toast';
 import type { User, UserRole } from './users-tab';
 import { updateUser } from '@/lib/firebase/admin-actions';
 import { Loader2 } from 'lucide-react';
+import { db } from '@/lib/firebase/config';
+import { collection, query, where, getDocs } from 'firebase/firestore';
+import { logAuditEvent } from '@/lib/admin/audit-logger';
+import { useContext } from 'react';
+import { AuthContext } from '@/context/auth-context';
 
 const userFormSchema = z.object({
   displayName: z.string().min(1, { message: 'El nombre es obligatorio.' }),
@@ -34,8 +39,15 @@ const userFormSchema = z.object({
 
 type UserFormValues = z.infer<typeof userFormSchema>;
 
-export function EditUserForm({ user, onClose }: { user: User, onClose: () => void }) {
+interface EditUserFormProps {
+  user: User;
+  onClose: () => void;
+  addNotification?: (title: string, message: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
+}
+
+export function EditUserForm({ user, onClose, addNotification }: EditUserFormProps) {
   const { toast } = useToast();
+  const { user: adminUser } = useContext(AuthContext);
   const form = useForm<UserFormValues>({
     resolver: zodResolver(userFormSchema),
     defaultValues: {
@@ -45,21 +57,87 @@ export function EditUserForm({ user, onClose }: { user: User, onClose: () => voi
     },
   });
 
-  async function onSubmit(data: UserFormValues) {
+  // Validar si el email ya está en uso por otro usuario
+  const validateEmailUniqueness = async (email: string) => {
+    if (email === user.email) {
+      // Si el email no ha cambiado, no es necesario validar
+      return true;
+    }
+
     try {
-        await updateUser(user.id, data);
-        toast({
-            title: 'Usuario Actualizado',
-            description: `Los datos de ${data.displayName} se han guardado correctamente.`,
-        });
-        onClose();
+      const usersQuery = query(
+        collection(db, 'users'),
+        where('email', '==', email)
+      );
+      const snapshot = await getDocs(usersQuery);
+
+      // Verificar si hay algún usuario con este email que no sea el actual
+      const existingUser = snapshot.docs.find(doc => doc.id !== user.id);
+
+      if (existingUser) {
+        return { email: 'Este correo electrónico ya está en uso por otro usuario.' };
+      }
+
+      return true;
     } catch (error) {
-        console.error("Error al actualizar el usuario:", error);
-        toast({
-            variant: 'destructive',
-            title: 'Error',
-            description: 'No se pudo actualizar el usuario. Inténtalo de nuevo.',
-        });
+      console.error('Error al validar email:', error);
+      return { email: 'Error al validar el correo electrónico. Inténtalo de nuevo.' };
+    }
+  };
+
+  async function onSubmit(data: UserFormValues) {
+    if (!adminUser) {
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'No se pudo identificar al administrador. Por favor, inicia sesión nuevamente.',
+      });
+      return;
+    }
+
+    try {
+      // Validar unicidad del email antes de actualizar
+      const emailValidation = await validateEmailUniqueness(data.email);
+      if (emailValidation !== true) {
+        form.setError('email', { message: emailValidation.email });
+        return;
+      }
+
+      await updateUser(user.id, data);
+
+      // Registrar evento de auditoría
+      await logAuditEvent({
+        action: 'update_user',
+        userId: adminUser.uid,
+        userName: adminUser.displayName || adminUser.email || 'Usuario desconocido',
+        targetUserId: user.id,
+        targetUserName: user.name,
+        details: {
+          updatedFields: {
+            displayName: data.displayName !== user.name ? { old: user.name, new: data.displayName } : undefined,
+            email: data.email !== user.email ? { old: user.email, new: data.email } : undefined,
+            role: data.role !== user.role ? { old: user.role, new: data.role } : undefined,
+          }
+        }
+      });
+
+      toast({
+        title: 'Usuario Actualizado',
+        description: `Los datos de ${data.displayName} se han guardado correctamente.`,
+      });
+
+      if (addNotification) {
+        addNotification('Usuario Actualizado', `Los datos de ${data.displayName} se han guardado correctamente.`, 'success');
+      }
+
+      onClose();
+    } catch (error) {
+      console.error("Error al actualizar el usuario:", error);
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'No se pudo actualizar el usuario. Inténtalo de nuevo.',
+      });
     }
   }
 
@@ -86,7 +164,22 @@ export function EditUserForm({ user, onClose }: { user: User, onClose: () => voi
             <FormItem>
               <FormLabel>Correo Electrónico</FormLabel>
               <FormControl>
-                <Input placeholder="email@example.com" type="email" {...field} />
+                <Input
+                  placeholder="email@example.com"
+                  type="email"
+                  {...field}
+                  onBlur={async () => {
+                    // Validar email cuando el campo pierde el foco
+                    if (field.value !== user.email) {
+                      const emailValidation = await validateEmailUniqueness(field.value);
+                      if (emailValidation !== true) {
+                        form.setError('email', { message: emailValidation.email });
+                      } else {
+                        form.clearErrors('email');
+                      }
+                    }
+                  }}
+                />
               </FormControl>
               <FormMessage />
             </FormItem>

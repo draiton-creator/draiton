@@ -15,9 +15,10 @@ interface EditUserModalProps {
   isOpen: boolean;
   onClose: () => void;
   user: User;
+  addNotification?: (title: string, message: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
 }
 
-export function EditUserModal({ isOpen, onClose, user }: EditUserModalProps) {
+export function EditUserModal({ isOpen, onClose, user, addNotification }: EditUserModalProps) {
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-md max-h-[90vh] flex flex-col">
@@ -29,7 +30,7 @@ export function EditUserModal({ isOpen, onClose, user }: EditUserModalProps) {
         </DialogHeader>
         <div className="flex-1 overflow-y-auto pr-6 -mr-6">
             <div className="py-4 pr-2">
-                <EditUserForm user={user} onClose={onClose} />
+                <EditUserForm user={user} onClose={onClose} addNotification={addNotification} />
             </div>
         </div>
       </DialogContent>
