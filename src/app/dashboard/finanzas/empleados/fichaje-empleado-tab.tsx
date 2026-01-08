@@ -285,13 +285,18 @@ export function FichajeEmpleadoTab() {
         } else if (isStrict && !isWithinWorkHours) {
             clockInDisabled = true;
             clockInWarning = 'Estás fuera de tu horario laboral.';
+        } else if (hasExceededWeeklyHours) {
+            clockInDisabled = true;
+            clockInWarning = 'Has alcanzado tus horas semanales contratadas.';
         }
     }
     
     const clockOutDisabled = !isClockIn || isLoading || isProcessing || isOnBreak;
 
     const contractedHours = currentEmployee?.weeklyHours || 40;
-    
+    const maxWeeklyMinutes = contractedHours * 60;
+    const hasExceededWeeklyHours = weeklyWorkedMinutes >= maxWeeklyMinutes;
+
     const remainingTotalSeconds = Math.max(0, (contractedHours * 60) - weeklyWorkedMinutes) * 60;
     const remainingHours = Math.floor(remainingTotalSeconds / 3600);
     const remainingMinutes = Math.floor((remainingTotalSeconds % 3600) / 60);

@@ -10,7 +10,6 @@ import type { Absence, AbsenceStatus } from '../finanzas/empleados/types';
 import { cn } from '@/lib/utils';
 import { Calendar } from '@/components/ui/calendar';
 import { Loader2, ChevronLeft, ChevronRight, PlusCircle } from 'lucide-react';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { eachDayOfInterval, isValid, format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { useToast } from '@/hooks/use-toast';
@@ -107,7 +106,6 @@ export function EmployeeAbsenceCalendar() {
         return absences.slice(startIndex, startIndex + itemsPerPage);
     }, [absences, currentPage, itemsPerPage]);
 
-
     if (loading) {
         return <div className="flex justify-center py-10"><Loader2 className="h-8 w-8 animate-spin"/></div>
     }
@@ -133,47 +131,32 @@ export function EmployeeAbsenceCalendar() {
                     <CardContent className="flex justify-center">
                         <Calendar
                             mode="single"
-                            className="rounded-md border p-4"
+                            className="rounded-md border p-4 w-full"
                             numberOfMonths={2}
-                            components={{
-                                DayContent: ({ date }) => {
-                                    const dayAbsences = absenceDays.get(date.toDateString());
-                                    const dayElement = (
-                                        <div className="relative w-full h-full flex items-center justify-center">
-                                            <span>{date.getDate()}</span>
-                                            {dayAbsences && dayAbsences.length > 0 && (
-                                                <div className="absolute bottom-1 w-full flex justify-center gap-0.5">
-                                                    {dayAbsences.slice(0, 3).map((absence, index) => (
-                                                        <div key={index} className={`h-1.5 w-1.5 rounded-full ${getAbsenceTypeColor(absence.type)} ${absence.status === 'Pendiente' ? 'opacity-50' : ''}`} />
-                                                    ))}
-                                                </div>
-                                            )}
-                                        </div>
-                                    );
-
-                                    if (dayAbsences && dayAbsences.length > 0) {
-                                        return (
-                                            <Popover>
-                                                <PopoverTrigger asChild>
-                                                    <div className="relative w-full h-full flex items-center justify-center cursor-pointer">{dayElement}</div>
-                                                </PopoverTrigger>
-                                                <PopoverContent className="w-60">
-                                                    <div className="space-y-2">
-                                                        <p className="font-semibold text-sm">Ausencias del día:</p>
-                                                        {dayAbsences.map((absence, index) => (
-                                                            <div key={index} className="flex items-center gap-2">
-                                                                <div className={`h-2 w-2 rounded-full ${getAbsenceTypeColor(absence.type)}`} />
-                                                                <span className="text-sm">{absence.type} ({absence.status})</span>
-                                                            </div>
-                                                        ))}
-                                                    </div>
-                                                </PopoverContent>
-                                            </Popover>
-                                        )
-                                    }
-
-                                    return dayElement;
-                                }
+                            locale={es}
+                            // Añadir estilos personalizados para mejorar la presentación
+                            classNames={{
+                              months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
+                              month: "space-y-4",
+                              caption: "flex justify-between items-center",
+                              caption_label: "text-sm font-medium",
+                              nav: "space-x-1 flex items-center",
+                              nav_button: "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100",
+                              nav_button_previous: "",
+                              nav_button_next: "",
+                              table: "w-full border-collapse",
+                              head_row: "flex",
+                              head_cell: "w-9 font-normal text-[0.8rem]",
+                              row: "flex w-full mt-2",
+                              cell: "h-9 w-9 text-center p-0 relative [&:has([aria-selected])]:bg-accent first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md focus-within:relative focus-within:z-20",
+                              day: "relative h-9 w-9 p-0 text-sm",
+                              day_range_end: "day-range-end",
+                              day_selected: "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground",
+                              day_today: "bg-accent text-accent-foreground",
+                              day_outside: "day-outside text-muted-foreground opacity-50",
+                              day_disabled: "text-muted-foreground opacity-50",
+                              day_range_middle: "aria-selected:bg-accent aria-selected:text-accent-foreground",
+                              day_hidden: "invisible",
                             }}
                         />
                     </CardContent>

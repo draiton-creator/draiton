@@ -12,6 +12,7 @@ import {
   UserPlus,
   Loader2,
   Sparkles,
+  Calendar as CalendarIcon,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -34,6 +35,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover';
 import Link from 'next/link';
 import { useState, useEffect, useContext } from 'react';
 import { AuthContext } from '@/context/auth-context';
@@ -45,10 +51,13 @@ import type { Contact } from './contactos/page';
 import type { Project, ProjectStatus } from './proyectos/page';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid } from 'recharts';
-import { format, subMonths, startOfMonth, endOfMonth, startOfQuarter, endOfQuarter, startOfYear, endOfYear, subDays, getMonth, getYear } from 'date-fns';
+import { format, subMonths, startOfMonth, endOfMonth, startOfQuarter, endOfQuarter, startOfYear, endOfYear, subDays, getMonth, getYear, eachDayOfInterval, isWithinInterval } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { AiAssistantChat } from './ai-assistant-chat';
 import type { Task } from './tareas/types';
+import { Calendar } from '@/components/ui/calendar';
+import { cn } from '@/lib/utils';
+import type { DateRange } from 'react-day-picker';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { EmployeeDashboard } from './employee/employee-dashboard';
 
@@ -60,7 +69,7 @@ type ActivityItem = {
     time: string;
 };
 
-type Period = 'mensual' | 'trimestral' | 'semestral' | 'anual';
+type Period = 'mensual' | 'trimestral' | 'semestral' | 'anual' | 'personalizado';
 
 const initialFinancialChartData = Array.from({ length: 6 }, (_, i) => {
     const d = subMonths(new Date(), 5 - i);
@@ -72,7 +81,8 @@ export default function DashboardPage() {
     const { user, isEmployee } = useContext(AuthContext);
     const [loading, setLoading] = useState(true);
     const [periodo, setPeriodo] = useState<Period>('semestral');
-    
+    const [customDateRange, setCustomDateRange] = useState<DateRange | undefined>(undefined);
+
     // Financial states
     const [income, setIncome] = useState(0);
     const [expenses, setExpenses] = useState(0);
@@ -95,24 +105,31 @@ export default function DashboardPage() {
                 // Determine date range based on selected period
                 const now = new Date();
                 let startDate: Date;
-                let endDate: Date = endOfMonth(now);
+                let endDate: Date;
 
-                switch (periodo) {
-                    case 'mensual':
-                        startDate = startOfMonth(now);
-                        break;
-                    case 'trimestral':
-                        startDate = startOfQuarter(now);
-                        endDate = endOfQuarter(now);
-                        break;
-                    case 'anual':
-                        startDate = startOfYear(now);
-                        endDate = endOfYear(now);
-                        break;
-                    case 'semestral':
-                    default:
-                        startDate = startOfMonth(subMonths(now, 5));
-                        break;
+                if (periodo === 'personalizado' && customDateRange?.from && customDateRange.to) {
+                    startDate = customDateRange.from;
+                    endDate = customDateRange.to;
+                } else {
+                    endDate = endOfMonth(now);
+
+                    switch (periodo) {
+                        case 'mensual':
+                            startDate = startOfMonth(now);
+                            break;
+                        case 'trimestral':
+                            startDate = startOfQuarter(now);
+                            endDate = endOfQuarter(now);
+                            break;
+                        case 'anual':
+                            startDate = startOfYear(now);
+                            endDate = endOfYear(now);
+                            break;
+                        case 'semestral':
+                        default:
+                            startDate = startOfMonth(subMonths(now, 5));
+                            break;
+                    }
                 }
 
                 // Fetch Invoices - CORREGIDO: Ahora incluye todas las facturas que no son borradores.
@@ -139,7 +156,35 @@ export default function DashboardPage() {
                 
                 // Process chart data
                 let chartDataTemplate: { month: string, income: number, expenses: number }[];
-                 if (periodo === 'anual') {
+                if (periodo === 'personalizado' && customDateRange?.from && customDateRange.to) {
+                    // For custom date range, show daily data if range is less than 2 months, otherwise monthly
+                    const daysDiff = Math.ceil(Math.abs((customDateRange.to.getTime() - customDateRange.from.getTime()) / (1000 * 3600 * 24)));
+
+                    if (daysDiff <= 60) { // Less than 2 months - show daily data
+                        const dates = eachDayOfInterval({ start: customDateRange.from, end: customDateRange.to });
+                        chartDataTemplate = dates.map(date => ({
+                            month: format(date, 'dd/MM', { locale: es }),
+                            income: 0,
+                            expenses: 0,
+                        }));
+                    } else { // More than 2 months - show monthly data
+                        const startMonth = new Date(customDateRange.from.getFullYear(), customDateRange.from.getMonth(), 1);
+                        const endMonth = new Date(customDateRange.to.getFullYear(), customDateRange.to.getMonth(), 1);
+
+                        const months = [];
+                        let currentMonth = startMonth;
+                        while (currentMonth <= endMonth) {
+                            months.push(new Date(currentMonth));
+                            currentMonth = new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 1);
+                        }
+
+                        chartDataTemplate = months.map(date => ({
+                            month: format(date, 'MMM', { locale: es }),
+                            income: 0,
+                            expenses: 0,
+                        }));
+                    }
+                } else if (periodo === 'anual') {
                     chartDataTemplate = Array.from({ length: 12 }, (_, i) => ({
                         month: format(new Date(now.getFullYear(), i, 1), 'MMM', { locale: es }),
                         income: 0,
@@ -154,17 +199,38 @@ export default function DashboardPage() {
                     }));
                 }
 
-                 const processFinancialData = (items: (Document | Expense)[], type: 'income' | 'expenses') => {
+                const processFinancialData = (items: (Document | Expense)[], type: 'income' | 'expenses') => {
                     items.forEach(item => {
                         const itemDate = 'fechaEmision' in item ? item.fechaEmision : item.fecha;
-                        const monthStr = format(itemDate, 'MMM', { locale: es }).toLowerCase();
-                        const chartIndex = chartDataTemplate.findIndex(d => d.month.toLowerCase() === monthStr);
-                        if (chartIndex !== -1) {
-                            chartDataTemplate[chartIndex][type] += item.importe || (item as Expense).importe;
+
+                        if (periodo === 'personalizado' && customDateRange?.from && customDateRange.to) {
+                            // For custom date range, we need to handle differently based on the view type
+                            const daysDiff = Math.ceil(Math.abs((customDateRange.to.getTime() - customDateRange.from.getTime()) / (1000 * 3600 * 24)));
+
+                            if (daysDiff <= 60) { // Daily view
+                                const dayStr = format(itemDate, 'dd/MM', { locale: es });
+                                const chartIndex = chartDataTemplate.findIndex(d => d.month === dayStr);
+                                if (chartIndex !== -1) {
+                                    chartDataTemplate[chartIndex][type] += item.importe || (item as Expense).importe;
+                                }
+                            } else { // Monthly view
+                                const monthStr = format(itemDate, 'MMM', { locale: es }).toLowerCase();
+                                const chartIndex = chartDataTemplate.findIndex(d => d.month.toLowerCase() === monthStr);
+                                if (chartIndex !== -1) {
+                                    chartDataTemplate[chartIndex][type] += item.importe || (item as Expense).importe;
+                                }
+                            }
+                        } else {
+                            // Original logic for predefined periods
+                            const monthStr = format(itemDate, 'MMM', { locale: es }).toLowerCase();
+                            const chartIndex = chartDataTemplate.findIndex(d => d.month.toLowerCase() === monthStr);
+                            if (chartIndex !== -1) {
+                                chartDataTemplate[chartIndex][type] += item.importe || (item as Expense).importe;
+                            }
                         }
                     });
                 };
-                
+
                 processFinancialData(periodInvoices, 'income');
                 processFinancialData(periodExpenses, 'expenses');
 
@@ -237,7 +303,7 @@ export default function DashboardPage() {
         };
 
         fetchData();
-    }, [user, periodo, isEmployee]);
+    }, [user, periodo, customDateRange?.from?.toISOString(), customDateRange?.to?.toISOString(), isEmployee]);
 
     if (isEmployee) {
         return <EmployeeDashboard />;
@@ -262,17 +328,95 @@ export default function DashboardPage() {
             <Card>
                 <CardHeader className="flex flex-row items-center justify-between">
                     <CardTitle>Visión Financiera</CardTitle>
-                     <Select value={periodo} onValueChange={(value) => setPeriodo(value as Period)}>
-                        <SelectTrigger className="w-[220px]">
-                            <SelectValue placeholder="Seleccionar periodo" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="mensual">Este Mes</SelectItem>
-                            <SelectItem value="trimestral">Este Trimestre</SelectItem>
-                            <SelectItem value="semestral">Últimos 6 meses</SelectItem>
-                            <SelectItem value="anual">Este Año</SelectItem>
-                        </SelectContent>
-                    </Select>
+                    <div className="flex items-center gap-2">
+                        <Select value={periodo} onValueChange={(value) => setPeriodo(value as Period)}>
+                            <SelectTrigger className="w-[220px]">
+                                <SelectValue placeholder="Seleccionar periodo" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="mensual">Este Mes</SelectItem>
+                                <SelectItem value="trimestral">Este Trimestre</SelectItem>
+                                <SelectItem value="semestral">Últimos 6 meses</SelectItem>
+                                <SelectItem value="anual">Este Año</SelectItem>
+                                <SelectItem value="personalizado">Personalizado</SelectItem>
+                            </SelectContent>
+                        </Select>
+                        {periodo === 'personalizado' && (
+                            <Popover>
+                                <PopoverTrigger asChild>
+                                    <Button variant="outline" className="w-[280px] justify-start text-left font-normal">
+                                        <CalendarIcon className="mr-2 h-4 w-4" />
+                                        {customDateRange?.from ? (
+                                            customDateRange.to ? (
+                                                <>
+                                                    {format(customDateRange.from, "dd MMM yyyy", { locale: es })} - {format(customDateRange.to, "dd MMM yyyy", { locale: es })}
+                                                </>
+                                            ) : (
+                                                format(customDateRange.from, "dd MMM yyyy", { locale: es })
+                                            )
+                                        ) : (
+                                            <span>Selecciona un rango</span>
+                                        )}
+                                    </Button>
+                                </PopoverTrigger>
+                                <PopoverContent className="w-auto p-0" align="end">
+                                    <div className="p-3">
+                                        <Calendar
+                                            initialFocus
+                                            mode="range"
+                                            defaultMonth={customDateRange?.from}
+                                            selected={customDateRange}
+                                            onSelect={setCustomDateRange}
+                                            numberOfMonths={2}
+                                            locale={es}
+                                            // Añadir estilos personalizados para mejorar la presentación
+                                            classNames={{
+                                              months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
+                                              month: "space-y-4",
+                                              caption: "flex justify-between items-center",
+                                              caption_label: "text-sm font-medium",
+                                              nav: "space-x-1 flex items-center",
+                                              nav_button: "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100",
+                                              nav_button_previous: "",
+                                              nav_button_next: "",
+                                              table: "w-full border-collapse",
+                                              head_row: "flex",
+                                              head_cell: "w-9 font-normal text-[0.8rem]",
+                                              row: "flex w-full mt-2",
+                                              cell: "h-9 w-9 text-center p-0 relative [&:has([aria-selected])]:bg-accent first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md focus-within:relative focus-within:z-20",
+                                              day: "relative h-9 w-9 p-0 text-sm",
+                                              day_range_end: "day-range-end",
+                                              day_selected: "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground",
+                                              day_today: "bg-accent text-accent-foreground",
+                                              day_outside: "day-outside text-muted-foreground opacity-50",
+                                              day_disabled: "text-muted-foreground opacity-50",
+                                              day_range_middle: "aria-selected:bg-accent aria-selected:text-accent-foreground",
+                                              day_hidden: "invisible",
+                                            }}
+                                        />
+                                        <div className="p-3 border-t">
+                                            <Button
+                                                variant="outline"
+                                                className="w-full"
+                                                onClick={() => {
+                                                    // Forzar actualización de datos cuando se selecciona un rango personalizado
+                                                    if (customDateRange?.from && customDateRange.to) {
+                                                        // Actualizar el periodo a personalizado si no lo está ya
+                                                        if (periodo !== 'personalizado') {
+                                                            setPeriodo('personalizado');
+                                                        }
+                                                        // El efecto ya se encargará de actualizar los datos
+                                                    }
+                                                }}
+                                            >
+                                                Aplicar Fechas
+                                            </Button>
+                                        </div>
+                                    </div>
+                                </PopoverContent>
+                            </Popover>
+                        )}
+                    </div>
                 </CardHeader>
                 <CardContent className="space-y-6">
                      {loading ? (

@@ -5,19 +5,23 @@ import { useState, useEffect, useContext } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, PieChart, Pie, Cell, Tooltip, LabelList } from 'recharts';
-import { TrendingUp, Landmark, Percent, Scale, Loader2, FileText } from 'lucide-react';
+import { TrendingUp, Landmark, Percent, Scale, Loader2, FileText, Calendar as CalendarIcon } from 'lucide-react';
 import { AuthContext } from '@/context/auth-context';
 import { db } from '@/lib/firebase/config';
 import { collection, query, where, onSnapshot, Timestamp } from 'firebase/firestore';
 import type { Document } from '../../documentos/page';
 import type { Expense } from '../../gastos/page';
-import { format, subMonths, startOfMonth, endOfMonth, startOfQuarter, endOfQuarter, startOfYear, endOfYear, eachMonthOfInterval } from 'date-fns';
+import { format, subMonths, startOfMonth, endOfMonth, startOfQuarter, endOfQuarter, startOfYear, endOfYear, eachMonthOfInterval, eachDayOfInterval, isWithinInterval } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Button } from '@/components/ui/button';
 import { FinancialReportModal } from './financial-report-modal';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { cn } from '@/lib/utils';
+import type { DateRange } from 'react-day-picker';
 
-type Period = 'mensual' | 'trimestral' | 'anual';
+type Period = 'mensual' | 'trimestral' | 'anual' | 'personalizado';
 type ReportType = 'p&g' | 'balance' | 'cashflow';
 
 const chartConfig = {
@@ -32,6 +36,7 @@ export default function VisionGeneralFinanzasPage() {
     const { user } = useContext(AuthContext);
     const [loading, setLoading] = useState(true);
     const [periodo, setPeriodo] = useState<Period>('trimestral');
+    const [customDateRange, setCustomDateRange] = useState<DateRange | undefined>(undefined);
     
     // Financial states
     const [netProfit, setNetProfit] = useState(0);
@@ -55,29 +60,39 @@ export default function VisionGeneralFinanzasPage() {
 
         const now = new Date();
         let startDate: Date;
-        let endDate: Date = endOfMonth(now);
+        let endDate: Date;
         let chartMonths = 6;
 
-        switch (periodo) {
-            case 'mensual':
-                startDate = startOfMonth(now);
-                chartMonths = 1;
-                break;
-            case 'trimestral':
-                startDate = startOfQuarter(now);
-                endDate = endOfQuarter(now);
-                chartMonths = 3;
-                break;
-            case 'anual':
-                startDate = startOfYear(now);
-                endDate = endOfYear(now);
-                chartMonths = 12;
-                break;
-            default:
-                startDate = startOfQuarter(now);
-                endDate = endOfQuarter(now);
-                chartMonths = 3;
-                break;
+        if (periodo === 'personalizado' && customDateRange?.from && customDateRange.to) {
+            startDate = customDateRange.from;
+            endDate = customDateRange.to;
+            // Calcular el número de meses para el gráfico según el rango de fechas
+            const monthsDiff = Math.ceil(Math.abs((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24 * 30)));
+            chartMonths = Math.max(1, monthsDiff);
+        } else {
+            endDate = endOfMonth(now);
+
+            switch (periodo) {
+                case 'mensual':
+                    startDate = startOfMonth(now);
+                    chartMonths = 1;
+                    break;
+                case 'trimestral':
+                    startDate = startOfQuarter(now);
+                    endDate = endOfQuarter(now);
+                    chartMonths = 3;
+                    break;
+                case 'anual':
+                    startDate = startOfYear(now);
+                    endDate = endOfYear(now);
+                    chartMonths = 12;
+                    break;
+                default:
+                    startDate = startOfQuarter(now);
+                    endDate = endOfQuarter(now);
+                    chartMonths = 3;
+                    break;
+            }
         }
 
         const invoicesQuery = query(collection(db, 'invoices'), where('ownerId', '==', user.uid));
@@ -142,7 +157,7 @@ export default function VisionGeneralFinanzasPage() {
 
         return () => unsubscribeInvoices();
 
-    }, [user, periodo]);
+    }, [user, periodo, customDateRange ? `${customDateRange.from?.toISOString()}-${customDateRange.to?.toISOString()}` : undefined]);
 
     const handleOpenReport = (reportType: ReportType) => {
         setSelectedReport(reportType);
@@ -172,16 +187,93 @@ export default function VisionGeneralFinanzasPage() {
                 Tu centro de mando para la salud económica de tu negocio.
             </p>
         </div>
-        <Select value={periodo} onValueChange={(value) => setPeriodo(value as Period)}>
-            <SelectTrigger className="w-full sm:w-[180px]">
-                <SelectValue placeholder="Seleccionar Periodo" />
+        <div className="flex items-center gap-2">
+          <Select value={periodo} onValueChange={(value) => setPeriodo(value as Period)}>
+            <SelectTrigger className="w-[180px]">
+              <SelectValue placeholder="Seleccionar Periodo" />
             </SelectTrigger>
             <SelectContent>
-                <SelectItem value="mensual">Este Mes</SelectItem>
-                <SelectItem value="trimestral">Este Trimestre</SelectItem>
-                <SelectItem value="anual">Este Año</SelectItem>
+              <SelectItem value="mensual">Este Mes</SelectItem>
+              <SelectItem value="trimestral">Este Trimestre</SelectItem>
+              <SelectItem value="anual">Este Año</SelectItem>
+              <SelectItem value="personalizado">Personalizado</SelectItem>
             </SelectContent>
-        </Select>
+          </Select>
+          {periodo === 'personalizado' && (
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button variant="outline" className="w-[280px] justify-start text-left font-normal">
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {customDateRange?.from ? (
+                    customDateRange.to ? (
+                      <>
+                        {format(customDateRange.from, "dd MMM yyyy", { locale: es })} - {format(customDateRange.to, "dd MMM yyyy", { locale: es })}
+                      </>
+                    ) : (
+                      format(customDateRange.from, "dd MMM yyyy", { locale: es })
+                    )
+                  ) : (
+                    <span>Selecciona un rango</span>
+                  )}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="end">
+                <div className="p-3">
+                  <Calendar
+                    initialFocus
+                    mode="range"
+                    defaultMonth={customDateRange?.from}
+                    selected={customDateRange}
+                    onSelect={setCustomDateRange}
+                    numberOfMonths={2}
+                    locale={es}
+                    // Añadir estilos personalizados para mejorar la presentación
+                    classNames={{
+                      months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
+                      month: "space-y-4",
+                      caption: "flex justify-between items-center",
+                      caption_label: "text-sm font-medium",
+                      nav: "space-x-1 flex items-center",
+                      nav_button: "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100",
+                      nav_button_previous: "",
+                      nav_button_next: "",
+                      table: "w-full border-collapse",
+                      head_row: "flex",
+                      head_cell: "w-9 font-normal text-[0.8rem]",
+                      row: "flex w-full mt-2",
+                      cell: "h-9 w-9 text-center p-0 relative [&:has([aria-selected])]:bg-accent first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md focus-within:relative focus-within:z-20",
+                      day: "relative h-9 w-9 p-0 text-sm",
+                      day_range_end: "day-range-end",
+                      day_selected: "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground",
+                      day_today: "bg-accent text-accent-foreground",
+                      day_outside: "day-outside text-muted-foreground opacity-50",
+                      day_disabled: "text-muted-foreground opacity-50",
+                      day_range_middle: "aria-selected:bg-accent aria-selected:text-accent-foreground",
+                      day_hidden: "invisible",
+                    }}
+                  />
+                  <div className="p-3 border-t">
+                    <Button
+                      variant="outline"
+                      className="w-full"
+                      onClick={() => {
+                        // Forzar actualización de datos cuando se seleccionan fechas personalizadas
+                        if (customDateRange?.from && customDateRange.to) {
+                          // Asegurarse de que el periodo esté en modo personalizado
+                          if (periodo !== 'personalizado') {
+                            setPeriodo('personalizado');
+                          }
+                        }
+                      }}
+                    >
+                      Aplicar Fechas
+                    </Button>
+                  </div>
+                </div>
+              </PopoverContent>
+            </Popover>
+          )}
+        </div>
       </div>
       
       <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">

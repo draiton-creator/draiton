@@ -71,10 +71,11 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
   const [iban, setIban] = useState(document.iban || '');
   const [saveIban, setSaveIban] = useState(false);
   
-  const [isSaving, setIsLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
   
-  const [isVerifactu, setIsVerifactu] = useState(false);
+  const [isVerifactu, setIsVerifactu] = useState(!!document.verifactuStatus || document.estado === 'Emitido');
+  const isReadOnly = !!document.verifactuStatus || document.estado === 'Emitido';
   const [showVerifactuAlert, setShowVerifactuAlert] = useState(false);
   const [showVerifactuSubmitConfirm, setShowVerifactuSubmitConfirm] = useState(false);
 
@@ -205,20 +206,45 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
         await updateDoc(userDocRef, { 'company.terminos': terminos });
     }
 
-    const result = await updateDocumentAction(document.id, documentData);
+    // Si el documento ya ha sido emitido con verifactu, solo se puede actualizar el estado
+    if (isReadOnly) {
+      // Solo actualizar el estado
+      const statusOnlyData: Partial<Document> = {
+        estado: status,
+      };
 
-    if (result.success) {
-      toast({
-        title: 'Documento Actualizado',
-        description: `El documento ${docNumber} se ha actualizado correctamente.`,
-      });
-      onClose();
+      const result = await updateDocumentAction(document.id, statusOnlyData);
+
+      if (result.success) {
+        toast({
+          title: 'Estado Actualizado',
+          description: `El estado del documento se ha actualizado a ${status}.`,
+        });
+        onClose();
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Error al actualizar',
+          description: result.error,
+        });
+      }
     } else {
-      toast({
-        variant: 'destructive',
-        title: 'Error al actualizar',
-        description: result.error,
-      });
+      // Actualizar todos los datos del documento
+      const result = await updateDocumentAction(document.id, documentData);
+
+      if (result.success) {
+        toast({
+          title: 'Documento Actualizado',
+          description: `El documento ${docNumber} se ha actualizado correctamente.`,
+        });
+        onClose();
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Error al actualizar',
+          description: result.error,
+        });
+      }
     }
     
     setShowVerifactuSubmitConfirm(false);
@@ -276,7 +302,7 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
       </AlertDialog>
     <form onSubmit={handleSubmit} className="space-y-4 text-sm">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
-            <Select value={docType} onValueChange={(value) => setDocType(value as DocumentType)}>
+            <Select value={docType} onValueChange={(value) => setDocType(value as DocumentType)} disabled={isReadOnly}>
                 <SelectTrigger>
                     <SelectValue placeholder="Seleccionar tipo de documento" />
                 </SelectTrigger>
@@ -294,7 +320,7 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
                     Veri*factu
                 </Label>
             </div>
-             <Input value={docNumber} onChange={e => setDocNumber(e.target.value)} className="font-mono text-right" />
+             <Input value={docNumber} onChange={e => setDocNumber(e.target.value)} className="font-mono text-right" disabled={isReadOnly} />
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -323,17 +349,17 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
                     <div className="grid grid-cols-2 gap-2">
                         <div className="space-y-2">
                             <Label>Email</Label>
-                            <Input value={emisorEmail} onChange={e => setEmisorEmail(e.target.value)} />
+                            <Input value={emisorEmail} onChange={e => setEmisorEmail(e.target.value)} disabled={isReadOnly} />
                              <div className="flex items-center space-x-2">
-                                <Checkbox id="show-emisor-email" checked={showEmisorEmail} onCheckedChange={(checked) => setShowEmisorEmail(checked as boolean)} />
+                                <Checkbox id="show-emisor-email" checked={showEmisorEmail} onCheckedChange={(checked) => setShowEmisorEmail(checked as boolean)} disabled={isReadOnly} />
                                 <Label htmlFor="show-emisor-email" className="text-xs text-muted-foreground font-normal">Mostrar en PDF</Label>
                             </div>
                         </div>
                         <div className="space-y-2">
                             <Label>Teléfono</Label>
-                            <Input value={emisorPhone} onChange={e => setEmisorPhone(e.target.value)} />
+                            <Input value={emisorPhone} onChange={e => setEmisorPhone(e.target.value)} disabled={isReadOnly} />
                             <div className="flex items-center space-x-2">
-                                <Checkbox id="show-emisor-phone" checked={showEmisorPhone} onCheckedChange={(checked) => setShowEmisorPhone(checked as boolean)} />
+                                <Checkbox id="show-emisor-phone" checked={showEmisorPhone} onCheckedChange={(checked) => setShowEmisorPhone(checked as boolean)} disabled={isReadOnly} />
                                 <Label htmlFor="show-emisor-phone" className="text-xs text-muted-foreground font-normal">Mostrar en PDF</Label>
                             </div>
                         </div>
@@ -347,44 +373,44 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
                 <CardContent className="space-y-2">
                      <div>
                         <Label>Nombre Cliente</Label>
-                        <Input placeholder="Nombre del Cliente" value={clientName} onChange={e => setClientName(e.target.value)} />
+                        <Input placeholder="Nombre del Cliente" value={clientName} onChange={e => setClientName(e.target.value)} disabled={isReadOnly} />
                     </div>
                      <div>
                         <Label>CIF/NIF Cliente</Label>
-                        <Input placeholder="CIF/NIF del Cliente" value={clientCif} onChange={e => setClientCif(e.target.value)}/>
+                        <Input placeholder="CIF/NIF del Cliente" value={clientCif} onChange={e => setClientCif(e.target.value)} disabled={isReadOnly}/>
                     </div>
                     <div className="space-y-2">
                         <Label>Dirección Cliente</Label>
                         <div className="space-y-2 rounded-md border p-4">
-                            <Input placeholder="Línea 1 de la dirección" value={clientAddress.addressLine1 || ''} onChange={e => setClientAddress(prev => ({...prev, addressLine1: e.target.value}))} />
-                            <Input placeholder="Línea 2 (Opcional)" value={clientAddress.addressLine2 || ''} onChange={e => setClientAddress(prev => ({...prev, addressLine2: e.target.value}))} />
+                            <Input placeholder="Línea 1 de la dirección" value={clientAddress.addressLine1 || ''} onChange={e => setClientAddress(prev => ({...prev, addressLine1: e.target.value}))} disabled={isReadOnly} />
+                            <Input placeholder="Línea 2 (Opcional)" value={clientAddress.addressLine2 || ''} onChange={e => setClientAddress(prev => ({...prev, addressLine2: e.target.value}))} disabled={isReadOnly} />
                             <div className="grid grid-cols-2 gap-2">
-                                <Input placeholder="Ciudad" value={clientAddress.city || ''} onChange={e => setClientAddress(prev => ({...prev, city: e.target.value}))} />
-                                <Input placeholder="Código Postal" value={clientAddress.postalCode || ''} onChange={e => setClientAddress(prev => ({...prev, postalCode: e.target.value}))} />
+                                <Input placeholder="Ciudad" value={clientAddress.city || ''} onChange={e => setClientAddress(prev => ({...prev, city: e.target.value}))} disabled={isReadOnly} />
+                                <Input placeholder="Código Postal" value={clientAddress.postalCode || ''} onChange={e => setClientAddress(prev => ({...prev, postalCode: e.target.value}))} disabled={isReadOnly} />
                             </div>
-                             <Select value={clientAddress.province || ''} onValueChange={value => setClientAddress(prev => ({...prev, province: value}))}>
+                             <Select value={clientAddress.province || ''} onValueChange={value => setClientAddress(prev => ({...prev, province: value}))} disabled={isReadOnly}>
                                 <SelectTrigger><SelectValue placeholder="Provincia" /></SelectTrigger>
                                 <SelectContent>
                                     {provincias.provincias.map(p => <SelectItem key={p.codigo} value={p.nombre}>{p.nombre}</SelectItem>)}
                                 </SelectContent>
                             </Select>
-                            <Input placeholder="País" value={clientAddress.country || 'España'} onChange={e => setClientAddress(prev => ({...prev, country: e.target.value}))} />
+                            <Input placeholder="País" value={clientAddress.country || 'España'} onChange={e => setClientAddress(prev => ({...prev, country: e.target.value}))} disabled={isReadOnly} />
                         </div>
                     </div>
                     <div className="grid grid-cols-2 gap-2">
                         <div className="space-y-2">
                             <Label>Email</Label>
-                            <Input placeholder="Email del cliente" value={clientEmail} onChange={e => setClientEmail(e.target.value)}/>
+                            <Input placeholder="Email del cliente" value={clientEmail} onChange={e => setClientEmail(e.target.value)} disabled={isReadOnly}/>
                              <div className="flex items-center space-x-2">
-                                <Checkbox id="show-email" checked={showClientEmail} onCheckedChange={(checked) => setShowClientEmail(checked as boolean)} />
+                                <Checkbox id="show-email" checked={showClientEmail} onCheckedChange={(checked) => setShowClientEmail(checked as boolean)} disabled={isReadOnly} />
                                 <Label htmlFor="show-email" className="text-xs text-muted-foreground font-normal">Mostrar en PDF</Label>
                             </div>
                         </div>
                         <div className="space-y-2">
                             <Label>Teléfono</Label>
-                            <Input placeholder="Teléfono del cliente" value={clientPhone} onChange={e => setClientPhone(e.target.value)}/>
+                            <Input placeholder="Teléfono del cliente" value={clientPhone} onChange={e => setClientPhone(e.target.value)} disabled={isReadOnly}/>
                              <div className="flex items-center space-x-2">
-                                <Checkbox id="show-phone" checked={showClientPhone} onCheckedChange={(checked) => setShowClientPhone(checked as boolean)} />
+                                <Checkbox id="show-phone" checked={showClientPhone} onCheckedChange={(checked) => setShowClientPhone(checked as boolean)} disabled={isReadOnly} />
                                 <Label htmlFor="show-phone" className="text-xs text-muted-foreground font-normal">Mostrar en PDF</Label>
                             </div>
                         </div>
@@ -398,7 +424,7 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
                 <Label>Fecha Emisión</Label>
                 <Popover>
                     <PopoverTrigger asChild>
-                        <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !emissionDate && "text-muted-foreground")}>
+                        <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !emissionDate && "text-muted-foreground")} disabled={isReadOnly}>
                             <CalendarIcon className="mr-2 h-4 w-4" />
                             {emissionDate ? format(emissionDate, "PPP", {locale: es}) : <span>Elige una fecha</span>}
                         </Button>
@@ -407,7 +433,7 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
                        <Calendar
                          mode="single"
                          selected={emissionDate}
-                         onSelect={setEmissionDate}
+                         onSelect={isReadOnly ? undefined : setEmissionDate}
                          initialFocus
                          fromDate={new Date(2024, 9, 28)} // Fecha mínima permitida según Verifactu
                          toDate={new Date(2028, 11, 31)} // Fecha máxima: diciembre 2028
@@ -415,6 +441,30 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
                          fromYear={2024}
                          toYear={2028}
                          locale={es}
+                         // Añadir estilos personalizados para mejorar la presentación
+                         classNames={{
+                           months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
+                           month: "space-y-4",
+                           caption: "flex justify-between items-center",
+                           caption_label: "text-sm font-medium",
+                           nav: "space-x-1 flex items-center",
+                           nav_button: isReadOnly ? "h-7 w-7 bg-transparent p-0 opacity-30 cursor-not-allowed" : "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100",
+                           nav_button_previous: "",
+                           nav_button_next: "",
+                           table: "w-full border-collapse",
+                           head_row: "flex",
+                           head_cell: "w-9 font-normal text-[0.8rem]",
+                           row: "flex w-full mt-2",
+                           cell: "h-9 w-9 text-center p-0 relative [&:has([aria-selected])]:bg-accent first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md focus-within:relative focus-within:z-20",
+                           day: "relative h-9 w-9 p-0 text-sm",
+                           day_range_end: "day-range-end",
+                           day_selected: isReadOnly ? "bg-muted text-muted-foreground hover:bg-muted hover:text-muted-foreground" : "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground",
+                           day_today: isReadOnly ? "bg-muted text-muted-foreground" : "bg-accent text-accent-foreground",
+                           day_outside: isReadOnly ? "day-outside text-muted-foreground opacity-30" : "day-outside text-muted-foreground opacity-50",
+                           day_disabled: isReadOnly ? "text-muted-foreground opacity-30" : "text-muted-foreground opacity-50",
+                           day_range_middle: isReadOnly ? "aria-selected:bg-muted aria-selected:text-muted-foreground" : "aria-selected:bg-accent aria-selected:text-accent-foreground",
+                           day_hidden: "invisible",
+                         }}
                        />
                     </PopoverContent>
                 </Popover>
@@ -423,7 +473,7 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
                 <Label>Fecha Vencimiento</Label>
                 <Popover>
                     <PopoverTrigger asChild>
-                       <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !dueDate && "text-muted-foreground")}>
+                       <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !dueDate && "text-muted-foreground")} disabled={isReadOnly}>
                             <CalendarIcon className="mr-2 h-4 w-4" />
                             {dueDate ? format(dueDate, "PPP", {locale: es}) : <span>Elige una fecha</span>}
                         </Button>
@@ -432,7 +482,7 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
                        <Calendar
                          mode="single"
                          selected={dueDate}
-                         onSelect={setDueDate}
+                         onSelect={isReadOnly ? undefined : setDueDate}
                          initialFocus
                          fromDate={new Date(2024, 9, 28)} // Fecha mínima permitida según Verifactu
                          toDate={new Date(2028, 11, 31)} // Fecha máxima: diciembre 2028
@@ -440,6 +490,30 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
                          fromYear={2024}
                          toYear={2028}
                          locale={es}
+                         // Añadir estilos personalizados para mejorar la presentación
+                         classNames={{
+                           months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
+                           month: "space-y-4",
+                           caption: "flex justify-between items-center",
+                           caption_label: "text-sm font-medium",
+                           nav: "space-x-1 flex items-center",
+                           nav_button: isReadOnly ? "h-7 w-7 bg-transparent p-0 opacity-30 cursor-not-allowed" : "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100",
+                           nav_button_previous: "",
+                           nav_button_next: "",
+                           table: "w-full border-collapse",
+                           head_row: "flex",
+                           head_cell: "w-9 font-normal text-[0.8rem]",
+                           row: "flex w-full mt-2",
+                           cell: "h-9 w-9 text-center p-0 relative [&:has([aria-selected])]:bg-accent first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md focus-within:relative focus-within:z-20",
+                           day: "relative h-9 w-9 p-0 text-sm",
+                           day_range_end: "day-range-end",
+                           day_selected: isReadOnly ? "bg-muted text-muted-foreground hover:bg-muted hover:text-muted-foreground" : "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground",
+                           day_today: isReadOnly ? "bg-muted text-muted-foreground" : "bg-accent text-accent-foreground",
+                           day_outside: isReadOnly ? "day-outside text-muted-foreground opacity-30" : "day-outside text-muted-foreground opacity-50",
+                           day_disabled: isReadOnly ? "text-muted-foreground opacity-30" : "text-muted-foreground opacity-50",
+                           day_range_middle: isReadOnly ? "aria-selected:bg-muted aria-selected:text-muted-foreground" : "aria-selected:bg-accent aria-selected:text-accent-foreground",
+                           day_hidden: "invisible",
+                         }}
                        />
                     </PopoverContent>
                 </Popover>
@@ -462,9 +536,9 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
                     </div>
                     {lineItems.map((item) => (
                         <div key={item.id} className="grid grid-cols-1 md:grid-cols-[1fr_80px_120px_120px_120px_40px] gap-2 items-start border-b pb-2">
-                            <Textarea placeholder="Descripción del servicio/producto" value={item.description} onChange={(e) => handleLineItemChange(item.id, 'description', e.target.value)} rows={1} className="md:h-10" />
-                             <Input type="number" value={item.quantity} onChange={(e) => handleLineItemChange(item.id, 'quantity', Number(e.target.value))} className="text-right" min="0"/>
-                            <Select value={item.unit} onValueChange={(value) => handleLineItemChange(item.id, 'unit', value)}>
+                            <Textarea placeholder="Descripción del servicio/producto" value={item.description} onChange={(e) => handleLineItemChange(item.id, 'description', e.target.value)} rows={1} className="md:h-10" disabled={isReadOnly} />
+                             <Input type="number" value={item.quantity} onChange={(e) => handleLineItemChange(item.id, 'quantity', Number(e.target.value))} className="text-right" min="0" disabled={isReadOnly}/>
+                            <Select value={item.unit} onValueChange={(value) => handleLineItemChange(item.id, 'unit', value)} disabled={isReadOnly}>
                                 <SelectTrigger className="text-xs">
                                     <SelectValue />
                                 </SelectTrigger>
@@ -472,15 +546,15 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
                                     {units.map(u => <SelectItem key={u} value={u} className="capitalize text-xs">{u}</SelectItem>)}
                                 </SelectContent>
                             </Select>
-                            <Input type="number" value={item.unitPrice} onChange={(e) => handleLineItemChange(item.id, 'unitPrice', Number(e.target.value))} className="text-right" min="0" step="0.01"/>
+                            <Input type="number" value={item.unitPrice} onChange={(e) => handleLineItemChange(item.id, 'unitPrice', Number(e.target.value))} className="text-right" min="0" step="0.01" disabled={isReadOnly}/>
                             <Input value={item.total.toFixed(2)} readOnly className="text-right bg-muted" />
-                            <Button type="button" variant="ghost" size="icon" className="text-destructive h-10 w-10" onClick={() => handleRemoveLine(item.id)}>
+                            <Button type="button" variant="ghost" size="icon" className="text-destructive h-10 w-10" onClick={() => handleRemoveLine(item.id)} disabled={isReadOnly}>
                                 <Trash2 className="h-4 w-4" />
                             </Button>
                         </div>
                     ))}
                 </div>
-                 <Button type="button" variant="outline" size="sm" onClick={handleAddLine} className="mt-4">
+                 <Button type="button" variant="outline" size="sm" onClick={handleAddLine} className="mt-4" disabled={isReadOnly}>
                     <PlusCircle className="mr-2 h-4 w-4" />
                     Añadir Línea
                 </Button>
@@ -496,11 +570,11 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
                     </div>
                     <div>
                          <Label>Tasa Impuesto (%)</Label>
-                         <Input type="number" value={taxRate} onChange={(e) => setTaxRate(Number(e.target.value))} />
+                         <Input type="number" value={taxRate} onChange={(e) => setTaxRate(Number(e.target.value))} disabled={isReadOnly} />
                     </div>
                 </div>
                 <div className="flex items-center space-x-2 pt-2">
-                    <Switch id="irpf-switch" checked={applyIrpf} onCheckedChange={setApplyIrpf} />
+                    <Switch id="irpf-switch" checked={applyIrpf} onCheckedChange={setApplyIrpf} disabled={isReadOnly} />
                     <Label htmlFor="irpf-switch">Aplicar retención IRPF (15%)</Label>
                 </div>
                 <Collapsible>
@@ -514,10 +588,10 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
                     <CollapsibleContent className="mt-2 space-y-4 border-t pt-4">
                         <div className="space-y-2">
                             <Label htmlFor="terms" className="text-muted-foreground">Términos y condiciones (Opcional)</Label>
-                            <Textarea id="terms" placeholder="Añade información sobre el acuerdo legal con tu cliente." value={terminos} onChange={e => setTerminos(e.target.value)} />
+                            <Textarea id="terms" placeholder="Añade información sobre el acuerdo legal con tu cliente." value={terminos} onChange={e => setTerminos(e.target.value)} disabled={isReadOnly} />
                         </div>
                         <div className="flex items-center space-x-2">
-                            <Switch id="save-terms" checked={saveTerminos} onCheckedChange={setSaveTerminos}/>
+                            <Switch id="save-terms" checked={saveTerminos} onCheckedChange={setSaveTerminos} disabled={isReadOnly}/>
                             <Label htmlFor="save-terms" className="text-xs text-muted-foreground">Establecer como términos y condiciones predeterminados</Label>
                         </div>
                     </CollapsibleContent>
@@ -533,10 +607,10 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
                     <CollapsibleContent className="mt-2 space-y-4 border-t pt-4">
                         <div className="space-y-2">
                             <Label htmlFor="iban" className="text-muted-foreground">Número de cuenta (IBAN)</Label>
-                            <Input id="iban" placeholder="ES00 0000 0000 0000 0000 0000" value={iban} onChange={e => setIban(e.target.value)} />
+                            <Input id="iban" placeholder="ES00 0000 0000 0000 0000 0000" value={iban} onChange={e => setIban(e.target.value)} disabled={isReadOnly} />
                         </div>
                         <div className="flex items-center space-x-2">
-                            <Switch id="save-iban" checked={saveIban} onCheckedChange={setSaveIban}/>
+                            <Switch id="save-iban" checked={saveIban} onCheckedChange={setSaveIban} disabled={isReadOnly}/>
                             <Label htmlFor="save-iban" className="text-xs text-muted-foreground">Establecer como forma de pago predeterminada</Label>
                         </div>
                     </CollapsibleContent>
