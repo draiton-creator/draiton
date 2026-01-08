@@ -14,7 +14,7 @@ import { nanoid } from 'nanoid';
 import { Copy, Check, ExternalLink, KeyRound, Save, Loader2 } from 'lucide-react';
 import Link from 'next/link';
 import { Input } from '@/components/ui/input';
-import { updateEmployeePasswordAction } from '@/lib/firebase/admin-actions';
+import { assignTemporaryPasswordToEmployee } from '@/lib/firebase/admin-actions';
 import { Separator } from '@/components/ui/separator';
 
 interface EmployeePortalCardProps {
@@ -69,17 +69,16 @@ export function EmployeePortalCard({ employee }: EmployeePortalCardProps) {
   };
 
   const handleChangePassword = () => {
-    if (newPassword.length < 6) {
-        toast({ variant: 'destructive', title: 'Contraseña no válida', description: 'La contraseña debe tener al menos 6 caracteres.' });
-        return;
-    }
     startPasswordTransition(async () => {
-        const result = await updateEmployeePasswordAction(employee.id, newPassword);
-        if (result.success) {
-            toast({ title: 'Contraseña actualizada', description: 'Se ha cambiado la contraseña del empleado.' });
-            setNewPassword('');
+        const result = await assignTemporaryPasswordToEmployee(employee.id);
+        if (result.success && result.tempPassword) {
+            toast({
+                title: 'Contraseña temporal generada',
+                description: `La nueva contraseña temporal es: ${result.tempPassword}. El empleado deberá cambiarla en su primer inicio de sesión.`
+            });
+            setNewPassword(result.tempPassword); // Display the generated password
         } else {
-            toast({ variant: 'destructive', title: 'Error', description: result.error });
+            toast({ variant: 'destructive', title: 'Error', description: result.error || 'No se pudo generar la contraseña temporal.' });
         }
     });
   }
@@ -152,11 +151,12 @@ export function EmployeePortalCard({ employee }: EmployeePortalCardProps) {
                     type="password"
                     value={newPassword}
                     onChange={(e) => setNewPassword(e.target.value)}
-                    placeholder="Nueva contraseña (mín. 6 caracteres)"
+                    placeholder="Contraseña temporal generada por la empresa"
+                    readOnly
                 />
-                 <Button onClick={handleChangePassword} disabled={isUpdatingPassword || newPassword.length < 6}>
+                 <Button onClick={handleChangePassword} disabled={isUpdatingPassword}>
                     {isUpdatingPassword ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : <Save className="mr-2 h-4 w-4"/>}
-                    Cambiar
+                    Generar Contraseña
                  </Button>
              </div>
         </div>

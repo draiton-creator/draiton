@@ -13,4 +13,4 @@ if (!admin.apps.length) {
 
 const adminDb = admin.firestore();
 
-export { adminDb };
+export { adminDb, admin };

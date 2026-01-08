@@ -99,9 +99,9 @@ export default function VisionGeneralFinanzasPage() {
         const unsubscribeInvoices = onSnapshot(invoicesQuery, (snapshot) => {
             const allInvoices = snapshot.docs.map(doc => ({...doc.data(), id: doc.id, fechaEmision: (doc.data().fechaEmision as Timestamp).toDate()}) as Document & { id: string });
             
-            const periodInvoices = allInvoices.filter(inv => inv.fechaEmision >= startDate && inv.fechaEmision <= endDate);
-            
-            const totalPaidInPeriod = periodInvoices.filter(i => i.estado === 'Pagado').reduce((sum, i) => sum + i.subtotal, 0);
+            const periodInvoices = allInvoices.filter(inv => inv.fechaEmision >= startDate && inv.fechaEmision <= endDate && inv.estado !== 'Borrador');
+
+            const totalPaidInPeriod = periodInvoices.reduce((sum, i) => sum + i.importe, 0);
             
             const totalPending = allInvoices.filter(i => i.estado === 'Pendiente' || i.estado === 'Enviado' || i.estado === 'Emitido').reduce((sum, i) => sum + i.importe, 0);
             setPendingInvoices(totalPending);
@@ -134,10 +134,10 @@ export default function VisionGeneralFinanzasPage() {
                 }));
 
                 allInvoices.forEach(inv => {
-                    if (inv.fechaEmision >= chartStartDate && inv.fechaEmision <= chartEndDate && inv.estado === 'Pagado') {
+                    if (inv.fechaEmision >= chartStartDate && inv.fechaEmision <= chartEndDate && inv.estado !== 'Borrador') {
                         const monthStr = format(inv.fechaEmision, 'MMM', { locale: es });
                         const monthData = monthlyData.find(m => m.month === monthStr);
-                        if(monthData) monthData.income += inv.subtotal;
+                        if(monthData) monthData.income += inv.importe;
                     }
                 });
                 allExpenses.forEach(exp => {
@@ -284,7 +284,7 @@ export default function VisionGeneralFinanzasPage() {
             </CardHeader>
             <CardContent>
                 <div className="text-2xl font-bold">{netProfit.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' })}</div>
-                <p className="text-xs text-muted-foreground">Ingresos (Pagado) - Gastos</p>
+                <p className="text-xs text-muted-foreground">Ingresos (Emitidos) - Gastos</p>
             </CardContent>
         </Card>
         <Card>

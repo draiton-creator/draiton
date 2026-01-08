@@ -82,8 +82,71 @@ export function PerfilSettings() {
         }
     };
 
-    const handleSavePassword = () => {
-        toast({ title: "Contraseña actualizada", description: "Tu nueva contraseña ha sido guardada de forma segura." });
+    const handleSavePassword = async () => {
+        // Get the current password and new password from the form
+        const currentPassword = (document.getElementById('current-password') as HTMLInputElement)?.value;
+        const newPassword = (document.getElementById('new-password') as HTMLInputElement)?.value;
+
+        if (!currentPassword || !newPassword) {
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: 'Por favor, introduce tanto la contraseña actual como la nueva.'
+            });
+            return;
+        }
+
+        if (newPassword.length < 6) {
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: 'La nueva contraseña debe tener al menos 6 caracteres.'
+            });
+            return;
+        }
+
+        try {
+            // Re-authenticate the user with their current credentials
+            if (auth.currentUser && auth.currentUser.email) {
+                const credential = EmailAuthProvider.credential(
+                    auth.currentUser.email,
+                    currentPassword
+                );
+
+                await reauthenticateWithCredential(auth.currentUser, credential);
+
+                // Update the password
+                await auth.currentUser.updatePassword(newPassword);
+
+                toast({
+                    title: "Contraseña actualizada",
+                    description: "Tu nueva contraseña ha sido guardada de forma segura."
+                });
+
+                // Clear the form fields
+                (document.getElementById('current-password') as HTMLInputElement).value = '';
+                (document.getElementById('new-password') as HTMLInputElement).value = '';
+            } else {
+                throw new Error('No hay usuario autenticado');
+            }
+        } catch (error: any) {
+            console.error('Error updating password:', error);
+            let errorMessage = 'No se pudo actualizar la contraseña.';
+
+            if (error.code === 'auth/wrong-password') {
+                errorMessage = 'La contraseña actual es incorrecta.';
+            } else if (error.code === 'auth/weak-password') {
+                errorMessage = 'La nueva contraseña es demasiado débil.';
+            } else if (error.code === 'auth/requires-recent-login') {
+                errorMessage = 'Por seguridad, por favor cierra sesión e inicia sesión nuevamente para cambiar la contraseña.';
+            }
+
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: errorMessage
+            });
+        }
     };
 
     const triggerFileSelect = () => fileInputRef.current?.click();

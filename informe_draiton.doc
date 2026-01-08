@@ -1,0 +1,67 @@
+# Informe Detallado: Aplicación Draiton
+
+## 1. ¿Qué es Draiton?
+
+Draiton es una plataforma web integral de gestión empresarial, diseñada específicamente para autónomos y pequeños empresarios. Su propuesta de valor principal es combinar herramientas de administración de negocios tradicionales con potentes funcionalidades basadas en Inteligencia Artificial (IA) para automatizar tareas, optimizar procesos y facilitar la toma de decisiones estratégicas.
+
+La aplicación funciona como un "copiloto" para el empresario, centralizando en un único lugar todas las facetas de la gestión del negocio, desde la facturación y las finanzas hasta el marketing y la gestión de recursos humanos.
+
+## 2. Beneficios Clave para Autónomos y Empresarios
+
+*   **Centralización Total:** Olvídate de usar múltiples programas. Draiton unifica la gestión de facturas, gastos, clientes, empleados, proyectos, marketing y más en un solo panel de control.
+*   **Ahorro de Tiempo y Automatización:** La IA se encarga de las tareas repetitivas y tediosas, como la extracción de datos de facturas en PDF, la generación de contenido para redes sociales o la creación de campañas de email, liberando tiempo para que el usuario se centre en hacer crecer su negocio.
+*   **Optimización Financiera:** Ofrece una visión clara de la salud financiera del negocio a través de la gestión de ingresos y gastos, informes y la integración con pasarelas de pago como Stripe.
+*   **Crecimiento del Negocio Impulsado por IA:** Proporciona herramientas proactivas para encontrar oportunidades, como la búsqueda de clientes potenciales o la identificación de subvenciones y ayudas públicas.
+*   **Gestión de Personal Simplificada:** Facilita la administración de empleados, incluyendo el control horario, la gestión de nóminas y la creación de portales específicos para el empleado.
+*   **Ayuda en el Cumplimiento Normativo:** Funcionalidades como la mención a "Verifactu" y un asistente fiscal sugieren un enfoque en ayudar a los usuarios a cumplir con las regulaciones fiscales y legales vigentes.
+
+## 3. Catálogo Completo de Funcionalidades
+
+Draiton se estructura en varios módulos que cubren todas las áreas de un negocio moderno:
+
+### Gestión Financiera y Facturación
+*   Creación, envío y seguimiento de facturas.
+*   Registro y categorización de gastos.
+*   **Extractor IA de Facturas y Tickets:** Sube un archivo PDF o CSV y la IA extrae automáticamente todos los datos (proveedor, fechas, importes, impuestos), eliminando la entrada manual.
+*   Gestión de Clientes y Proveedores.
+*   Generación de informes financieros.
+*   Integración con Stripe para procesar pagos online.
+*   Soporte para el sistema de facturación **Verifactu**.
+
+### Gestión de Empleados y Recursos Humanos
+*   Alta y gestión de empleados en la plataforma.
+*   **Portal del Empleado:** Un espacio privado para que cada empleado consulte su información.
+*   **Control Horario:** Sistema de fichajes para registrar la jornada laboral.
+*   **Nóminas:** Herramientas para generar y revisar las nóminas de los empleados.
+*   **Asistente de Convenios:** Una función de IA para buscar y encontrar el convenio colectivo aplicable.
+
+### Asistente de Negocio con IA ("Gestor IA")
+*   **Chat de Asistente IA:** Un chat conversacional para realizar consultas de todo tipo sobre el negocio.
+*   **Asistente Fiscal:** Una IA especializada para resolver dudas sobre fiscalidad y contabilidad.
+*   **Generador de Ideas de Negocio:** Herramienta de IA para explorar y desarrollar nuevos conceptos de negocio.
+
+### Marketing y Crecimiento con IA
+*   **Campañas de Email:** Generador automático de contenido y estructura para campañas de email marketing.
+*   **Contenido para Redes Sociales:** Creación de publicaciones optimizadas para diferentes plataformas sociales.
+*   **Generador de Imágenes:** Una IA que crea imágenes y recursos visuales para acompañar las publicaciones de marketing.
+*   **Búsqueda de Clientes Potenciales:** Herramienta de IA que rastrea la web para identificar posibles clientes según el perfil del negocio.
+
+### Oportunidades y Ayudas
+*   **Buscador de Subvenciones:** Un sistema de IA que localiza subvenciones, ayudas y noticias relevantes para el sector del usuario.
+*   **Generador de Tutoriales:** La IA puede crear una guía paso a paso sobre cómo solicitar una subvención encontrada.
+
+### Gestión Web y Proyectos
+*   **Análisis Web con IA:** Herramientas para analizar el sitio web del negocio y proponer mejoras.
+*   **Gestor de Proyectos y Tareas:** Un espacio para organizar proyectos, asignar tareas y hacer seguimiento del progreso.
+
+## 4. ¿Qué puede encontrar un usuario al entrar en Draiton?
+
+Un usuario que accede a Draiton se encuentra con un **panel de control (dashboard) moderno y limpio**, que actúa como centro neurálgico de su negocio. Desde ahí, puede navegar fácilmente a las diferentes secciones:
+
+*   Un menú lateral le da acceso a todos los módulos: Facturación, Finanzas, Empleados, Gestor IA, Marketing, etc.
+*   Cada sección presenta herramientas interactivas, formularios intuitivos y visualizaciones de datos (gráficos e informes).
+*   Las herramientas de IA están integradas de forma natural. Por ejemplo, en la sección de "Gastos", encontrará un botón para "Digitalizar con IA"; en "Marketing", verá opciones para "Generar Post" o "Crear Campaña".
+*   El sistema de autenticación es seguro y diferencia entre roles (administrador, empresa, empleado), mostrando a cada uno la información y las herramientas pertinentes.
+*   Dispone de un centro de ayuda, tutoriales y un sistema de soporte para resolver dudas.
+
+En resumen, Draiton se presenta como una solución todo-en-uno que aprovecha la Inteligencia Artificial para potenciar y simplificar la gestión diaria de autónomos y pequeñas empresas.
