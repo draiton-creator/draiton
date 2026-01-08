@@ -195,6 +195,8 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
       moneda: 'EUR',
       terminos: terminos,
       iban: iban,
+      // Incluir verifactuStatus solo si se está activando verifactu
+      ...(isVerifactu ? { verifactuStatus: 'pending' } : {}),
     };
     
     if (saveIban) {

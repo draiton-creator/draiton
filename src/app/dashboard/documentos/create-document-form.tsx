@@ -350,7 +350,7 @@ export function CreateDocumentForm({ onClose, documentType, initialData, documen
         terminos: terminos,
         iban: iban,
         // Flags para el futuro
-        verifactuStatus: isVerifactu ? 'pending' : undefined
+        ...(isVerifactu ? { verifactuStatus: 'pending' } : {})
     };
 
     try {
