@@ -4,13 +4,13 @@
 
 import { useEffect, useState, useContext } from 'react';
 import { useRouter, useParams } from 'next/navigation';
-import { doc, onSnapshot, updateDoc, collection, query, where, getDocs } from 'firebase/firestore';
+import { doc, onSnapshot, updateDoc, collection, query, where, getDocs, deleteDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { AuthContext } from '@/context/auth-context';
 import type { Project, ProjectStatus } from '@/app/dashboard/proyectos/page';
 import type { Task } from '@/app/dashboard/tareas/types';
 import type { Document } from '@/app/dashboard/documentos/page';
-import { Loader2, ArrowLeft, Briefcase, FileText, Clock, User, HardHat } from 'lucide-react';
+import { Loader2, ArrowLeft, Briefcase, FileText, Clock, User, HardHat, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -23,6 +23,8 @@ import { ProjectTaskList } from './project-task-list';
 import { TimeTracker } from './time-tracker';
 import { useToast } from '@/hooks/use-toast';
 import { ClientPortalCard } from './client-portal-card';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { deleteTaskClient } from '@/lib/firebase/task-actions';
 
 const getStatusBadgeClass = (status: ProjectStatus) => {
   switch (status) {
@@ -44,7 +46,8 @@ export default function ProjectDetailPage() {
   const [project, setProject] = useState<Project | null>(null);
   const [loading, setLoading] = useState(true);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
-  
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+
   const [projects, setProjects] = useState<Project[]>([]);
   const [users, setUsers] = useState<{ id: string; name: string; }[]>([]);
   const [tasks, setTasks] = useState<Task[]>([]);
@@ -144,6 +147,45 @@ export default function ProjectDetailPage() {
     }
   };
 
+  const handleDeleteProject = async () => {
+    if (!project || !user) return;
+
+    try {
+      // Eliminar todas las tareas asociadas al proyecto
+      const tasksQuery = query(
+        collection(db, 'tasks'),
+        where('projectId', '==', project.id)
+      );
+      const tasksSnapshot = await getDocs(tasksQuery);
+
+      // Eliminar todas las tareas asociadas al proyecto
+      const deleteTasksPromises = tasksSnapshot.docs.map(async (taskDoc) => {
+        await deleteDoc(doc(db, 'tasks', taskDoc.id));
+      });
+
+      await Promise.all(deleteTasksPromises);
+
+      // Eliminar el proyecto
+      const projectDocRef = doc(db, 'projects', project.id);
+      await deleteDoc(projectDocRef);
+
+      toast({
+        title: 'Proyecto Eliminado',
+        description: `El proyecto "${project.name}" y todas sus tareas han sido eliminados.`,
+      });
+      router.push('/dashboard/proyectos');
+    } catch (error) {
+      console.error('Error eliminando proyecto:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Error al eliminar',
+        description: 'Ocurrió un error inesperado al eliminar el proyecto',
+      });
+    } finally {
+      setIsDeleteDialogOpen(false);
+    }
+  };
+
 
   if (loading) {
     return (
@@ -173,6 +215,22 @@ export default function ProjectDetailPage() {
             project={project}
         />
     )}
+    <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta acción eliminará permanentemente el proyecto <strong>{project?.name}</strong> y todas sus tareas asociadas. Esta acción no se puede deshacer.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDeleteProject} className="bg-destructive hover:bg-destructive/90">
+              Sí, eliminar proyecto
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
@@ -187,7 +245,13 @@ export default function ProjectDetailPage() {
                 <p className="text-muted-foreground">Proyecto para <span className="font-semibold">{project.client}</span></p>
             </div>
         </div>
-         <Button onClick={() => setIsEditModalOpen(true)}>Editar Proyecto</Button>
+         <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setIsEditModalOpen(true)}>Editar Proyecto</Button>
+            <Button variant="destructive" onClick={() => setIsDeleteDialogOpen(true)}>
+                <Trash2 className="h-4 w-4 mr-2" />
+                Eliminar Proyecto
+            </Button>
+         </div>
       </div>
       
       <Card>

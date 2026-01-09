@@ -49,6 +49,33 @@ export interface Project {
   createdAt: Date;
   clientPortalActive: boolean;
   clientPortalId: string;
+  // Campos relacionados con IA
+  aiGenerated?: boolean; // Indica si el proyecto fue generado o sugerido por IA
+  aiDescription?: string; // Descripción generada por IA basada en la descripción del usuario
+  aiSuggestedTasks?: string[]; // IDs de tareas sugeridas por IA
+  aiProjectTimeline?: ProjectTimeline; // Cronograma generado por IA
+  aiProjectMilestones?: Milestone[]; // Hitos del proyecto generados por IA
+  aiSuggestions?: string[]; // Sugerencias de la IA para mejorar el proyecto
+}
+
+// Interfaces adicionales para los campos de IA
+export interface ProjectTimeline {
+  estimatedDuration: number; // Duración estimada en días
+  phases: ProjectPhase[];
+}
+
+export interface ProjectPhase {
+  name: string;
+  description: string;
+  estimatedDuration: number; // Duración estimada en días
+  order: number;
+}
+
+export interface Milestone {
+  name: string;
+  description: string;
+  estimatedCompletionDate: Date;
+  completed: boolean;
 }
 
 export const projectStatuses: ProjectStatus[] = ['Planificación', 'En Progreso', 'En Espera', 'Completado', 'Cancelado'];

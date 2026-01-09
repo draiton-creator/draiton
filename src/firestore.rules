@@ -20,16 +20,31 @@ service cloud.firestore {
 
     // --- User Profiles ---
     match /users/{userId} {
-      // El usuario crea su propio perfil
+      // Caso 1: El usuario crea su propio perfil (registro normal)
       allow create: if request.auth != null &&
-                    request.resource.data.uid == request.auth.uid;
+                    request.resource.data.uid == request.auth.uid &&
+                    !request.resource.data.keys().hasAny(['companyOwnerId']);
 
-      // Usuario normal: solo puede leer/actualizar/borrar su propio doc
+      // Caso 2: Una empresa crea un perfil de empleado
+      allow create: if request.auth != null &&
+                    request.resource.data.uid == userId &&
+                    request.resource.data.companyOwnerId == request.auth.uid;
+
+      // Usuario puede leer/actualizar/borrar su propio documento
       allow read, update, delete: if request.auth != null &&
                                   request.auth.uid == userId;
 
-      // Admin: puede leer cualquier doc y listar todos
+      // Una empresa puede leer los perfiles de sus empleados
+      allow read: if request.auth != null &&
+              resource.data.get('companyOwnerId', '') == request.auth.uid;
+
+      // Admin puede leer cualquier documento
       allow read, list: if isAdmin();
+      
+      // Permitir listar usuarios propios y empleados de una empresa
+      allow list: if request.auth != null && 
+                  (request.query.where.uid == request.auth.uid || 
+                   request.query.where.companyOwnerId == request.auth.uid);
     }
     
     // --- Data Collections ---
@@ -52,23 +67,22 @@ service cloud.firestore {
 
     // Invoices and other documents
     match /invoices/{invoiceId} {
-    allow create: if request.auth.uid == request.resource.data.ownerId;
-    allow read: if isResourceOwner();
-    
-    // Permitir actualización completa si NO tiene Verifactu
-    allow update: if isResourceOwner() && 
-                     (!resource.data.get('verifactu', false) || resource.data.verifactu == false);
-    
-    // Permitir SOLO cambiar el estado en facturas con Verifactu
-    allow update: if isResourceOwner() && 
-                     resource.data.get('verifactu', false) == true &&
-                     request.resource.data.diff(resource.data).affectedKeys()
-                       .hasOnly(['status', 'updatedAt']);
-    
-    allow delete: if isResourceOwner();
-    allow list: if request.auth != null && request.query.where.ownerId == request.auth.uid;
-  }
-
+      allow create: if request.auth.uid == request.resource.data.ownerId;
+      allow read: if isResourceOwner();
+      
+      // Permitir actualización completa si NO tiene Verifactu
+      allow update: if isResourceOwner() && 
+                       (!resource.data.get('verifactu', false) || resource.data.verifactu == false);
+      
+      // Permitir SOLO cambiar el estado en facturas con Verifactu
+      allow update: if isResourceOwner() && 
+                       resource.data.get('verifactu', false) == true &&
+                       request.resource.data.diff(resource.data).affectedKeys()
+                         .hasOnly(['status', 'updatedAt', 'estado']);
+      
+      allow delete: if isResourceOwner();
+      allow list: if request.auth != null && request.query.where.ownerId == request.auth.uid;
+    }
     
     // Expenses
     match /expenses/{expenseId} {
@@ -125,7 +139,7 @@ service cloud.firestore {
         allow read: if isResourceOwner() || request.auth.uid == resource.data.employeeId;
         allow delete: if isResourceOwner();
         allow update: if isResourceOwner();
-        allow list: if request.auth != null && (request.query.where.ownerId == request.auth.uid || request.query.where.employeeId == request.auth.uid);
+        allow list: if request.auth != null;
     }
 
     // Support Tickets
