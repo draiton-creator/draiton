@@ -52,7 +52,23 @@ export function ListadoEmpleadosTab({ employees, loading }: ListadoEmpleadosTabP
     };
 
     const handleViewHistory = (employee: Employee) => {
-        sessionStorage.setItem('selectedEmployee', JSON.stringify(employee));
+        // Convert any Firestore Timestamp objects to plain Dates before storing in sessionStorage
+        // This prevents serialization errors when JSON.stringify encounters Timestamp objects
+        // Ensure all necessary fields including ownerId are preserved
+        const employeeForStorage = {
+            ...employee,
+            ownerId: employee.ownerId, // Explicitly preserve ownerId
+            hireDate: employee.hireDate instanceof Date ? employee.hireDate :
+                     employee.hireDate && typeof employee.hireDate === 'object' && 'toDate' in employee.hireDate ?
+                     (employee.hireDate as any).toDate() :
+                     employee.hireDate,
+            rgpdTrainingCompletedAt: employee.rgpdTrainingCompletedAt instanceof Date ? employee.rgpdTrainingCompletedAt :
+                                   employee.rgpdTrainingCompletedAt && typeof employee.rgpdTrainingCompletedAt === 'object' && 'toDate' in employee.rgpdTrainingCompletedAt ?
+                                   (employee.rgpdTrainingCompletedAt as any).toDate() :
+                                   employee.rgpdTrainingCompletedAt
+        };
+
+        sessionStorage.setItem('selectedEmployee', JSON.stringify(employeeForStorage));
         router.push(`/dashboard/finanzas/nominas/${employee.id}`);
     }
 
