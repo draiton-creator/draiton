@@ -250,6 +250,17 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 </Link>
               </SidebarMenuItem>
 
+              {!isMobile && (
+              <SidebarMenuItem>
+                <Link href="/dashboard/extensiones">
+                  <SidebarMenuButton isActive={isActive('/dashboard/extensiones')} tooltip="Extensiones">
+                    <Blocks />
+                    <span>Extensiones</span>
+                  </SidebarMenuButton>
+                </Link>
+              </SidebarMenuItem>
+              )}
+
               <SidebarMenuItem>
                 <Link href="/soporte">
                   <SidebarMenuButton isActive={pathname === '/soporte'} tooltip="Soporte">
