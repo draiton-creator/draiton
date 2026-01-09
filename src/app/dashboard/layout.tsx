@@ -271,6 +271,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               </SidebarMenuItem>
 
               {isAdmin && (
+                <>
                   <SidebarMenuItem id="tour-admin">
                       <Link href="/admin/dashboard">
                       <SidebarMenuButton isActive={isActive('/admin/dashboard')} tooltip="Admin Panel">
@@ -279,6 +280,15 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                       </SidebarMenuButton>
                       </Link>
                   </SidebarMenuItem>
+                  <SidebarMenuItem>
+                      <Link href="/admin/dashboard/extensions">
+                      <SidebarMenuButton isActive={isActive('/admin/dashboard/extensions')} tooltip="Gestionar Extensiones">
+                          <Blocks />
+                          <span>G. Extensiones</span>
+                      </SidebarMenuButton>
+                      </Link>
+                  </SidebarMenuItem>
+                </>
               )}
             </SidebarMenu>
           </SidebarContent>

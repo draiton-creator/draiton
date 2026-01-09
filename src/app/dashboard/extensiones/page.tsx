@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { GridIcon, RowsIcon } from 'lucide-react';
+import { GridIcon, RowsIcon, Loader2 } from 'lucide-react';
 
 interface Extension {
   id: string;
@@ -18,269 +18,20 @@ interface Extension {
   price?: number;
   priceUnit?: string;
   category: string;
-  icon: string;
+  icon?: string;
   status: 'installed' | 'available' | 'coming-soon';
-  installationInstructions: string;
-  benefits: string[];
-  compatibility: string[];
+  installationInstructions?: string; // Hago opcional porque las de la API no las tienen por ahora
+  benefits?: string[];
+  compatibility?: string[];
   active: boolean; // Para extensiones instaladas
+  isDynamic?: boolean;
+  iconUrl?: string;
+  version?: string;
+  author?: string;
 }
 
-export default function ExtensionesPage() {
-  const [availableExtensions] = useState<Extension[]>([
-    {
-      id: 'turnos-trabajo',
-      name: 'Gestor de Turnos de Trabajo',
-      description: 'Organiza y gestiona turnos de trabajo para tu equipo de forma eficiente',
-      type: 'paid',
-      price: 9.99,
-      priceUnit: 'mensual',
-      category: 'Productividad',
-      icon: '📅',
-      status: 'coming-soon',
-      active: false,
-      installationInstructions: 'Instale el plugin en su panel de control y configure los turnos disponibles para su equipo. Conecte su calendario y empiece a asignar turnos a sus empleados.',
-      benefits: [
-        'Gestión de turnos automatizada',
-        'Notificaciones en tiempo real',
-        'Integración con calendario'
-      ],
-      compatibility: ['Dashboard', 'Móvil', 'Web']
-    },
-    {
-      id: 'prestashop-integration',
-      name: 'Integración con PrestaShop',
-      description: 'Conecta tu tienda PrestaShop con Draiton para sincronizar pedidos y clientes',
-      type: 'paid',
-      price: 19.99,
-      priceUnit: 'instalación',
-      category: 'E-commerce',
-      icon: '🛒',
-      status: 'coming-soon',
-      active: false,
-      installationInstructions: 'Siga las instrucciones para instalar el módulo PrestaShop y conectarlo con su cuenta Draiton. Necesitará credenciales API de ambas plataformas.',
-      benefits: [
-        'Sincronización automática de pedidos',
-        'Gestión unificada de clientes',
-        'Control de inventario en tiempo real'
-      ],
-      compatibility: ['PrestaShop 1.7+', 'PrestaShop 8.x']
-    },
-    {
-      id: 'woocommerce-integration',
-      name: 'Integración con WooCommerce',
-      description: 'Integra Draiton con tu tienda WooCommerce para gestionar productos y pedidos',
-      type: 'paid',
-      price: 14.99,
-      priceUnit: 'instalación',
-      category: 'E-commerce',
-      icon: '🛍️',
-      status: 'coming-soon',
-      active: false,
-      installationInstructions: 'Instale el plugin WooCommerce y autorice la conexión con su cuenta Draiton. Configure los campos de sincronización según sus necesidades.',
-      benefits: [
-        'Sincronización de productos',
-        'Gestión de inventario en tiempo real',
-        'Automatización de pedidos'
-      ],
-      compatibility: ['WooCommerce', 'WordPress 5.0+']
-    },
-    {
-      id: 'shopify-integration',
-      name: 'Integración con Shopify',
-      description: 'Conecta tu tienda Shopify con Draiton para sincronizar productos y clientes',
-      type: 'paid',
-      price: 24.99,
-      priceUnit: 'instalación',
-      category: 'E-commerce',
-      icon: '📦',
-      status: 'coming-soon',
-      active: false,
-      installationInstructions: 'Obtenga sus credenciales API de Shopify y conéctelas a Draiton. Configure las reglas de sincronización según sus preferencias.',
-      benefits: [
-        'Sincronización bidireccional',
-        'Gestión centralizada de inventario',
-        'Automatización de procesos'
-      ],
-      compatibility: ['Shopify', 'API Shopify']
-    },
-    {
-      id: 'wix-integration',
-      name: 'Integración con Wix',
-      description: 'Integra Draiton con tu sitio Wix para gestionar clientes y pedidos',
-      type: 'paid',
-      price: 12.99,
-      priceUnit: 'instalación',
-      category: 'CMS',
-      icon: '🖥️',
-      status: 'coming-soon',
-      active: false,
-      installationInstructions: 'Utilice el conector Wix para establecer la conexión con Draiton. Configure los campos de datos que desea sincronizar.',
-      benefits: [
-        'Integración sin código',
-        'Sincronización de contactos',
-        'Gestión de pedidos'
-      ],
-      compatibility: ['Wix', 'Wix Stores']
-    },
-    {
-      id: 'asana-import',
-      name: 'Importador de Proyectos Asana',
-      description: 'Importa fácilmente proyectos y tareas desde Asana a tu sistema',
-      type: 'paid',
-      price: 0.99,
-      priceUnit: 'por proyecto',
-      category: 'Productividad',
-      icon: '📋',
-      status: 'coming-soon',
-      active: false,
-      installationInstructions: 'Conecte su cuenta de Asana y seleccione los proyectos que desea importar. El proceso es automático y seguro.',
-      benefits: [
-        'Importación masiva de proyectos',
-        'Conservación de estructura',
-        'Sincronización de tareas',
-        '0.99€ por proyecto importado'
-      ],
-      compatibility: ['Asana', 'Sistema de proyectos Draiton']
-    },
-    {
-      id: 'trello-import',
-      name: 'Importador de Proyectos Trello',
-      description: 'Importa tableros y tareas desde Trello a tu sistema de gestión',
-      type: 'paid',
-      price: 0.99,
-      priceUnit: 'por tablero',
-      category: 'Productividad',
-      icon: '📊',
-      status: 'coming-soon',
-      active: false,
-      installationInstructions: 'Autorice el acceso a su cuenta de Trello y seleccione los tableros que desea importar. El proceso conserva la estructura original.',
-      benefits: [
-        'Importación de tableros completos',
-        'Mantenimiento de etiquetas y listas',
-        'Conservación de comentarios',
-        '0.99€ por tablero importado'
-      ],
-      compatibility: ['Trello', 'Sistema de proyectos Draiton']
-    },
-    {
-      id: 'wordpress-integration',
-      name: 'Integración con WordPress',
-      description: 'Integra Draiton con tu sitio WordPress para gestionar clientes y proyectos',
-      type: 'paid',
-      price: 14.99,
-      priceUnit: 'instalación',
-      category: 'CMS',
-      icon: '🌐',
-      status: 'coming-soon',
-      active: false,
-      installationInstructions: 'Instale el plugin WordPress y autorice la conexión con su cuenta Draiton. Configure los campos de sincronización según sus necesidades.',
-      benefits: [
-        'Sincronización de usuarios',
-        'Formularios de contacto integrados',
-        'Gestión de proyectos desde WordPress'
-      ],
-      compatibility: ['WordPress 5.0+', 'WooCommerce']
-    },
-    {
-      id: 'maxiva-import',
-      name: 'Importador Maxiva Empleados',
-      description: 'Importa fácilmente empleados desde Maxiva a tu sistema de nóminas',
-      type: 'paid',
-      price: 1,
-      priceUnit: 'por empleado',
-      category: 'RRHH',
-      icon: '👥',
-      status: 'coming-soon',
-      active: false,
-      installationInstructions: 'Conecte su cuenta Maxiva y seleccione los empleados que desea importar. Se cobrará 1€ por cada empleado importado. El proceso es automático y seguro.',
-      benefits: [
-        'Importación masiva de empleados',
-        'Sincronización de datos laborales',
-        'Cálculo automático de nóminas',
-        '1€ por empleado importado'
-      ],
-      compatibility: ['Maxiva', 'Sistema de nóminas Draiton']
-    },
-    {
-      id: 'wallet',
-      name: 'Billetera Digital',
-      description: 'Gestiona pagos electrónicos y transferencias dentro de la plataforma',
-      type: 'paid',
-      price: 4.99,
-      priceUnit: 'mensual',
-      category: 'Finanzas',
-      icon: '💳',
-      status: 'coming-soon',
-      active: false,
-      installationInstructions: 'Habilite la billetera digital en su perfil y verifique su identidad para comenzar a usarla. Conecte su cuenta bancaria para recibir transferencias.',
-      benefits: [
-        'Transferencias internas',
-        'Pago de servicios',
-        'Historial de transacciones',
-        'Tarjeta virtual'
-      ],
-      compatibility: ['Dashboard', 'Móvil', 'Web']
-    },
-    {
-      id: 'tpv-virtual',
-      name: 'TPV Virtual',
-      description: 'Acepta pagos con tarjeta directamente desde tu panel de control',
-      type: 'paid',
-      price: 2.5,
-      priceUnit: '% por transacción',
-      category: 'Pagos',
-      icon: '💰',
-      status: 'coming-soon',
-      active: false,
-      installationInstructions: 'Configure su TPV virtual con un proveedor de pagos y habilite las opciones de cobro. Personalice los métodos de pago y configure las notificaciones.',
-      benefits: [
-        'Cobros con tarjeta',
-        'Facturación automática',
-        'Integración con contabilidad',
-        '2.5% por transacción'
-      ],
-      compatibility: ['Stripe', 'PayPal', 'Redsys']
-    },
-    {
-      id: 'backup-manager',
-      name: 'Gestor de Copias de Seguridad',
-      description: 'Automatiza copias de seguridad de tus datos empresariales',
-      type: 'free',
-      category: 'Utilidades',
-      icon: '💾',
-      status: 'coming-soon',
-      active: false,
-      installationInstructions: 'Active la función de copias de seguridad y configure la frecuencia deseada. Seleccione qué datos desea respaldar y dónde almacenarlos.',
-      benefits: [
-        'Copias automáticas',
-        'Almacenamiento en la nube',
-        'Restauración fácil',
-        'Versionado de datos'
-      ],
-      compatibility: ['Todos los planes']
-    },
-    {
-      id: 'analytics-dashboard',
-      name: 'Panel de Analytics Avanzado',
-      description: 'Visualiza métricas detalladas sobre tu negocio y clientes',
-      type: 'free',
-      category: 'Analytics',
-      icon: '📊',
-      status: 'coming-soon',
-      active: false,
-      installationInstructions: 'Conecte sus fuentes de datos y personalice su panel de analytics. Configure alertas y notificaciones para métricas clave.',
-      benefits: [
-        'Gráficos personalizables',
-        'Alertas inteligentes',
-        'Exportación de datos',
-        'Comparativas históricas'
-      ],
-      compatibility: ['Dashboard', 'Web']
-    }
-  ]);
-
-  const [installedExtensions, setInstalledExtensions] = useState<Extension[]>([
+// Módulos fijos que simulan estar instalados
+const staticInstalledModules: Extension[] = [
     {
       id: 'fichajes',
       name: 'Gestión de Fichajes',
@@ -291,12 +42,9 @@ export default function ExtensionesPage() {
       status: 'installed',
       active: true,
       installationInstructions: 'Esta extensión está integrada en el sistema. Accede a través del menú de RRHH.',
-      benefits: [
-        'Control de horarios',
-        'Reportes automáticos',
-        'Integración con nóminas'
-      ],
-      compatibility: ['Dashboard', 'Móvil']
+      benefits: ['Control de horarios', 'Reportes automáticos', 'Integración con nóminas'],
+      compatibility: ['Dashboard', 'Móvil'],
+      isDynamic: false,
     },
     {
       id: 'proyectos-tareas',
@@ -308,12 +56,9 @@ export default function ExtensionesPage() {
       status: 'installed',
       active: true,
       installationInstructions: 'Esta extensión está integrada en el sistema. Accede a través del menú de Operaciones.',
-      benefits: [
-        'Gestión de proyectos',
-        'Asignación de tareas',
-        'Seguimiento de progreso'
-      ],
-      compatibility: ['Dashboard', 'Web']
+      benefits: ['Gestión de proyectos', 'Asignación de tareas', 'Seguimiento de progreso'],
+      compatibility: ['Dashboard', 'Web'],
+      isDynamic: false,
     },
     {
       id: 'verifactu',
@@ -325,16 +70,72 @@ export default function ExtensionesPage() {
       category: 'Finanzas',
       icon: '📄',
       status: 'installed',
-      active: false, // Inicialmente desactivada
+      active: false,
       installationInstructions: 'Esta extensión requiere configuración de certificados y permisos fiscales.',
-      benefits: [
-        'Facturación electrónica',
-        'Cumplimiento fiscal',
-        'Integración con contabilidad'
-      ],
-      compatibility: ['Dashboard', 'API AEAT']
+      benefits: ['Facturación electrónica', 'Cumplimiento fiscal', 'Integración con contabilidad'],
+      compatibility: ['Dashboard', 'API AEAT'],
+      isDynamic: false,
     }
-  ]);
+];
+
+
+export default function ExtensionesPage() {
+  const [availableExtensions, setAvailableExtensions] = useState<Extension[]>([]);
+  const [installedExtensions, setInstalledExtensions] = useState<Extension[]>(staticInstalledModules);
+  const [loadingAvailable, setLoadingAvailable] = useState(true);
+  const [loadingInstalled, setLoadingInstalled] = useState(true);
+
+  const fetchAllExtensions = useCallback(async () => {
+    setLoadingAvailable(true);
+    setLoadingInstalled(true);
+    try {
+      // Fetch available extensions
+      const availableRes = await fetch('/api/extensions', { cache: 'no-store' });
+      if (!availableRes.ok) throw new Error('Failed to fetch available extensions');
+      const availableData = await availableRes.json();
+      const dynamicAvailable = Array.isArray(availableData) ? availableData.map((ext: any) => ({
+        ...ext, 
+        type: ext.type || 'free', 
+        status: 'available', 
+        isDynamic: true,
+        benefits: ext.benefits || [],
+        compatibility: ext.compatibility || [],
+        installationInstructions: ext.installationInstructions || 'No hay instrucciones de instalación disponibles.',
+      })) : [];
+      setAvailableExtensions(dynamicAvailable);
+
+      // Fetch installed extensions for user
+      const installedRes = await fetch('/api/user/extensions', { cache: 'no-store' });
+      if (!installedRes.ok) throw new Error('Failed to fetch installed extensions');
+      const installedData = await installedRes.json();
+      
+      const dynamicInstalled = Array.isArray(installedData) ? installedData.map((inst: any) => {
+          const catalogExt = dynamicAvailable.find((e: any) => e.id === inst.extensionId);
+          return {
+              ...catalogExt,
+              id: inst.extensionId,
+              status: 'installed',
+              active: inst.enabled,
+              isDynamic: true,
+              benefits: catalogExt?.benefits || [],
+              compatibility: catalogExt?.compatibility || [],
+              installationInstructions: catalogExt?.installationInstructions || 'No hay instrucciones de instalación disponibles.'
+          };
+      }).filter(Boolean) : [];
+
+      setInstalledExtensions([...staticInstalledModules, ...dynamicInstalled]);
+
+    } catch (error) {
+      console.error("Error fetching extensions:", error);
+    } finally {
+      setLoadingAvailable(false);
+      setLoadingInstalled(false);
+    }
+  }, []); // El array vacío asegura que la función no se recree en cada render
+
+  useEffect(() => {
+    fetchAllExtensions();
+  }, [fetchAllExtensions]);
 
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState<'all' | 'free' | 'paid' | 'coming-soon'>('all');
@@ -345,12 +146,19 @@ export default function ExtensionesPage() {
   const [selectedExtension, setSelectedExtension] = useState<Extension | null>(null);
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid'); // Para extensiones instaladas
   const [exploreViewMode, setExploreViewMode] = useState<'grid' | 'list'>('grid'); // Para explorar extensiones
+  
+  // Combina las disponibles originales con las nuevas de la API
+  const allAvailableExtensions = [
+    // Aquí puedes mantener las que tenías como 'coming-soon' si quieres
+    ...availableExtensions
+  ];
 
   // Obtener categorías únicas para el filtro
-  const categories = Array.from(new Set(availableExtensions.map(ext => ext.category)));
+  const categories = Array.from(new Set(allAvailableExtensions.map(ext => ext.category)));
+  const installedCategories = Array.from(new Set(installedExtensions.map(ext => ext.category)));
 
   // Filtrar extensiones disponibles según los criterios
-  const filteredAvailableExtensions = availableExtensions.filter(ext => {
+  const filteredAvailableExtensions = allAvailableExtensions.filter(ext => {
     const matchesSearch = ext.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
                           ext.description.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesType = filterType === 'all' || ext.type === filterType || 
@@ -370,17 +178,63 @@ export default function ExtensionesPage() {
     return matchesSearch && matchesType && matchesCategory;
   });
 
-  const handleInstallExtension = (id: string) => {
-    // En una implementación real, aquí se haría la llamada al servidor
-    console.log(`Installing extension: ${id}`);
+  const handleInstallExtension = async (id: string) => {
+    try {
+      const response = await fetch('/api/user/extensions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ extensionId: id }),
+      });
+      if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || 'Failed to install');
+      }
+      alert('Extensión instalada con éxito.');
+      fetchAllExtensions();
+    } catch (error: any) {
+      console.error(error);
+      alert(`Error al instalar la extensión: ${error.message}`);
+    }
   };
 
-  const toggleExtensionActivation = (id: string) => {
-    setInstalledExtensions(prev => 
-      prev.map(ext => 
-        ext.id === id ? { ...ext, active: !ext.active } : ext
-      )
-    );
+  const handleUninstallExtension = async (id: string) => {
+    if (!confirm('¿Seguro que quieres desinstalar esta extensión?')) return;
+    try {
+      const response = await fetch(`/api/user/extensions?id=${id}`, { method: 'DELETE' });
+       if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || 'Failed to uninstall');
+      }
+      alert('Extensión desinstalada con éxito.');
+      fetchAllExtensions();
+    } catch (error: any) {
+      console.error(error);
+      alert(`Error al desinstalar la extensión: ${error.message}`);
+    }
+  };
+
+  const toggleExtensionActivation = async (id: string) => {
+    const extension = installedExtensions.find(e => e.id === id);
+    if (!extension || !extension.isDynamic) {
+        alert("La activación/desactivación de módulos integrados no está disponible.");
+        return;
+    }
+     try {
+        const response = await fetch('/api/user/extensions', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ extensionId: id, enabled: !extension.active }),
+        });
+        if (!response.ok) {
+            const err = await response.json();
+            throw new Error(err.error || 'Failed to toggle activation');
+        }
+        alert(`Extensión ${!extension.active ? 'activada' : 'desactivada'}.`);
+        fetchAllExtensions();
+    } catch (error: any) {
+        console.error(error);
+        alert(`Error al cambiar el estado de la extensión: ${error.message}`);
+    }
   };
 
   const openExtensionDetails = (extension: Extension) => {
@@ -460,48 +314,38 @@ export default function ExtensionesPage() {
             </div>
           </div>
 
-          {exploreViewMode === 'grid' ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {loadingAvailable ? (
+            <div className="flex justify-center items-center h-64 col-span-full">
+              <Loader2 className="h-8 w-8 animate-spin" />
+            </div>
+          ) : exploreViewMode === 'grid' ? (
+            <div key="available-grid" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredAvailableExtensions.map((extension) => (
-                <Card key={extension.id} className="overflow-hidden transition-all hover:shadow-lg">
+                <Card key={extension.id} className="overflow-hidden transition-all hover:shadow-lg flex flex-col">
                   <div className={`h-2 ${extension.type === 'free' ? 'bg-green-500' : 'bg-purple-500'}`} />
                   <CardHeader>
                     <div className="flex items-center justify-between">
-                      <div className="text-3xl">{extension.icon}</div>
-                      <div className="flex gap-2">
-                        <Badge variant={extension.type === 'free' ? 'default' : 'destructive'}>
-                          {extension.type === 'free' ? 'Gratis' : 'Pago'}
-                        </Badge>
-                        {extension.status === 'coming-soon' && (
-                          <Badge variant="secondary">Próximamente</Badge>
-                        )}
-                      </div>
+                      {extension.iconUrl ? <img src={extension.iconUrl} alt={extension.name} className="w-12 h-12 rounded-md" /> : <div className="text-3xl">{extension.icon}</div>}
+                      <Badge variant="secondary">{extension.category}</Badge>
                     </div>
-                    <CardTitle className="mt-2">{extension.name}</CardTitle>
-                    <CardDescription>{extension.category}</CardDescription>
+                    <CardTitle className="pt-2">{extension.name}</CardTitle>
+                    <CardDescription>{extension.version ? `v${extension.version}` : 'Integrado'}</CardDescription>
                   </CardHeader>
-                  <CardContent>
-                    <p className="text-muted-foreground">{extension.description}</p>
-                    {extension.type === 'paid' && (
+                  <CardContent className="flex-grow">
+                    <p className="text-muted-foreground text-sm">{extension.description}</p>
+                     {extension.type === 'paid' && extension.price && (
                       <div className="mt-4 pt-4 border-t">
-                        <div className="flex items-baseline justify-between">
-                          <span className="text-sm text-muted-foreground">Precio:</span>
-                          <span className="text-lg font-bold text-primary">
-                            {extension.price}{extension.priceUnit ? ` € ${extension.priceUnit}` : ' €'}
-                          </span>
-                        </div>
+                        <p className="text-lg font-bold text-primary">{extension.price}€</p>
                       </div>
                     )}
                   </CardContent>
-                  <CardFooter className="flex gap-2">
+                  <CardFooter className="flex gap-2 mt-auto">
                     <Button 
                       className="flex-1" 
                       onClick={() => handleInstallExtension(extension.id)}
-                      variant={extension.status === 'installed' ? 'outline' : 'default'}
-                      disabled={extension.status === 'coming-soon'}
+                      disabled={!extension.isDynamic}
                     >
-                      {extension.status === 'coming-soon' ? 'Próximamente' : 
-                       extension.status === 'installed' ? 'Desinstalar' : 'Instalar'}
+                      Instalar
                     </Button>
                     <Button 
                       variant="outline" 
@@ -514,15 +358,13 @@ export default function ExtensionesPage() {
               ))}
             </div>
           ) : (
-            <div className="border rounded-lg">
+            <div key="available-list" className="border rounded-lg">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Nombre</TableHead>
                     <TableHead>Categoría</TableHead>
-                    <TableHead>Tipo</TableHead>
-                    <TableHead>Estado</TableHead>
-                    <TableHead>Precio</TableHead>
+                    <TableHead>Versión</TableHead>
                     <TableHead>Acciones</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -531,38 +373,20 @@ export default function ExtensionesPage() {
                     <TableRow key={extension.id}>
                       <TableCell className="font-medium">
                         <div className="flex items-center gap-2">
-                          <span className="text-xl">{extension.icon}</span>
+                          {extension.iconUrl ? <img src={extension.iconUrl} alt={extension.name} className="w-8 h-8 rounded-md" /> : <span className="text-xl">{extension.icon}</span>}
                           {extension.name}
                         </div>
                       </TableCell>
                       <TableCell>{extension.category}</TableCell>
-                      <TableCell>
-                        <Badge variant={extension.type === 'free' ? 'default' : 'destructive'}>
-                          {extension.type === 'free' ? 'Gratis' : 'Pago'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant="secondary">
-                          {extension.status === 'coming-soon' ? 'Próximamente' : 'Disponible'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {extension.type === 'paid' ? (
-                          `${extension.price}€ ${extension.priceUnit ? `/ ${extension.priceUnit}` : ''}`
-                        ) : (
-                          '-'
-                        )}
-                      </TableCell>
+                      <TableCell>{extension.version || '-'}</TableCell>
                       <TableCell>
                         <div className="flex gap-2">
                           <Button 
                             size="sm"
                             onClick={() => handleInstallExtension(extension.id)}
-                            variant={extension.status === 'installed' ? 'outline' : 'default'}
-                            disabled={extension.status === 'coming-soon'}
+                            disabled={!extension.isDynamic}
                           >
-                            {extension.status === 'coming-soon' ? 'Próximamente' : 
-                             extension.status === 'installed' ? 'Desinstalar' : 'Instalar'}
+                            Instalar
                           </Button>
                           <Button 
                             size="sm"
@@ -602,7 +426,7 @@ export default function ExtensionesPage() {
                 onChange={(e) => setInstalledSearchTerm(e.target.value)}
               />
             </div>
-            <Select value={installedFilterType} onValueChange={(value: 'all' | 'free' | 'paid') => setInstalledFilterType(value)}>
+            <Select value={installedFilterType} onValueChange={(value: any) => setInstalledFilterType(value)}>
               <SelectTrigger>
                 <SelectValue placeholder="Tipo" />
               </SelectTrigger>
@@ -618,7 +442,7 @@ export default function ExtensionesPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todas las categorías</SelectItem>
-                {categories.map(category => (
+                {installedCategories.map(category => (
                   <SelectItem key={category} value={category}>{category}</SelectItem>
                 ))}
               </SelectContent>
@@ -645,52 +469,41 @@ export default function ExtensionesPage() {
 
           <h2 className="text-2xl font-bold mb-6">Extensiones Instaladas</h2>
 
-          {viewMode === 'grid' ? (
+          {loadingInstalled ? (
+            <div className="flex justify-center items-center h-64 col-span-full">
+              <Loader2 className="h-8 w-8 animate-spin" />
+            </div>
+          ) : viewMode === 'grid' ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredInstalledExtensions.map((extension) => (
-                <Card key={extension.id} className="overflow-hidden transition-all hover:shadow-lg">
+                <Card key={extension.id} className="overflow-hidden transition-all hover:shadow-lg flex flex-col">
                   <div className={`h-2 ${extension.type === 'free' ? 'bg-green-500' : 'bg-purple-500'}`} />
                   <CardHeader>
                     <div className="flex items-center justify-between">
-                      <div className="text-3xl">{extension.icon}</div>
-                      <div className="flex gap-2">
-                        <Badge variant={extension.type === 'free' ? 'default' : 'destructive'}>
-                          {extension.type === 'free' ? 'Gratis' : 'Pago'}
-                        </Badge>
-                        <Badge variant={extension.active ? 'default' : 'outline'}>
-                          {extension.active ? 'Activa' : 'Inactiva'}
-                        </Badge>
-                      </div>
+                       {extension.iconUrl ? <img src={extension.iconUrl} alt={extension.name} className="w-12 h-12 rounded-md" /> : <div className="text-3xl">{extension.icon}</div>}
+                      <Badge variant={extension.active ? 'default' : 'outline'}>
+                        {extension.active ? 'Activa' : 'Inactiva'}
+                      </Badge>
                     </div>
                     <CardTitle className="mt-2">{extension.name}</CardTitle>
                     <CardDescription>{extension.category}</CardDescription>
                   </CardHeader>
-                  <CardContent>
+                  <CardContent className="flex-grow">
                     <p className="text-muted-foreground">{extension.description}</p>
-                    {extension.type === 'paid' && (
-                      <div className="mt-4 pt-4 border-t">
-                        <div className="flex items-baseline justify-between">
-                          <span className="text-sm text-muted-foreground">Precio:</span>
-                          <span className="text-lg font-bold text-primary">
-                            {extension.price}{extension.priceUnit ? ` € ${extension.priceUnit}` : ' €'}
-                          </span>
-                        </div>
-                      </div>
-                    )}
                   </CardContent>
-                  <CardFooter className="flex gap-2">
+                  <CardFooter className="grid grid-cols-2 gap-2 mt-auto">
                     <Button 
-                      className="flex-1" 
                       onClick={() => toggleExtensionActivation(extension.id)}
                       variant={extension.active ? 'outline' : 'default'}
                     >
                       {extension.active ? 'Desactivar' : 'Activar'}
                     </Button>
                     <Button 
-                      variant="outline" 
-                      onClick={() => openExtensionDetails(extension)}
+                      variant="destructive"
+                      onClick={() => handleUninstallExtension(extension.id)}
+                      disabled={!extension.isDynamic}
                     >
-                      Detalles
+                      Desinstalar
                     </Button>
                   </CardFooter>
                 </Card>
@@ -703,9 +516,7 @@ export default function ExtensionesPage() {
                   <TableRow>
                     <TableHead>Nombre</TableHead>
                     <TableHead>Categoría</TableHead>
-                    <TableHead>Tipo</TableHead>
                     <TableHead>Estado</TableHead>
-                    <TableHead>Precio</TableHead>
                     <TableHead>Acciones</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -714,27 +525,15 @@ export default function ExtensionesPage() {
                     <TableRow key={extension.id}>
                       <TableCell className="font-medium">
                         <div className="flex items-center gap-2">
-                          <span className="text-xl">{extension.icon}</span>
+                          {extension.iconUrl ? <img src={extension.iconUrl} alt={extension.name} className="w-8 h-8 rounded-md" /> : <span className="text-xl">{extension.icon}</span>}
                           {extension.name}
                         </div>
                       </TableCell>
                       <TableCell>{extension.category}</TableCell>
                       <TableCell>
-                        <Badge variant={extension.type === 'free' ? 'default' : 'destructive'}>
-                          {extension.type === 'free' ? 'Gratis' : 'Pago'}
-                        </Badge>
-                      </TableCell>
-                      <TableCell>
                         <Badge variant={extension.active ? 'default' : 'outline'}>
                           {extension.active ? 'Activa' : 'Inactiva'}
                         </Badge>
-                      </TableCell>
-                      <TableCell>
-                        {extension.type === 'paid' ? (
-                          `${extension.price}€ ${extension.priceUnit ? `/ ${extension.priceUnit}` : ''}`
-                        ) : (
-                          '-'
-                        )}
                       </TableCell>
                       <TableCell>
                         <div className="flex gap-2">
@@ -747,10 +546,11 @@ export default function ExtensionesPage() {
                           </Button>
                           <Button 
                             size="sm"
-                            variant="outline" 
-                            onClick={() => openExtensionDetails(extension)}
+                            variant="destructive"
+                            onClick={() => handleUninstallExtension(extension.id)}
+                            disabled={!extension.isDynamic}
                           >
-                            Ver
+                            Desinstalar
                           </Button>
                         </div>
                       </TableCell>
@@ -762,11 +562,11 @@ export default function ExtensionesPage() {
           )}
 
           {/* Mensaje cuando no hay resultados en extensiones instaladas */}
-          {filteredInstalledExtensions.length === 0 && (
+          {filteredInstalledExtensions.length === 0 && !loadingInstalled && (
             <div className="text-center py-12">
               <h3 className="text-lg font-medium">No se encontraron extensiones instaladas</h3>
               <p className="text-muted-foreground mt-1">
-                Intenta cambiar tus filtros de búsqueda
+                Intenta cambiar tus filtros de búsqueda o explora nuevas extensiones.
               </p>
             </div>
           )}
@@ -822,20 +622,28 @@ export default function ExtensionesPage() {
                   
                   <div>
                     <h4 className="font-semibold">Beneficios</h4>
-                    <ul className="list-disc pl-5 mt-1">
-                      {selectedExtension.benefits.map((benefit, idx) => (
-                        <li key={idx}>{benefit}</li>
-                      ))}
-                    </ul>
+                    {selectedExtension.benefits && selectedExtension.benefits.length > 0 ? (
+                      <ul className="list-disc pl-5 mt-1">
+                        {selectedExtension.benefits.map((benefit, idx) => (
+                          <li key={idx}>{benefit}</li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-muted-foreground">No hay beneficios listados.</p>
+                    )}
                   </div>
                   
                   <div>
                     <h4 className="font-semibold">Compatibilidad</h4>
-                    <div className="flex flex-wrap gap-2 mt-1">
-                      {selectedExtension.compatibility.map((comp, idx) => (
-                        <Badge key={idx} variant="secondary">{comp}</Badge>
-                      ))}
-                    </div>
+                    {selectedExtension.compatibility && selectedExtension.compatibility.length > 0 ? (
+                      <div className="flex flex-wrap gap-2 mt-1">
+                        {selectedExtension.compatibility.map((comp, idx) => (
+                          <Badge key={idx} variant="secondary">{comp}</Badge>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="text-muted-foreground">No hay información de compatibilidad.</p>
+                    )}
                   </div>
                   
                   {selectedExtension.status === 'coming-soon' && (
@@ -900,6 +708,7 @@ export default function ExtensionesPage() {
           </div>
         </div>
       )}
+
     </div>
   );
 }
