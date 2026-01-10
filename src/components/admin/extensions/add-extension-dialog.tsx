@@ -124,44 +124,64 @@ export function AddExtensionDialog({ onExtensionAdded, extension, children }: { 
             {isEditMode ? 'Modifica los detalles de la extensión.' : 'Completa los detalles y sube los archivos para añadir una nueva extensión.'}
           </DialogDescription>
         </DialogHeader>
-        <ScrollArea className="flex-grow pr-6 -mr-6">
-          <form id="extension-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4 py-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="name">Nombre</Label>
-                <Input id="name" {...register('name')} />
-                {errors.name && <p className="text-red-500 text-sm">{errors.name.message}</p>}
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="version">Versión (ej: 1.0.0)</Label>
-                <Input id="version" {...register('version')} />
-                {errors.version && <p className="text-red-500 text-sm">{errors.version.message}</p>}
-              </div>
+        <form id="extension-form" onSubmit={handleSubmit(onSubmit)} className="space-y-4 py-4 flex-grow overflow-y-auto pr-6 -mr-6">
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="name">Nombre</Label>
+              <Input id="name" {...register('name')} />
+              {errors.name && <p className="text-red-500 text-sm">{errors.name.message}</p>}
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label htmlFor="version">Versión (ej: 1.0.0)</Label>
+              <Input id="version" {...register('version')} />
+              {errors.version && <p className="text-red-500 text-sm">{errors.version.message}</p>}
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+                <Label>Tipo</Label>
+                <Controller
+                    control={control}
+                    name="type"
+                    render={({ field }) => (
+                        <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="free">Gratis</SelectItem>
+                                <SelectItem value="paid">De pago</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    )}
+                />
+            </div>
+            {extensionType === 'paid' && (
+                <div className="space-y-2">
+                    <Label htmlFor="price">Precio (€)</Label>
+                    <Input id="price" type="number" step="0.01" {...register('price')} />
+                    {errors.price && <p className="text-red-500 text-sm">{errors.price.message}</p>}
+                </div>
+            )}
+            {extensionType === 'paid' && (
               <div className="space-y-2">
-                  <Label>Tipo</Label>
+                  <Label htmlFor="priceUnit">Unidad de Precio</Label>
                   <Controller
                       control={control}
-                      name="type"
+                      name="priceUnit"
                       render={({ field }) => (
                           <Select onValueChange={field.onChange} defaultValue={field.value}>
-                              <SelectTrigger><SelectValue /></SelectTrigger>
+                              <SelectTrigger><SelectValue placeholder="Selecciona la unidad" /></SelectTrigger>
                               <SelectContent>
-                                  <SelectItem value="free">Gratis</SelectItem>
-                                  <SelectItem value="paid">De pago</SelectItem>
+                                  <SelectItem value="monthly">Mensual</SelectItem>
+                                  <SelectItem value="yearly">Anual</SelectItem>
+                                  <SelectItem value="per_employee_monthly">Mensual por Empleado</SelectItem>
+                                  <SelectItem value="per_employee_yearly">Anual por Empleado</SelectItem>
+                                  <SelectItem value="per_user">Por Usuario</SelectItem>
                               </SelectContent>
                           </Select>
                       )}
                   />
               </div>
-              {extensionType === 'paid' && (
-                  <div className="space-y-2">
-                      <Label htmlFor="price">Precio (€)</Label>
-                      <Input id="price" type="number" step="0.01" {...register('price')} />
-                      {errors.price && <p className="text-red-500 text-sm">{errors.price.message}</p>}
-                  </div>
-              )}
+            )}
             </div>
             <div className="space-y-2">
               <Label htmlFor="author">Autor</Label>
@@ -199,11 +219,15 @@ export function AddExtensionDialog({ onExtensionAdded, extension, children }: { 
               </div>
             )}
           </form>
-        </ScrollArea>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancelar</Button>
           <Button type="submit" form="extension-form" disabled={isSubmitting}>
-            {isSubmitting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Guardar Cambios'}
+            {isSubmitting ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Subiendo...
+              </>
+            ) : 'Guardar Cambios'}
           </Button>
         </DialogFooter>
       </DialogContent>

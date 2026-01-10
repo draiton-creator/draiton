@@ -71,14 +71,13 @@ service cloud.firestore {
       allow read: if isResourceOwner();
       
       // Permitir actualización completa si NO tiene Verifactu
-      allow update: if isResourceOwner() && 
-                       (!resource.data.get('verifactu', false) || resource.data.verifactu == false);
+      allow update: if isResourceOwner() && !('verifactuStatus' in resource.data);
       
       // Permitir SOLO cambiar el estado en facturas con Verifactu
       allow update: if isResourceOwner() && 
-                       resource.data.get('verifactu', false) == true &&
+                       'verifactuStatus' in resource.data &&
                        request.resource.data.diff(resource.data).affectedKeys()
-                         .hasOnly(['status', 'updatedAt', 'estado']);
+                         .hasOnly(['estado']);
       
       allow delete: if isResourceOwner();
       allow list: if request.auth != null && request.query.where.ownerId == request.auth.uid;

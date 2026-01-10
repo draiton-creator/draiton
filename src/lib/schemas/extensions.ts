@@ -16,6 +16,7 @@ export const ExtensionSchema = z.object({
   active: z.boolean().default(true),
   type: z.enum(['free', 'paid']).default('free'),
   price: z.number().optional(),
+  priceUnit: z.enum(['monthly', 'yearly', 'per_employee_monthly', 'per_employee_yearly', 'per_user']).optional(),
   benefits: z.array(z.string()).optional(),
   compatibility: z.array(z.string()).optional(),
   installationInstructions: z.string().optional(),
@@ -59,6 +60,7 @@ export const CreateExtensionFormSchema = z.object({
     }
     return parsed;
   }).optional(),
+  priceUnit: ExtensionSchema.shape.priceUnit.optional(),
   benefits: z.string().optional(),
   compatibility: z.string().optional(),
   installationInstructions: z.string().optional(),

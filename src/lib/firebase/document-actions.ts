@@ -1,5 +1,5 @@
 
-'use server';
+
 
 import { doc, deleteDoc, updateDoc } from 'firebase/firestore';
 import { db } from './config';
@@ -31,7 +31,7 @@ export async function updateDocumentAction(id: string, documentData: Partial<Omi
         return { success: true };
     } catch (error: any) {
         console.error("Error al actualizar documento: ", error);
-        return { success: false, error: 'No se pudo actualizar el documento.' };
+        return { success: false, error: error.message };
     }
 }
 

@@ -62,7 +62,7 @@ const units = ['cantidad', 'horas', 'día', 'mes', 'kg', 'minuto', 'palabra', 'p
 
 
 export function CreateDocumentForm({ onClose, documentType, initialData, documents, contacts }: CreateDocumentFormProps) {
-  const { user } = useContext(AuthContext);
+  const { user, loading } = useContext(AuthContext);
   const [docType, setDocType] = useState(documentType);
   const [docNumber, setDocNumber] = useState('');
   const [emissionDate, setEmissionDate] = useState<Date | undefined>(new Date());
@@ -304,11 +304,11 @@ export function CreateDocumentForm({ onClose, documentType, initialData, documen
 
     setIsSaving(true);
     
-    if (!user) {
+    if (loading || !user || !user.uid) {
         toast({
             variant: 'destructive',
-            title: 'No estás autenticado',
-            description: 'Por favor, inicia sesión para crear un documento.',
+            title: 'Error de autenticación',
+            description: 'No se pudo obtener la información de tu usuario. Por favor, asegúrate de haber iniciado sesión y vuelve a intentarlo.',
         });
         setIsSaving(false);
         return;
@@ -890,18 +890,18 @@ export function CreateDocumentForm({ onClose, documentType, initialData, documen
                         </Select>
                     </div>
                     <div className="w-full space-y-1 text-right p-4 bg-muted rounded-md mt-4">
-                        <div className="flex justify-between"><span>Subtotal:</span><span>{subtotal.toFixed(2)} EUR</span></div>
-                        <div className="flex justify-between"><span>IVA ({taxRate}%):</span><span>{taxAmount.toFixed(2)} EUR</span></div>
-                        {applyIrpf && <div className="flex justify-between text-destructive"><span>IRPF (15%):</span><span>-{irpfAmount.toFixed(2)} EUR</span></div>}
-                        <div className="font-bold text-lg flex justify-between"><span>Total:</span><span>{total.toFixed(2)} EUR</span></div>
+                        <div className="flex justify-between"><span>Subtotal:</span><span>{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(subtotal)} EUR</span></div>
+                        <div className="flex justify-between"><span>IVA ({taxRate}%):</span><span>{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(taxAmount)} EUR</span></div>
+                        {applyIrpf && <div className="flex justify-between text-destructive"><span>IRPF (15%):</span><span>-{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(irpfAmount)} EUR</span></div>}
+                        <div className="font-bold text-lg flex justify-between"><span>Total:</span><span>{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(total)} EUR</span></div>
                     </div>
                 </div>
             </div>
 
         </div>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>Cancelar</Button>
-          <Button type={isVerifactu ? 'button' : 'submit'} onClick={isVerifactu ? () => handleSubmit() : undefined} disabled={isSaving}>
+          <Button type="button" variant="outline" onClick={onClose} disabled={isSaving || loading || !user || !user.uid}>Cancelar</Button>
+          <Button type={isVerifactu ? 'button' : 'submit'} onClick={isVerifactu ? () => handleSubmit() : undefined} disabled={isSaving || loading || !user || !user.uid}>
             {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : isVerifactu ? <Signature className="mr-2 h-4 w-4" /> : null}
             {isSaving ? 'Guardando...' : (isVerifactu ? 'Emitir y Firmar (Veri*factu)' : 'Crear Documento')}
           </Button>

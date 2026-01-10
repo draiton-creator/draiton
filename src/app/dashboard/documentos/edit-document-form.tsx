@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState, useEffect, useMemo, useContext } from 'react';
@@ -16,6 +15,7 @@ import { es } from "date-fns/locale"
 import { cn } from "@/lib/utils"
 import { type DocumentType, type DocumentStatus, type Document, type LineItem as DocLineItem } from './page';
 import { useToast } from '@/hooks/use-toast';
+import { isEqual, transform, isObject } from 'lodash';
 import { updateDocumentAction } from '@/lib/firebase/document-actions';
 import { AuthContext } from '@/context/auth-context';
 import Link from 'next/link';
@@ -26,6 +26,20 @@ import { db } from '@/lib/firebase/config';
 import { Checkbox } from '@/components/ui/checkbox';
 import { provincias } from '@/lib/provincias';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+
+/**
+ * Deep diff between two objects, returns object with changed values.
+ * @param  {Object} base   Object to compare against.
+ * @param  {Object} object Object to compare.
+ * @return {Object}        Return a new object who represent the diff.
+ */
+function difference(base: object, object: object): object {
+  return transform(object, (result: any, value, key) => {
+    if (!isEqual(value, (base as any)[key])) {
+      result[key] = isObject(value) && isObject((base as any)[key]) ? difference(value, (base as any)[key]) : value;
+    }
+  });
+}
 
 type LineItem = DocLineItem & { id: number };
 
@@ -74,8 +88,12 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
   const [isLoading, setIsLoading] = useState(false);
   const { toast } = useToast();
   
-  const [isVerifactu, setIsVerifactu] = useState(!!document.verifactuStatus || document.estado === 'Emitido');
-  const isReadOnly = !!document.verifactuStatus || document.estado === 'Emitido';
+  const isAlreadyVerifactu = !!document.verifactuStatus;
+  const [isVerifactu, setIsVerifactu] = useState(isAlreadyVerifactu);
+
+  // A document is only locked if it's a CONFIRMED VeriFactu invoice.
+  // This allows editing of standard invoices and also potentially re-submitting failed VeriFactu ones in the future.
+  const isReadOnly = isAlreadyVerifactu && document.verifactuStatus !== 'pending' && document.verifactuStatus !== 'error';
   const [showVerifactuAlert, setShowVerifactuAlert] = useState(false);
   const [showVerifactuSubmitConfirm, setShowVerifactuSubmitConfirm] = useState(false);
 
@@ -153,25 +171,46 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
 
   const handleSubmit = async (event?: React.FormEvent) => {
     event?.preventDefault();
-
-    if (isVerifactu && !showVerifactuSubmitConfirm) {
-        setShowVerifactuSubmitConfirm(true);
-        return;
-    }
-
     setIsLoading(true);
 
     if (!user) {
-      toast({
-        variant: 'destructive',
-        title: 'No estás autenticado',
-        description: 'Por favor, inicia sesión para actualizar un documento.',
-      });
+      toast({ variant: 'destructive', title: 'No estás autenticado' });
       setIsLoading(false);
       return;
     }
 
-    const documentData: Partial<Document> = {
+    // Always allow updating user preferences if checked, regardless of form state
+    if (saveIban && iban !== companyData?.iban) {
+        const userDocRef = doc(db, 'users', user.uid);
+        await updateDoc(userDocRef, { 'company.iban': iban });
+        toast({ title: 'IBAN predeterminado actualizado.' });
+    }
+    if (saveTerminos && terminos !== companyData?.terminos) {
+        const userDocRef = doc(db, 'users', user.uid);
+        await updateDoc(userDocRef, { 'company.terminos': terminos });
+        toast({ title: 'Términos predeterminados actualizados.' });
+    }
+    
+    // For VeriFactu documents, only the status can be changed.
+    if (isReadOnly) {
+      if (document.estado !== status) {
+        const result = await updateDocumentAction(document.id, { estado: status });
+        if (result.success) {
+          toast({ title: 'Estado Actualizado', description: `El estado del documento se ha actualizado a ${status}.` });
+          onClose();
+        } else {
+          toast({ variant: 'destructive', title: 'Error al actualizar', description: result.error });
+        }
+      } else {
+        // No changes to save
+        onClose();
+      }
+      setIsLoading(false);
+      return;
+    }
+
+    // For standard documents, calculate what has changed.
+    const currentFormData = {
       numero: docNumber,
       tipo: docType,
       cliente: clientName,
@@ -195,61 +234,29 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
       moneda: 'EUR',
       terminos: terminos,
       iban: iban,
-      // Incluir verifactuStatus solo si se está activando verifactu
-      ...(isVerifactu ? { verifactuStatus: 'pending' } : {}),
     };
-    
-    if (saveIban) {
-        const userDocRef = doc(db, 'users', user.uid);
-        await updateDoc(userDocRef, { 'company.iban': iban });
-    }
-    if (saveTerminos) {
-        const userDocRef = doc(db, 'users', user.uid);
-        await updateDoc(userDocRef, { 'company.terminos': terminos });
+
+    // We create a 'comparable' version of the original document to match the format of the form data
+    const originalComparable = {
+        ...document,
+        lineas: document.lineas.map(({id, ...rest}: any) => rest)
     }
 
-    // Si el documento ya ha sido emitido con verifactu, solo se puede actualizar el estado
-    if (isReadOnly) {
-      // Solo actualizar el estado
-      const statusOnlyData: Partial<Document> = {
-        estado: status,
-      };
+    const changedData = difference(originalComparable, currentFormData);
 
-      const result = await updateDocumentAction(document.id, statusOnlyData);
-
+    if (Object.keys(changedData).length > 0) {
+      const result = await updateDocumentAction(document.id, changedData);
       if (result.success) {
-        toast({
-          title: 'Estado Actualizado',
-          description: `El estado del documento se ha actualizado a ${status}.`,
-        });
+        toast({ title: 'Documento Actualizado', description: `El documento ${docNumber} se ha actualizado.` });
         onClose();
       } else {
-        toast({
-          variant: 'destructive',
-          title: 'Error al actualizar',
-          description: result.error,
-        });
+        toast({ variant: 'destructive', title: 'Error al actualizar', description: result.error });
       }
     } else {
-      // Actualizar todos los datos del documento
-      const result = await updateDocumentAction(document.id, documentData);
-
-      if (result.success) {
-        toast({
-          title: 'Documento Actualizado',
-          description: `El documento ${docNumber} se ha actualizado correctamente.`,
-        });
-        onClose();
-      } else {
-        toast({
-          variant: 'destructive',
-          title: 'Error al actualizar',
-          description: result.error,
-        });
-      }
+      toast({ title: 'Sin cambios', description: 'No se detectaron cambios para guardar.'});
+      onClose();
     }
-    
-    setShowVerifactuSubmitConfirm(false);
+
     setIsLoading(false);
   }
 
@@ -316,7 +323,7 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
                 </SelectContent>
             </Select>
             <div className="flex items-center justify-center gap-2">
-                 <Switch id="verifactu-switch" checked={isVerifactu} onCheckedChange={handleVerifactuToggle} />
+                 <Switch id="verifactu-switch" checked={isVerifactu} onCheckedChange={handleVerifactuToggle} disabled={isAlreadyVerifactu} />
                 <Label htmlFor="verifactu-switch" className="flex items-center gap-1 font-medium">
                     <ShieldCheck className="h-4 w-4 text-primary" />
                     Veri*factu
@@ -639,18 +646,18 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
                     </Select>
                 </div>
                 <div className="w-full space-y-1 text-right p-4 bg-muted rounded-md mt-4">
-                    <div className="flex justify-between"><span>Subtotal:</span><span>{subtotal.toFixed(2)} EUR</span></div>
-                    <div className="flex justify-between"><span>IVA ({taxRate}%):</span><span>{taxAmount.toFixed(2)} EUR</span></div>
-                    {applyIrpf && <div className="flex justify-between text-destructive"><span>IRPF (15%):</span><span>-{irpfAmount.toFixed(2)} EUR</span></div>}
-                    <div className="font-bold text-lg flex justify-between"><span>Total:</span><span>{total.toFixed(2)} EUR</span></div>
+                    <div className="flex justify-between"><span>Subtotal:</span><span>{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(subtotal)} EUR</span></div>
+                    <div className="flex justify-between"><span>IVA ({taxRate}%):</span><span>{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(taxAmount)} EUR</span></div>
+                    {applyIrpf && <div className="flex justify-between text-destructive"><span>IRPF (15%):</span><span>-{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(irpfAmount)} EUR</span></div>}
+                    <div className="font-bold text-lg flex justify-between"><span>Total:</span><span>{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(total)} EUR</span></div>
                 </div>
             </div>
         </div>
         <div className="flex justify-end gap-2 pt-4">
           <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>Cancelar</Button>
-          <Button type={isVerifactu ? 'button' : 'submit'} onClick={isVerifactu ? () => handleSubmit() : undefined} disabled={isLoading}>
-            {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : isVerifactu ? <Signature className="mr-2 h-4 w-4" /> : null}
-            {isLoading ? 'Guardando...' : (isVerifactu ? 'Emitir y Firmar (Veri*factu)' : 'Guardar Cambios')}
+          <Button type="submit" disabled={isLoading}>
+            {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            Guardar Cambios
           </Button>
         </div>
     </form>

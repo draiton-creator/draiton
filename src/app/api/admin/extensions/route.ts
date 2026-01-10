@@ -35,6 +35,7 @@ export async function POST(request: Request) {
     const author = formData.get('author') as string;
     const type = formData.get('type') as 'free' | 'paid';
     const price = formData.get('price') as string;
+    const priceUnit = formData.get('priceUnit') as string; // Añadido
     const benefitsRaw = formData.get('benefits') as string;
     const compatibilityRaw = formData.get('compatibility') as string;
     const installationInstructions = formData.get('installationInstructions') as string;
@@ -92,6 +93,9 @@ export async function POST(request: Request) {
     
     if (type === 'paid' && price) {
         newExtensionData.price = parseFloat(price);
+        if (priceUnit) { // Añadido
+            newExtensionData.priceUnit = priceUnit;
+        }
     }
 
     // Validar con Zod antes de guardar
