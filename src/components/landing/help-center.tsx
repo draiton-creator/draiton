@@ -491,7 +491,31 @@ export function HelpCenter() {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {featuredArticles.map((article) => (
-                <Card key={article.id} className="group hover:shadow-xl transition-all duration-300 overflow-hidden border-0 bg-gradient-to-br from-background to-muted">
+                <Card
+                  key={article.id}
+                  className={`group hover:shadow-xl transition-all duration-300 overflow-hidden border-0 bg-gradient-to-br from-background to-muted ${
+                    article.title === 'Configurar el control horario para empleados' || article.title === 'Generar nóminas con IA para tu equipo' || article.title.includes('factura') || article.title.includes('Facturación') || article.title.includes('marketing') || article.title.includes('contenido') || article.title.includes('redes sociales') || article.title.includes('tienda') || article.title.includes('ecommerce') || article.title.includes('online') ? 'cursor-pointer' : ''
+                  }`}
+                  onClick={() => {
+                    if (article.title === 'Configurar el control horario para empleados') {
+                      window.location.href = '/centro-de-ayuda/configurar-control-horario-empleados';
+                    } else if (article.title === 'Generar nóminas con IA para tu equipo') {
+                      window.location.href = '/centro-de-ayuda/gestion-nominas';
+                    } else if (article.title.includes('factura') || article.title.includes('Facturación')) {
+                      window.location.href = '/centro-de-ayuda/facturacion-electronica';
+                    } else if (article.title.includes('marketing') || article.title.includes('contenido') || article.title.includes('redes sociales')) {
+                      window.location.href = '/centro-de-ayuda/marketing-redes-sociales-ia';
+                    } else if (article.title.includes('tienda') || article.title.includes('ecommerce') || article.title.includes('online')) {
+                      window.location.href = '/centro-de-ayuda/conectar-tienda-online';
+                    } else if (article.title.includes('datos') || article.title.includes('seguridad') || article.title.includes('privacidad')) {
+                      window.location.href = '/centro-de-ayuda/proteger-datos';
+                    } else if (article.title.includes('cliente') || article.title.includes('importar') || article.title.includes('migrar')) {
+                      window.location.href = '/centro-de-ayuda/importar-clientes-desde-otros-sistemas';
+                    } else if (article.title.includes('impuesto') || article.title.includes('alerta') || article.title.includes('fiscal')) {
+                      window.location.href = '/centro-de-ayuda/configurar-alertas-impuestos';
+                    }
+                  }}
+                >
                   <div className="p-6">
                     <div className="flex justify-between items-start mb-3">
                       <Badge variant="secondary" className="text-xs">
@@ -504,14 +528,14 @@ export function HelpCenter() {
                         </Badge>
                       )}
                     </div>
-                    
+
                     <h3 className="font-bold text-lg mb-2 group-hover:text-primary transition-colors">
                       {article.title}
                     </h3>
                     <p className="text-muted-foreground text-sm mb-4 line-clamp-2">
                       {article.description}
                     </p>
-                    
+
                     <div className="flex items-center justify-between text-xs text-muted-foreground">
                       <div className="flex items-center gap-3">
                         <div className="flex items-center gap-1">
@@ -529,7 +553,7 @@ export function HelpCenter() {
                       </div>
                       <span className="text-xs">{article.date}</span>
                     </div>
-                    
+
                     <div className="mt-4 flex flex-wrap gap-1">
                       {article.tags.slice(0, 3).map((tag, index) => (
                         <Badge key={index} variant="outline" className="text-xs">
@@ -587,11 +611,32 @@ export function HelpCenter() {
                   : 'space-y-4'
               }>
                 {filteredArticles.map((article) => (
-                  <Card 
-                    key={article.id} 
+                  <Card
+                    key={article.id}
                     className={`group hover:shadow-lg transition-all duration-200 overflow-hidden ${
                       viewMode === 'list' ? 'flex' : ''
+                    } ${
+                      article.title === 'Configurar el control horario para empleados' || article.title === 'Generar nóminas con IA para tu equipo' || article.title.includes('factura') || article.title.includes('Facturación') || article.title.includes('marketing') || article.title.includes('contenido') || article.title.includes('redes sociales') || article.title.includes('tienda') || article.title.includes('ecommerce') || article.title.includes('online') ? 'cursor-pointer' : ''
                     }`}
+                    onClick={() => {
+                      if (article.title === 'Configurar el control horario para empleados') {
+                        window.location.href = '/centro-de-ayuda/configurar-control-horario-empleados';
+                      } else if (article.title === 'Generar nóminas con IA para tu equipo') {
+                        window.location.href = '/centro-de-ayuda/gestion-nominas';
+                      } else if (article.title.includes('factura') || article.title.includes('Facturación')) {
+                        window.location.href = '/centro-de-ayuda/facturacion-electronica';
+                      } else if (article.title.includes('marketing') || article.title.includes('contenido') || article.title.includes('redes sociales')) {
+                        window.location.href = '/centro-de-ayuda/marketing-redes-sociales-ia';
+                      } else if (article.title.includes('tienda') || article.title.includes('ecommerce') || article.title.includes('online')) {
+                        window.location.href = '/centro-de-ayuda/conectar-tienda-online';
+                      } else if (article.title.includes('datos') || article.title.includes('seguridad') || article.title.includes('privacidad')) {
+                        window.location.href = '/centro-de-ayuda/proteger-datos';
+                      } else if (article.title.includes('cliente') || article.title.includes('importar') || article.title.includes('migrar')) {
+                        window.location.href = '/centro-de-ayuda/importar-clientes-desde-otros-sistemas';
+                      } else if (article.title.includes('impuesto') || article.title.includes('alerta') || article.title.includes('fiscal')) {
+                        window.location.href = '/centro-de-ayuda/configurar-alertas-impuestos';
+                      }
+                    }}
                   >
                     {viewMode === 'list' ? (
                       <>
