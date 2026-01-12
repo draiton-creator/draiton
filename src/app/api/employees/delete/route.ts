@@ -1,7 +1,6 @@
 import { NextRequest } from 'next/server';
 import { adminDb } from '@/lib/firebase-admin';
 import { getAuth } from 'firebase-admin/auth';
-import { deleteDoc, doc, getDoc } from 'firebase/firestore';
 
 export async function DELETE(request: NextRequest) {
   try {
@@ -39,7 +38,7 @@ export async function DELETE(request: NextRequest) {
     // Verificar que el empleado pertenece al usuario actual
     const employeeRef = adminDb.collection('employees').doc(employeeId);
     const employeeSnap = await employeeRef.get();
-    
+
     if (!employeeSnap.exists) {
       return Response.json({ error: 'Empleado no encontrado' }, { status: 404 });
     }
@@ -50,11 +49,11 @@ export async function DELETE(request: NextRequest) {
     }
 
     // Eliminar el empleado de la colección 'employees'
-    await deleteDoc(employeeRef);
+    await employeeRef.delete();
 
     // Eliminar también el usuario de la colección 'users'
     const userDocRef = adminDb.collection('users').doc(employeeId);
-    await deleteDoc(userDocRef);
+    await userDocRef.delete();
 
     // Opcional: Eliminar también el usuario de Firebase Authentication
     try {
