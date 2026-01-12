@@ -112,6 +112,8 @@ export function TicketManagementTab({ addNotification }: { addNotification?: (ti
   const [filterPriority, setFilterPriority] = useState('todos');
   const [filterCategory, setFilterCategory] = useState('todos');
   const [loading, setLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
   // Cargar todos los tickets (no solo los del usuario)
   useEffect(() => {
@@ -270,6 +272,12 @@ export function TicketManagementTab({ addNotification }: { addNotification?: (ti
     return matchesSearch && matchesStatus && matchesPriority && matchesCategory;
   });
 
+  // Calcular tickets paginados
+  const indexOfLastItem = currentPage * itemsPerPage;
+  const indexOfFirstItem = indexOfLastItem - itemsPerPage;
+  const currentTickets = filteredTickets.slice(indexOfFirstItem, indexOfLastItem);
+  const totalPages = Math.ceil(filteredTickets.length / itemsPerPage);
+
   const getPriorityColor = (priority: string) => {
     return priorities.find(p => p.value === priority)?.color || 'bg-gray-100 text-gray-800';
   };
@@ -307,7 +315,7 @@ export function TicketManagementTab({ addNotification }: { addNotification?: (ti
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
             <div className="relative">
               <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
               <Input
@@ -356,6 +364,20 @@ export function TicketManagementTab({ addNotification }: { addNotification?: (ti
                 ))}
               </SelectContent>
             </Select>
+            <Select value={itemsPerPage.toString()} onValueChange={(value) => {
+              setItemsPerPage(Number(value));
+              setCurrentPage(1); // Resetear a la primera página al cambiar el tamaño
+            }}>
+              <SelectTrigger>
+                <SelectValue placeholder="Elementos por página" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="10">10 por página</SelectItem>
+                <SelectItem value="30">30 por página</SelectItem>
+                <SelectItem value="50">50 por página</SelectItem>
+                <SelectItem value="100">100 por página</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         </CardContent>
       </Card>
@@ -380,68 +402,123 @@ export function TicketManagementTab({ addNotification }: { addNotification?: (ti
                     </p>
                   </div>
                 ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>ID</TableHead>
-                        <TableHead>Asunto</TableHead>
-                        <TableHead>Usuario</TableHead>
-                        <TableHead>Fecha</TableHead>
-                        <TableHead>Prioridad</TableHead>
-                        <TableHead>Estado</TableHead>
-                        <TableHead>Acciones</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {filteredTickets.map((ticket) => (
-                        <TableRow key={ticket.id}>
-                          <TableCell className="font-medium">
-                            <Badge variant="outline">{ticket.id.substring(0, 8)}...</Badge>
-                          </TableCell>
-                          <TableCell className="font-medium">{ticket.subject}</TableCell>
-                          <TableCell>{ticket.user}</TableCell>
-                          <TableCell>
-                            <div className="flex items-center gap-2">
-                              <Calendar className="h-4 w-4 text-muted-foreground" />
-                              <span>{ticket.date}</span>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <Badge className={getPriorityColor(ticket.priority)}>
-                              {priorities.find(p => p.value === ticket.priority)?.label}
-                            </Badge>
-                          </TableCell>
-                          <TableCell>
-                            <Select 
-                              value={ticket.status} 
-                              onValueChange={(value) => handleStatusChange(ticket.id, value)}
-                            >
-                              <SelectTrigger className="h-7 w-32">
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {statuses.map((status) => (
-                                  <SelectItem key={status.value} value={status.value}>
-                                    {status.label}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          </TableCell>
-                          <TableCell>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => setSelectedTicket(ticket)}
-                            >
-                              <Eye className="h-4 w-4 mr-2" />
-                              Ver
-                            </Button>
-                          </TableCell>
+                  <>
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>ID</TableHead>
+                          <TableHead>Asunto</TableHead>
+                          <TableHead>Usuario</TableHead>
+                          <TableHead>Fecha</TableHead>
+                          <TableHead>Prioridad</TableHead>
+                          <TableHead>Estado</TableHead>
+                          <TableHead>Acciones</TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
+                      </TableHeader>
+                      <TableBody>
+                        {currentTickets.map((ticket) => (
+                          <TableRow key={ticket.id}>
+                            <TableCell className="font-medium">
+                              <Badge variant="outline">{ticket.id.substring(0, 8)}...</Badge>
+                            </TableCell>
+                            <TableCell className="font-medium">{ticket.subject}</TableCell>
+                            <TableCell>{ticket.user}</TableCell>
+                            <TableCell>
+                              <div className="flex items-center gap-2">
+                                <Calendar className="h-4 w-4 text-muted-foreground" />
+                                <span>{ticket.date}</span>
+                              </div>
+                            </TableCell>
+                            <TableCell>
+                              <Badge className={getPriorityColor(ticket.priority)}>
+                                {priorities.find(p => p.value === ticket.priority)?.label}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>
+                              <Select
+                                value={ticket.status}
+                                onValueChange={(value) => handleStatusChange(ticket.id, value)}
+                              >
+                                <SelectTrigger className="h-7 w-32">
+                                  <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                  {statuses.map((status) => (
+                                    <SelectItem key={status.value} value={status.value}>
+                                      {status.label}
+                                    </SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                            </TableCell>
+                            <TableCell>
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setSelectedTicket(ticket)}
+                              >
+                                <Eye className="h-4 w-4 mr-2" />
+                                Ver
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+
+                    {/* Controles de paginación */}
+                    {totalPages > 1 && (
+                      <div className="flex items-center justify-between mt-6">
+                        <div className="text-sm text-muted-foreground">
+                          Mostrando {indexOfFirstItem + 1}-{Math.min(indexOfLastItem, filteredTickets.length)} de {filteredTickets.length} tickets
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setCurrentPage(prev => Math.max(prev - 1, 1))}
+                            disabled={currentPage === 1}
+                          >
+                            Anterior
+                          </Button>
+                          <div className="flex items-center gap-1">
+                            {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                              let pageNum;
+                              if (totalPages <= 5) {
+                                pageNum = i + 1;
+                              } else if (currentPage <= 3) {
+                                pageNum = i + 1;
+                              } else if (currentPage >= totalPages - 2) {
+                                pageNum = totalPages - 4 + i;
+                              } else {
+                                pageNum = currentPage - 2 + i;
+                              }
+
+                              return (
+                                <Button
+                                  key={pageNum}
+                                  variant={currentPage === pageNum ? "default" : "outline"}
+                                  size="sm"
+                                  onClick={() => setCurrentPage(pageNum)}
+                                  className={currentPage === pageNum ? "bg-primary" : ""}
+                                >
+                                  {pageNum}
+                                </Button>
+                              );
+                            })}
+                          </div>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => setCurrentPage(prev => Math.min(prev + 1, totalPages))}
+                            disabled={currentPage === totalPages}
+                          >
+                            Siguiente
+                          </Button>
+                        </div>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
             </CardContent>
