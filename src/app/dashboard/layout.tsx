@@ -405,7 +405,6 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           </main>
         </div>
         <TourSpotlight />
-        <elevenlabs-convai agent-id="agent_0501kbn9512cf21tbh0ypf8xz7v3"></elevenlabs-convai>
       </SidebarProvider>
     </>
   );

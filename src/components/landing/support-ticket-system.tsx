@@ -33,6 +33,8 @@ import { AuthContext } from '@/context/auth-context';
 import { collection, query, where, onSnapshot, addDoc, serverTimestamp, doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
+import { getAuth } from 'firebase/auth';
+import { useToast } from '@/hooks/use-toast';
 
 interface Ticket {
   id: string;
@@ -47,6 +49,16 @@ interface Ticket {
   userId: string;
   createdAt: Date;
   imageUrl?: string;
+  responses?: TicketResponse[];
+}
+
+interface TicketResponse {
+  id: string;
+  message: string;
+  sender: string;
+  senderId: string;
+  senderRole: string;
+  timestamp: Date;
 }
 
 const categories = [
@@ -75,6 +87,7 @@ const statuses = [
 ];
 
 export function SupportTicketSystem() {
+  const { toast } = useToast();
   const { user, loading } = useContext(AuthContext);
   const [activeTab, setActiveTab] = useState<'crear' | 'ver'>('crear');
   const [tickets, setTickets] = useState<Ticket[]>([]);
@@ -93,6 +106,7 @@ export function SupportTicketSystem() {
   const [userEmail, setUserEmail] = useState('');
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [replyText, setReplyText] = useState<Record<string, string>>({});
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -164,7 +178,15 @@ export function SupportTicketSystem() {
           email: data.email,
           userId: data.userId,
           imageUrl: data.imageUrl || null,
-          createdAt: data.createdAt?.toDate ? data.createdAt.toDate() : new Date()
+          createdAt: data.createdAt?.toDate ? data.createdAt.toDate() : new Date(),
+          responses: data.responses?.map((response: any) => ({
+            id: response.id,
+            message: response.message,
+            sender: response.sender,
+            senderId: response.senderId,
+            senderRole: response.senderRole,
+            timestamp: response.timestamp?.toDate ? response.timestamp.toDate() : new Date()
+          })) || []
         });
       });
 
@@ -244,6 +266,88 @@ export function SupportTicketSystem() {
     } catch (error) {
       console.error("Error al crear el ticket:", error);
       alert('Hubo un error al crear el ticket. Por favor, inténtalo de nuevo.');
+    }
+  };
+
+  // Función para manejar el cambio en el campo de respuesta
+  const handleReplyChange = (ticketId: string, value: string) => {
+    setReplyText(prev => ({
+      ...prev,
+      [ticketId]: value
+    }));
+  };
+
+  // Función para enviar una respuesta a un ticket
+  const handleReplySubmit = async (e: React.FormEvent, ticketId: string) => {
+    e.preventDefault();
+
+    if (!user) {
+      toast({
+        variant: 'destructive',
+        title: 'Error de autenticación',
+        description: 'Debes iniciar sesión para responder a un ticket.'
+      });
+      return;
+    }
+
+    const message = replyText[ticketId]?.trim();
+    if (!message) {
+      toast({
+        variant: 'destructive',
+        title: 'Mensaje vacío',
+        description: 'No puedes enviar una respuesta vacía.'
+      });
+      return;
+    }
+
+    try {
+      // Obtener el token de autenticación
+      const auth = getAuth();
+      const token = await auth.currentUser?.getIdToken();
+
+      if (!token) {
+        throw new Error('No se pudo obtener el token de autenticación.');
+      }
+
+      // Enviar la respuesta a la API
+      const response = await fetch(`/api/tickets/reply`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          ticketId,
+          message,
+          sender: user.displayName || user.email || 'Usuario',
+          senderId: user.uid,
+          senderRole: user.role || 'user'
+        })
+      });
+
+      const result = await response.json();
+
+      if (response.ok) {
+        // Limpiar el campo de texto
+        setReplyText(prev => ({
+          ...prev,
+          [ticketId]: ''
+        }));
+
+        toast({
+          title: 'Respuesta enviada',
+          description: 'Tu respuesta ha sido enviada correctamente.'
+        });
+      } else {
+        throw new Error(result.error || 'No se pudo enviar la respuesta.');
+      }
+    } catch (error: any) {
+      console.error("Error al enviar respuesta:", error);
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: error.message || 'No se pudo enviar la respuesta.'
+      });
     }
   };
 
@@ -614,6 +718,65 @@ export function SupportTicketSystem() {
                                   </a>
                                 </div>
                               )}
+                              {/* Mostrar respuestas si existen */}
+                              {ticket.responses && ticket.responses.length > 0 && (
+                                <div className="mb-4 pt-4 border-t">
+                                  <h4 className="font-medium mb-2">Conversación del Ticket:</h4>
+                                  <div className="space-y-3">
+                                    {ticket.responses.map((response) => (
+                                      <div key={response.id} className={`p-3 rounded-md border ${response.senderId === user?.uid ? 'bg-blue-50 border-blue-200 ml-8' : 'bg-muted/50 mr-8'}`}>
+                                        <div className="flex justify-between items-start mb-2">
+                                          <div className="flex items-center gap-2">
+                                            <span className="font-medium">{response.sender}</span>
+                                            <Badge variant={response.senderId === user?.uid ? 'default' : 'secondary'} className="text-xs">
+                                              {response.senderId === user?.uid ? 'Tú' : response.senderRole}
+                                            </Badge>
+                                          </div>
+                                          <span className="text-xs text-muted-foreground">
+                                            {response.timestamp instanceof Date
+                                              ? response.timestamp.toLocaleDateString('es-ES', {
+                                                  day: '2-digit',
+                                                  month: '2-digit',
+                                                  year: 'numeric',
+                                                  hour: '2-digit',
+                                                  minute: '2-digit'
+                                                })
+                                              : new Date(response.timestamp).toLocaleDateString('es-ES', {
+                                                  day: '2-digit',
+                                                  month: '2-digit',
+                                                  year: 'numeric',
+                                                  hour: '2-digit',
+                                                  minute: '2-digit'
+                                                })
+                                            }
+                                          </span>
+                                        </div>
+                                        <p className="text-sm">{response.message}</p>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* Formulario para responder al ticket */}
+                              <div className="mt-4 pt-4 border-t">
+                                <h4 className="font-medium mb-2">Responder a este ticket:</h4>
+                                <form onSubmit={(e) => handleReplySubmit(e, ticket.id)}>
+                                  <div className="flex gap-2">
+                                    <Input
+                                      type="text"
+                                      value={replyText[ticket.id] || ''}
+                                      onChange={(e) => handleReplyChange(ticket.id, e.target.value)}
+                                      placeholder="Escribe tu respuesta aquí..."
+                                      className="flex-1"
+                                    />
+                                    <Button type="submit" size="sm" disabled={!replyText[ticket.id]?.trim()}>
+                                      Enviar
+                                    </Button>
+                                  </div>
+                                </form>
+                              </div>
+
                               <div className="text-sm text-muted-foreground">
                                 <p className="font-medium mb-1">Correo de contacto:</p>
                                 <p>{ticket.email}</p>
