@@ -1,67 +1,190 @@
-# Informe Detallado: Aplicación Draiton
+# Informe de Revisión de la Aplicación Draiton
 
-## 1. ¿Qué es Draiton?
+## Descripción General
 
-Draiton es una plataforma web integral de gestión empresarial, diseñada específicamente para autónomos y pequeños empresarios. Su propuesta de valor principal es combinar herramientas de administración de negocios tradicionales con potentes funcionalidades basadas en Inteligencia Artificial (IA) para automatizar tareas, optimizar procesos y facilitar la toma de decisiones estratégicas.
+Draiton es una aplicación web desarrollada con Next.js 16 y Firebase que sirve como centro de operaciones para autónomos y pequeñas empresas. La aplicación ofrece funcionalidades como gestión de documentos, gastos, proyectos, contactos, tareas, nóminas, control horario y herramientas de IA.
 
-La aplicación funciona como un "copiloto" para el empresario, centralizando en un único lugar todas las facetas de la gestión del negocio, desde la facturación y las finanzas hasta el marketing y la gestión de recursos humanos.
+## Arquitectura de la Aplicación
 
-## 2. Beneficios Clave para Autónomos y Empresarios
+### Tecnologías Utilizadas
+- **Frontend**: Next.js 16, React 19, TypeScript
+- **Backend**: Firebase (Authentication, Firestore, Storage, Functions)
+- **UI Components**: Radix UI, Tailwind CSS
+- **Gestión de Estado**: Context API de React
+- **Pagos**: Stripe
+- **Otros**: Zod (validación), Recharts (gráficos), Lucide React (iconos)
 
-*   **Centralización Total:** Olvídate de usar múltiples programas. Draiton unifica la gestión de facturas, gastos, clientes, empleados, proyectos, marketing y más en un solo panel de control.
-*   **Ahorro de Tiempo y Automatización:** La IA se encarga de las tareas repetitivas y tediosas, como la extracción de datos de facturas en PDF, la generación de contenido para redes sociales o la creación de campañas de email, liberando tiempo para que el usuario se centre en hacer crecer su negocio.
-*   **Optimización Financiera:** Ofrece una visión clara de la salud financiera del negocio a través de la gestión de ingresos y gastos, informes y la integración con pasarelas de pago como Stripe.
-*   **Crecimiento del Negocio Impulsado por IA:** Proporciona herramientas proactivas para encontrar oportunidades, como la búsqueda de clientes potenciales o la identificación de subvenciones y ayudas públicas.
-*   **Gestión de Personal Simplificada:** Facilita la administración de empleados, incluyendo el control horario, la gestión de nóminas y la creación de portales específicos para el empleado.
-*   **Ayuda en el Cumplimiento Normativo:** Funcionalidades como la mención a "Verifactu" y un asistente fiscal sugieren un enfoque en ayudar a los usuarios a cumplir con las regulaciones fiscales y legales vigentes.
+### Estructura de Directorios Principal
+- `/src/app` - Páginas y rutas de la aplicación
+- `/src/components` - Componentes reutilizables
+- `/src/context` - Contextos de React (autenticación)
+- `/src/lib` - Funciones auxiliares y configuraciones
+- `/src/firebase` - Configuración de Firebase
 
-## 3. Catálogo Completo de Funcionalidades
+## Sistema de Autenticación y Creación de Usuarios
 
-Draiton se estructura en varios módulos que cubren todas las áreas de un negocio moderno:
+### Flujo de Registro de Usuarios (`/src/app/register/page.tsx`)
 
-### Gestión Financiera y Facturación
-*   Creación, envío y seguimiento de facturas.
-*   Registro y categorización de gastos.
-*   **Extractor IA de Facturas y Tickets:** Sube un archivo PDF o CSV y la IA extrae automáticamente todos los datos (proveedor, fechas, importes, impuestos), eliminando la entrada manual.
-*   Gestión de Clientes y Proveedores.
-*   Generación de informes financieros.
-*   Integración con Stripe para procesar pagos online.
-*   Soporte para el sistema de facturación **Verifactu**.
+#### Funcionalidades Principales
+1. **Registro con credenciales tradicionales**:
+   - Nombre
+   - Correo electrónico
+   - Contraseña (mínimo 6 caracteres)
 
-### Gestión de Empleados y Recursos Humanos
-*   Alta y gestión de empleados en la plataforma.
-*   **Portal del Empleado:** Un espacio privado para que cada empleado consulte su información.
-*   **Control Horario:** Sistema de fichajes para registrar la jornada laboral.
-*   **Nóminas:** Herramientas para generar y revisar las nóminas de los empleados.
-*   **Asistente de Convenios:** Una función de IA para buscar y encontrar el convenio colectivo aplicable.
+2. **Registro con proveedores sociales**:
+   - Google
+   - Facebook
 
-### Asistente de Negocio con IA ("Gestor IA")
-*   **Chat de Asistente IA:** Un chat conversacional para realizar consultas de todo tipo sobre el negocio.
-*   **Asistente Fiscal:** Una IA especializada para resolver dudas sobre fiscalidad y contabilidad.
-*   **Generador de Ideas de Negocio:** Herramienta de IA para explorar y desarrollar nuevos conceptos de negocio.
+3. **Integración con planes de suscripción**:
+   - Soporta diferentes planes: Gratis, Pro, Empresa
+   - Integración con Stripe para pagos recurrentes
+   - Manejo de parámetros de URL para seleccionar planes específicos
 
-### Marketing y Crecimiento con IA
-*   **Campañas de Email:** Generador automático de contenido y estructura para campañas de email marketing.
-*   **Contenido para Redes Sociales:** Creación de publicaciones optimizadas para diferentes plataformas sociales.
-*   **Generador de Imágenes:** Una IA que crea imágenes y recursos visuales para acompañar las publicaciones de marketing.
-*   **Búsqueda de Clientes Potenciales:** Herramienta de IA que rastrea la web para identificar posibles clientes según el perfil del negocio.
+#### Proceso de Registro Detallado
+1. **Validación de entrada**:
+   - Verifica campos obligatorios
+   - Valida formato de email
+   - Verifica longitud mínima de contraseña
 
-### Oportunidades y Ayudas
-*   **Buscador de Subvenciones:** Un sistema de IA que localiza subvenciones, ayudas y noticias relevantes para el sector del usuario.
-*   **Generador de Tutoriales:** La IA puede crear una guía paso a paso sobre cómo solicitar una subvención encontrada.
+2. **Creación de usuario en Firebase Authentication**:
+   - `createUserWithEmailAndPassword()` para crear la cuenta
+   - `updateProfile()` para establecer el nombre de usuario
 
-### Gestión Web y Proyectos
-*   **Análisis Web con IA:** Herramientas para analizar el sitio web del negocio y proponer mejoras.
-*   **Gestor de Proyectos y Tareas:** Un espacio para organizar proyectos, asignar tareas y hacer seguimiento del progreso.
+3. **Creación de perfil en Firestore**:
+   - Se crea un documento en la colección `users`
+   - Campos almacenados:
+     ```typescript
+     {
+       uid: string,
+       displayName: string,
+       email: string,
+       photoURL: string,
+       role: 'free' | 'pro' | 'admin' | 'empresa' | 'employee',
+       planPending: string, // Plan pendiente de activación
+       createdAt: serverTimestamp(),
+       providerData: array // Información del proveedor de autenticación
+     }
+     ```
 
-## 4. ¿Qué puede encontrar un usuario al entrar en Draiton?
+4. **Manejo de suscripciones de pago**:
+   - Si el usuario seleccionó un plan de pago, se redirige a Stripe Checkout
+   - Se utiliza la función `handlePostRegistration()` para procesar la suscripción
+   - Se conecta con la API `/api/checkout` para crear la sesión de pago
 
-Un usuario que accede a Draiton se encuentra con un **panel de control (dashboard) moderno y limpio**, que actúa como centro neurálgico de su negocio. Desde ahí, puede navegar fácilmente a las diferentes secciones:
+#### Seguridad Implementada
+- Validación de contraseñas (mínimo 6 caracteres)
+- Control de errores específico (correo ya registrado, etc.)
+- Protección contra inyecciones XSS mediante Next.js
+- Uso de HTTPS para todas las comunicaciones
 
-*   Un menú lateral le da acceso a todos los módulos: Facturación, Finanzas, Empleados, Gestor IA, Marketing, etc.
-*   Cada sección presenta herramientas interactivas, formularios intuitivos y visualizaciones de datos (gráficos e informes).
-*   Las herramientas de IA están integradas de forma natural. Por ejemplo, en la sección de "Gastos", encontrará un botón para "Digitalizar con IA"; en "Marketing", verá opciones para "Generar Post" o "Crear Campaña".
-*   El sistema de autenticación es seguro y diferencia entre roles (administrador, empresa, empleado), mostrando a cada uno la información y las herramientas pertinentes.
-*   Dispone de un centro de ayuda, tutoriales y un sistema de soporte para resolver dudas.
+### Flujo de Login (`/src/app/login/page.tsx`)
 
-En resumen, Draiton se presenta como una solución todo-en-uno que aprovecha la Inteligencia Artificial para potenciar y simplificar la gestión diaria de autónomos y pequeñas empresas.
+#### Funcionalidades
+1. **Inicio de sesión con credenciales**:
+   - Correo electrónico
+   - Contraseña
+
+2. **Inicio de sesión con proveedores sociales**:
+   - Google
+   - Facebook
+
+3. **Recuperación de contraseña** (enlace presente)
+
+#### Proceso de Login
+1. **Autenticación con Firebase**:
+   - `signInWithEmailAndPassword()` para credenciales
+   - `signInWithPopup()` para proveedores sociales
+
+2. **Sincronización de datos**:
+   - Se verifica si el usuario existe en Firestore
+   - Si no existe, se crea un perfil básico
+   - Se actualiza la información del proveedor
+
+3. **Redirección**:
+   - Al dashboard si es usuario existente
+   - Al flujo de pago si tenía un plan pendiente
+
+### Contexto de Autenticación (`/src/context/auth-context.tsx`)
+
+#### Propiedades del Contexto
+- `user`: Objeto de usuario con información extendida
+- `loading`: Indicador de estado de carga
+- `isPro`, `isAdmin`, `isFree`, `isEmpresa`, `isEmployee`: Roles del usuario
+- `logout`: Función para cerrar sesión
+
+#### Funcionalidades
+1. **Gestión del estado de autenticación**:
+   - Sincronización automática con Firebase Authentication
+   - Escucha de cambios en tiempo real en el perfil de usuario
+
+2. **Manejo de roles**:
+   - Soporte para múltiples roles: free, pro, admin, empresa, employee
+   - Simulación de roles para pruebas
+
+3. **Protección de rutas**:
+   - Redirección automática según el estado de autenticación
+   - Acceso condicional a diferentes áreas de la aplicación
+
+### Integración con Stripe
+
+#### Configuración
+- Archivo `/src/lib/stripe.ts` define el mapeo entre precios y roles
+- Webhook para recibir eventos de Stripe (`/src/app/api/webhooks/stripe/route.ts`)
+
+#### Mapeo de Precios a Roles
+```typescript
+export const PRICE_ROLE_MAP: Record<string, string> = {
+  'price_1SdanqDaJWPk1oF94oQKfJ4c': 'empresa',  // Plan empresa mes a mes
+  'price_1Sdan8DaJWPk1oF9fRGdppbU': 'empresa',  // Plan empresa anual
+  'price_1SdamoDaJWPk1oF9vTeHa0g4': 'pro',      // Plan Pro (Autónomo) mes a mes
+  'price_1Sdam5DaJWPk1oF9IQyia1Ui': 'pro',      // Plan Pro (Autónomo) anual
+};
+```
+
+#### Procesamiento de Eventos
+- `checkout.session.completed`: Actualiza el rol del usuario
+- `customer.subscription.updated`: Actualiza la información de la suscripción
+- `customer.subscription.deleted`: Revoca privilegios y cambia a plan gratuito
+- `charge.failed`: Registra fallos de pago
+
+## Reglas de Seguridad de Firestore
+
+### Reglas de Acceso a Perfiles de Usuario
+- Los usuarios pueden crear su propio perfil durante el registro
+- Los usuarios pueden leer/actualizar/borrar su propio perfil
+- Las empresas pueden leer los perfiles de sus empleados
+- Los administradores tienen acceso global
+
+### Control de Acceso Basado en Propiedad
+- Los usuarios solo pueden acceder a sus propios recursos
+- Los empleados pueden acceder a recursos de su empresa
+- Se utilizan funciones helper para verificar propiedad y roles
+
+## Reglas de Seguridad de Storage
+
+### Control de Acceso a Archivos
+- **Avatares**: Solo el propietario puede subir, cualquiera puede leer
+- **Logos de empresa**: Solo el propietario puede subir, cualquiera puede leer
+- **Documentos**: Solo el propietario puede leer/escribir
+- Limitaciones de tamaño y tipo de archivo
+
+## Consideraciones de Seguridad
+
+### Buenas Prácticas Implementadas
+1. **Validación de entradas**: Uso de Zod para validación en APIs
+2. **Autenticación segura**: Firebase Authentication con múltiples proveedores
+3. **Autorización granular**: Reglas de Firestore basadas en roles y propiedad
+4. **Protección contra CSRF**: Uso de tokens de sesión de Stripe
+5. **Seguridad en el cliente**: Prevención de XSS con Next.js
+
+### Posibles Mejoras
+1. **Validación adicional**: Validación más estricta de entradas en el lado del cliente
+2. **Rate limiting**: Implementación de límites de velocidad para prevenir abusos
+3. **Auditoría**: Registro más detallado de actividades de usuario
+4. **CORS**: Configuración más restrictiva de CORS en producción
+
+## Conclusión
+
+La aplicación Draiton presenta un sistema de creación y autenticación de usuarios bien estructurado y seguro. El flujo de registro es intuitivo y permite la integración con planes de suscripción de pago a través de Stripe. Las reglas de seguridad de Firestore y Storage proporcionan un buen nivel de protección de datos.
+
+La arquitectura general es sólida y escalable, con una clara separación de responsabilidades entre el frontend, backend y servicios externos. La implementación sigue buenas prácticas de seguridad y proporciona una experiencia de usuario fluida tanto para el registro como para el inicio de sesión.

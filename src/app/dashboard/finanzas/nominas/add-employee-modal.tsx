@@ -27,6 +27,7 @@ import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Checkbox } from '@/components/ui/checkbox';
 import type { Employee } from '../empleados/types';
+import { getAuth } from 'firebase/auth';
 
 interface AddEmployeeModalProps {
   isOpen: boolean;
@@ -95,41 +96,62 @@ export function AddEmployeeModal({ isOpen, onClose, onEmployeeAdded }: AddEmploy
     onClose();
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
 
     startTransition(async () => {
-      const employeeData = {
-        name,
-        email,
-        phone,
-        position,
-        professionalGroup,
-        nif,
-        socialSecurityNumber,
-        contractType,
-        workModality,
-        weeklyHours: parseInt(weeklyHours, 10),
-        annualHours: parseInt(annualHours, 10),
-        paymentFrequency,
-        salaryType,
-        convenio,
-        grossAnnualSalary: salaryType === 'Según Convenio' ? 0 : parseFloat(grossAnnualSalary),
-        vacationDays: parseInt(vacationDays, 10),
-        proratedExtraPays,
-        extraPaysConfig,
-        hireDate,
-        ownerId: user.uid,
-      };
-
       try {
-        const result = await createEmployeeUser(employeeData as any);
-        if (result && result.message) {
+        // Obtener el token de autenticación de Firebase usando getAuth
+        const auth = getAuth();
+        const token = await auth.currentUser?.getIdToken();
+
+        if (!token) {
+          throw new Error('No se pudo obtener el token de autenticación. Por favor, inicia sesión de nuevo.');
+        }
+
+        const employeeData = {
+          name,
+          email,
+          phone,
+          position,
+          professionalGroup,
+          nif,
+          socialSecurityNumber,
+          contractType,
+          workModality,
+          weeklyHours: parseInt(weeklyHours, 10),
+          annualHours: parseInt(annualHours, 10),
+          paymentFrequency,
+          salaryType,
+          convenio,
+          grossAnnualSalary: salaryType === 'Según Convenio' ? 0 : parseFloat(grossAnnualSalary),
+          vacationDays: parseInt(vacationDays, 10),
+          proratedExtraPays,
+          extraPaysConfig,
+          hireDate,
+        };
+
+        const response = await fetch('/api/employees', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`,
+          },
+          body: JSON.stringify(employeeData),
+        });
+
+        const result = await response.json();
+
+        if (response.ok) {
+          if (result && result.message) {
             setCreatedUserInfo({ message: result.message, tempPassword: result.tempPassword });
             onEmployeeAdded();
+          } else {
+            throw new Error('La API no devolvió una respuesta válida.');
+          }
         } else {
-             throw new Error('La acción del servidor no devolvió una respuesta válida.');
+          throw new Error(result.error || 'No se pudo crear el empleado.');
         }
       } catch (error: any) {
         toast({

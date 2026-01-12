@@ -105,6 +105,7 @@ export function AusenciasTab() {
                 startDate: data.startDate instanceof Timestamp ? data.startDate.toDate() : new Date(data.startDate),
                 endDate: data.endDate instanceof Timestamp ? data.endDate.toDate() : new Date(data.endDate),
                 createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : new Date(data.createdAt),
+                updatedAt: data.updatedAt instanceof Timestamp ? data.updatedAt.toDate() : data.updatedAt ? new Date(data.updatedAt) : undefined,
             } as Absence;
         });
         setAbsences(fetchedAbsences);
@@ -252,6 +253,37 @@ export function AusenciasTab() {
                                     mode="single"
                                     className="rounded-md border p-4 w-full"
                                     numberOfMonths={2}
+                                    modifiers={{
+                                        absence: (date) => absenceDays.has(date.toDateString()),
+                                        'vacaciones': (date) => {
+                                            const dayAbsences = absenceDays.get(date.toDateString());
+                                            return !!dayAbsences?.some(a => a.type === 'Vacaciones');
+                                        },
+                                        'baja-enfermedad': (date) => {
+                                            const dayAbsences = absenceDays.get(date.toDateString());
+                                            return !!dayAbsences?.some(a => a.type === 'Baja por enfermedad');
+                                        },
+                                        'paternidad-maternidad': (date) => {
+                                            const dayAbsences = absenceDays.get(date.toDateString());
+                                            return !!dayAbsences?.some(a => a.type === 'Paternidad/Maternidad');
+                                        },
+                                        'dia-propio': (date) => {
+                                            const dayAbsences = absenceDays.get(date.toDateString());
+                                            return !!dayAbsences?.some(a => a.type === 'Día propio');
+                                        },
+                                        'festivo': (date) => {
+                                            const dayAbsences = absenceDays.get(date.toDateString());
+                                            return !!dayAbsences?.some(a => a.type === 'Festivo');
+                                        },
+                                    }}
+                                    modifiersClassNames={{
+                                        absence: 'bg-blue-100 border border-blue-300',
+                                        'vacaciones': 'bg-blue-200 border-blue-400',
+                                        'baja-enfermedad': 'bg-orange-200 border-orange-400',
+                                        'paternidad-maternidad': 'bg-purple-200 border-purple-400',
+                                        'dia-propio': 'bg-green-200 border-green-400',
+                                        'festivo': 'bg-indigo-200 border-indigo-400',
+                                    }}
                                     // Añadir estilos personalizados para mejorar la presentación
                                     classNames={{
                                       months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
@@ -275,6 +307,15 @@ export function AusenciasTab() {
                                       day_disabled: "text-muted-foreground opacity-50",
                                       day_range_middle: "aria-selected:bg-accent aria-selected:text-accent-foreground",
                                       day_hidden: "invisible",
+                                      // Custom modifier classes
+                                      day: "relative h-9 w-9 p-0 text-sm",
+                                      day_abbr: "flex h-9 w-9 items-center justify-center p-0 text-sm font-normal leading-none",
+                                      day_absence: "bg-blue-100 border border-blue-300",
+                                      day_vacaciones: "bg-blue-200 border-blue-400",
+                                      day_baja_enfermedad: "bg-orange-200 border-orange-400",
+                                      day_paternidad_maternidad: "bg-purple-200 border-purple-400",
+                                      day_dia_propio: "bg-green-200 border-green-400",
+                                      day_festivo: "bg-indigo-200 border-indigo-400",
                                     }}
                                 />
                             ) : (

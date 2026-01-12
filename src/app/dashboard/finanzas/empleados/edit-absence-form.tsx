@@ -13,7 +13,7 @@ import { format, isValid } from "date-fns";
 import { es } from "date-fns/locale";
 import { cn } from "@/lib/utils";
 import { useToast } from '@/hooks/use-toast';
-import { doc, updateDoc } from 'firebase/firestore';
+import { doc, updateDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import type { Employee, Absence, AbsenceType, AbsenceStatus } from './types';
 import type { DateRange } from 'react-day-picker';
@@ -55,9 +55,19 @@ export function EditAbsenceForm({ absence, employees, onClose }: EditAbsenceForm
       return;
     }
 
+    // Validate that end date is not before start date
+    if (dateRange.to && dateRange.from > dateRange.to) {
+      toast({
+        variant: 'destructive',
+        title: 'Fechas inválidas',
+        description: 'La fecha de fin no puede ser anterior a la fecha de inicio.',
+      });
+      return;
+    }
+
     setIsLoading(true);
     const absenceRef = doc(db, 'absences', absence.id);
-    
+
     try {
         await updateDoc(absenceRef, {
             employeeId,
@@ -66,6 +76,7 @@ export function EditAbsenceForm({ absence, employees, onClose }: EditAbsenceForm
             endDate: dateRange.to || dateRange.from,
             status,
             notes,
+            updatedAt: serverTimestamp(), // Add timestamp for when the record was updated
         });
          toast({
             title: 'Ausencia Actualizada',

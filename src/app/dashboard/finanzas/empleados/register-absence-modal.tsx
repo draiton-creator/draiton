@@ -69,6 +69,17 @@ export function RegisterAbsenceModal({ isOpen, onClose, employees }: RegisterAbs
       });
       return;
     }
+
+    // Validate that end date is not before start date
+    if (dateRange.to && dateRange.from > dateRange.to) {
+      toast({
+        variant: 'destructive',
+        title: 'Fechas inválidas',
+        description: 'La fecha de fin no puede ser anterior a la fecha de inicio.',
+      });
+      return;
+    }
+
     if (!user) return;
 
     setIsLoading(true);
@@ -106,6 +117,7 @@ export function RegisterAbsenceModal({ isOpen, onClose, employees }: RegisterAbs
                 status,
                 notes,
                 createdAt: serverTimestamp(),
+                updatedAt: serverTimestamp(),
             });
              toast({
                 title: 'Ausencia Registrada',

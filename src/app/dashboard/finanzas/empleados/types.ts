@@ -103,4 +103,5 @@ export interface Absence {
   status: AbsenceStatus;
   notes?: string;
   createdAt: Date;
+  updatedAt?: Date;
 }

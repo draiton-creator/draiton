@@ -19,8 +19,9 @@ interface Extension {
   priceUnit?: string;
   category: string;
   icon?: string;
-  status: 'installed' | 'available' | 'coming-soon';
-  installationInstructions?: string; // Hago opcional porque las de la API no las tienen por ahora
+  isComingSoon?: boolean; // Nuevo campo
+  status: 'installed' | 'available' | 'coming-soon'; // `status` es necesario para la lógica del modal
+  installationInstructions?: string; 
   benefits?: string[];
   compatibility?: string[];
   active: boolean; // Para extensiones instaladas
@@ -66,7 +67,7 @@ const staticInstalledModules: Extension[] = [
       description: 'Sistema de facturación electrónica y gestión de documentos fiscales',
       type: 'paid',
       price: 19.99,
-      priceUnit: 'mensual',
+      priceUnit: 'monthly',
       category: 'Finanzas',
       icon: '📄',
       status: 'installed',
@@ -131,7 +132,7 @@ export default function ExtensionesPage() {
       setLoadingAvailable(false);
       setLoadingInstalled(false);
     }
-  }, []); // El array vacío asegura que la función no se recree en cada render
+  }, []);
 
   useEffect(() => {
     fetchAllExtensions();
@@ -144,31 +145,37 @@ export default function ExtensionesPage() {
   const [installedFilterType, setInstalledFilterType] = useState<'all' | 'free' | 'paid'>('all');
   const [installedFilterCategory, setInstalledFilterCategory] = useState('all');
   const [selectedExtension, setSelectedExtension] = useState<Extension | null>(null);
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid'); // Para extensiones instaladas
-  const [exploreViewMode, setExploreViewMode] = useState<'grid' | 'list'>('grid'); // Para explorar extensiones
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+  const [exploreViewMode, setExploreViewMode] = useState<'grid' | 'list'>('grid');
   
-  // Combina las disponibles originales con las nuevas de la API
-  const allAvailableExtensions = [
-    // Aquí puedes mantener las que tenías como 'coming-soon' si quieres
-    ...availableExtensions
-  ];
+  const allAvailableExtensions = [...availableExtensions];
 
-  // Obtener categorías únicas para el filtro
-  const categories = Array.from(new Set(allAvailableExtensions.map(ext => ext.category)));
-  const installedCategories = Array.from(new Set(installedExtensions.map(ext => ext.category)));
+  const formatPriceUnit = (price: number, unit: string | undefined) => {
+    const priceString = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(price);
+    switch (unit) {
+      case 'monthly': return `${priceString}/mes`;
+      case 'yearly': return `${priceString}/año`;
+      case 'per_employee_monthly': return `${priceString}/mes por empleado`;
+      case 'per_employee_yearly': return `${priceString}/año por empleado`;
+      case 'per_user': return `${priceString}/usuario`;
+      case 'one_time': return `${priceString} (pago único)`;
+      default: return priceString;
+    }
+  }
 
-  // Filtrar extensiones disponibles según los criterios
+  const categories = Array.from(new Set(allAvailableExtensions.map(ext => ext.category).filter(Boolean)));
+  const installedCategories = Array.from(new Set(installedExtensions.map(ext => ext.category).filter(Boolean)));
+
   const filteredAvailableExtensions = allAvailableExtensions.filter(ext => {
     const matchesSearch = ext.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
                           ext.description.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesType = filterType === 'all' || ext.type === filterType || 
-                       (filterType === 'coming-soon' && ext.status === 'coming-soon');
+                       (filterType === 'coming-soon' && ext.isComingSoon);
     const matchesCategory = filterCategory === 'all' || ext.category === filterCategory;
     
     return matchesSearch && matchesType && matchesCategory;
   });
 
-  // Filtrar extensiones instaladas según los criterios
   const filteredInstalledExtensions = installedExtensions.filter(ext => {
     const matchesSearch = ext.name.toLowerCase().includes(installedSearchTerm.toLowerCase()) || 
                           ext.description.toLowerCase().includes(installedSearchTerm.toLowerCase());
@@ -261,9 +268,7 @@ export default function ExtensionesPage() {
           <TabsTrigger value="installed">Extensiones Instaladas</TabsTrigger>
         </TabsList>
         
-        {/* Pestaña de Explorar Extensiones */}
         <TabsContent value="explore" className="mt-4">
-          {/* Barra de búsqueda y filtros para explorar extensiones */}
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6">
             <div className="md:col-span-2">
               <Input
@@ -319,34 +324,48 @@ export default function ExtensionesPage() {
               <Loader2 className="h-8 w-8 animate-spin" />
             </div>
           ) : exploreViewMode === 'grid' ? (
-            <div key="available-grid" className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {filteredAvailableExtensions.map((extension) => (
                 <Card key={extension.id} className="overflow-hidden transition-all hover:shadow-lg flex flex-col">
                   <div className={`h-2 ${extension.type === 'free' ? 'bg-green-500' : 'bg-purple-500'}`} />
                   <CardHeader>
-                    <div className="flex items-center justify-between">
-                      {extension.iconUrl ? <img src={extension.iconUrl} alt={extension.name} className="w-12 h-12 rounded-md" /> : <div className="text-3xl">{extension.icon}</div>}
-                      <Badge variant="secondary">{extension.category}</Badge>
+                    <div className="flex items-start justify-between gap-2">
+                      {extension.iconUrl ? <img src={extension.iconUrl} alt={extension.name} className="w-12 h-12 rounded-md object-cover" /> : <div className="text-3xl">{extension.icon}</div>}
+                      <div className="flex flex-row items-center gap-2">
+                        {extension.category && <Badge variant="secondary">{extension.category}</Badge>}
+                        {extension.type === 'paid' ? (
+                          <Badge variant="destructive">Pago</Badge>
+                        ) : (
+                          <Badge className="bg-green-600 hover:bg-green-700 text-white">Gratis</Badge>
+                        )}
+                      </div>
                     </div>
                     <CardTitle className="pt-2">{extension.name}</CardTitle>
                     <CardDescription>{extension.version ? `v${extension.version}` : 'Integrado'}</CardDescription>
                   </CardHeader>
                   <CardContent className="flex-grow">
                     <p className="text-muted-foreground text-sm">{extension.description}</p>
-                     {extension.type === 'paid' && extension.price && (
+                     {extension.type === 'paid' && extension.price != null && (
                       <div className="mt-4 pt-4 border-t">
-                        <p className="text-lg font-bold text-primary">{extension.price}€</p>
+                        <p className="flex justify-between items-center text-lg font-bold text-primary">
+                          <span className="text-sm font-medium text-muted-foreground">Precio: </span> 
+                          <span>{formatPriceUnit(extension.price, extension.priceUnit)}</span>
+                        </p>
                       </div>
                     )}
                   </CardContent>
                   <CardFooter className="flex gap-2 mt-auto">
-                    <Button 
-                      className="flex-1" 
-                      onClick={() => handleInstallExtension(extension.id)}
-                      disabled={!extension.isDynamic}
-                    >
-                      Instalar
-                    </Button>
+                    {extension.isComingSoon ? (
+                      <Button className="flex-1" disabled>Próximamente</Button>
+                    ) : (
+                      <Button 
+                        className="flex-1" 
+                        onClick={() => handleInstallExtension(extension.id)}
+                        disabled={!extension.isDynamic}
+                      >
+                        Instalar
+                      </Button>
+                    )}
                     <Button 
                       variant="outline" 
                       onClick={() => openExtensionDetails(extension)}
@@ -358,14 +377,16 @@ export default function ExtensionesPage() {
               ))}
             </div>
           ) : (
-            <div key="available-list" className="border rounded-lg">
+            <div className="border rounded-lg">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Nombre</TableHead>
                     <TableHead>Categoría</TableHead>
-                    <TableHead>Versión</TableHead>
-                    <TableHead>Acciones</TableHead>
+                    <TableHead>Tipo</TableHead>
+                    <TableHead>Estado</TableHead>
+                    <TableHead className="text-right">Precio</TableHead>
+                    <TableHead className="text-center">Acciones</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -378,23 +399,43 @@ export default function ExtensionesPage() {
                         </div>
                       </TableCell>
                       <TableCell>{extension.category}</TableCell>
-                      <TableCell>{extension.version || '-'}</TableCell>
                       <TableCell>
-                        <div className="flex gap-2">
-                          <Button 
-                            size="sm"
-                            onClick={() => handleInstallExtension(extension.id)}
-                            disabled={!extension.isDynamic}
-                          >
-                            Instalar
-                          </Button>
-                          <Button 
-                            size="sm"
-                            variant="outline" 
-                            onClick={() => openExtensionDetails(extension)}
-                          >
-                            Ver
-                          </Button>
+                        {extension.type === 'paid' ? (
+                          <Badge variant="destructive">Pago</Badge>
+                        ) : (
+                          <Badge className="bg-green-600 hover:bg-green-700 text-white">Gratis</Badge>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={extension.isComingSoon ? 'outline' : 'default'}>
+                          {extension.isComingSoon ? 'Próximamente' : 'Disponible'}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-right">
+                        {extension.type === 'paid' && extension.price != null ? formatPriceUnit(extension.price, extension.priceUnit) : 'N/A'}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <div className="flex gap-2 justify-end">
+                          {extension.isComingSoon ? (
+                            <Button size="sm" variant="outline" onClick={() => openExtensionDetails(extension)}>Ver</Button>
+                          ) : (
+                            <>
+                              <Button 
+                                size="sm"
+                                onClick={() => handleInstallExtension(extension.id)}
+                                disabled={!extension.isDynamic}
+                              >
+                                Instalar
+                              </Button>
+                              <Button 
+                                size="sm"
+                                variant="outline" 
+                                onClick={() => openExtensionDetails(extension)}
+                              >
+                                Ver
+                              </Button>
+                            </>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -404,9 +445,8 @@ export default function ExtensionesPage() {
             </div>
           )}
 
-          {/* Mensaje cuando no hay resultados */}
           {filteredAvailableExtensions.length === 0 && (
-            <div className="text-center py-12">
+            <div className="text-center py-12 col-span-full">
               <h3 className="text-lg font-medium">No se encontraron extensiones</h3>
               <p className="text-muted-foreground mt-1">
                 Intenta cambiar tus filtros de búsqueda
@@ -415,9 +455,7 @@ export default function ExtensionesPage() {
           )}
         </TabsContent>
         
-        {/* Pestaña de Extensiones Instaladas */}
         <TabsContent value="installed" className="mt-4">
-          {/* Barra de búsqueda y filtros para extensiones instaladas */}
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4 mb-6">
             <div className="md:col-span-2">
               <Input
@@ -561,9 +599,8 @@ export default function ExtensionesPage() {
             </div>
           )}
 
-          {/* Mensaje cuando no hay resultados en extensiones instaladas */}
           {filteredInstalledExtensions.length === 0 && !loadingInstalled && (
-            <div className="text-center py-12">
+            <div className="text-center py-12 col-span-full">
               <h3 className="text-lg font-medium">No se encontraron extensiones instaladas</h3>
               <p className="text-muted-foreground mt-1">
                 Intenta cambiar tus filtros de búsqueda o explora nuevas extensiones.
@@ -573,7 +610,6 @@ export default function ExtensionesPage() {
         </TabsContent>
       </Tabs>
 
-      {/* Modal de detalles con pestañas */}
       {selectedExtension && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-lg p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto">
@@ -606,11 +642,11 @@ export default function ExtensionesPage() {
                     <p>{selectedExtension.type === 'free' ? 'Gratis' : 'De pago'}</p>
                   </div>
                   
-                  {selectedExtension.type === 'paid' && (
+                  {selectedExtension.type === 'paid' && selectedExtension.price != null && (
                     <div>
                       <h4 className="font-semibold">Precio</h4>
                       <p>
-                        {selectedExtension.price}€ {selectedExtension.priceUnit ? `por ${selectedExtension.priceUnit}` : ''}
+                        {formatPriceUnit(selectedExtension.price, selectedExtension.priceUnit)}
                       </p>
                       {(selectedExtension.id === 'maxiva-import' || selectedExtension.id === 'asana-import' || selectedExtension.id === 'trello-import') && (
                         <p className="text-sm text-muted-foreground mt-1">
@@ -646,7 +682,7 @@ export default function ExtensionesPage() {
                     )}
                   </div>
                   
-                  {selectedExtension.status === 'coming-soon' && (
+                  {selectedExtension.isComingSoon && (
                     <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-md">
                       <p className="text-yellow-800 font-medium">⚠️ Esta extensión estará disponible próximamente</p>
                     </div>
@@ -675,7 +711,7 @@ export default function ExtensionesPage() {
                     <p className="text-muted-foreground">Compatible con las versiones más recientes de la plataforma.</p>
                   </div>
                   
-                  {selectedExtension.status === 'coming-soon' && (
+                  {selectedExtension.isComingSoon && (
                     <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-md">
                       <p className="text-yellow-800 font-medium">⚠️ Esta extensión estará disponible próximamente</p>
                     </div>
@@ -685,7 +721,7 @@ export default function ExtensionesPage() {
             </Tabs>
             
             <div className="flex gap-2 mt-6">
-              {selectedExtension.status !== 'coming-soon' && (
+              {!selectedExtension.isComingSoon && (
                 <Button 
                   className="flex-1" 
                   onClick={() => {

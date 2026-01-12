@@ -1,13 +1,11 @@
 
 'use server';
 
-import { getAuth } from 'firebase/auth';
-import { doc, updateDoc, deleteDoc, collection, addDoc, serverTimestamp, writeBatch, getDoc, query, where, getDocs } from 'firebase/firestore';
-import { auth, db } from './config';
+import { adminDb, admin } from '@/lib/firebase-admin'; // Importar el módulo firebase-admin
 import { nanoid } from 'nanoid';
 import { cookies } from 'next/headers';
 import { createEmployeeSchema } from './schemas';
-import { admin, adminDb } from '../firebase-admin'; // Importar el módulo firebase-admin
+
 
 
 type UserUpdateData = {
@@ -25,11 +23,11 @@ export async function updateUser(uid: string, data: UserUpdateData): Promise<voi
     if (!uid) {
         throw new Error("Se requiere el ID del usuario.");
     }
-    const userDocRef = doc(db, 'users', uid);
+    const userDocRef = adminDb.collection('users').doc(uid);
     // This is not a real admin action, so we use updateDoc
     // which respects security rules. In a real app, this would use
     // the Admin SDK on a secure backend environment.
-    await updateDoc(userDocRef, data);
+    await userDocRef.update(data);
 }
 
 
@@ -42,10 +40,10 @@ export async function updateUserRole(uid: string, newRole: 'free' | 'pro' | 'adm
   if (!uid) {
     throw new Error("Se requiere el ID del usuario.");
   }
-  const userDocRef = doc(db, 'users', uid);
+  const userDocRef = adminDb.collection('users').doc(uid);
   // This is not a real admin action. In a real app, this would use
   // the Admin SDK on a secure backend environment.
-  await updateDoc(userDocRef, { role: newRole });
+  await userDocRef.update({ role: newRole });
 }
 
 /**
@@ -225,15 +223,15 @@ export async function createEmployeeUser(employeeData: {
 
 export async function updateEmployeeAction(employeeId: string, updatedData: any): Promise<{ success: boolean; error?: string }> {
     try {
-        const employeeRef = doc(db, 'employees', employeeId);
-        const userRef = doc(db, 'users', employeeId);
-        
+        const employeeRef = adminDb.collection('employees').doc(employeeId);
+        const userRef = adminDb.collection('users').doc(employeeId);
+
         const { name, email, ...employeeSpecificData } = updatedData;
 
-        const batch = writeBatch(db);
+        const batch = adminDb.batch();
 
         batch.update(employeeRef, employeeSpecificData);
-        
+
         if (name || email) {
             const userUpdatePayload: { [key: string]: any } = {};
             if (name) userUpdatePayload.displayName = name;
@@ -246,7 +244,7 @@ export async function updateEmployeeAction(employeeId: string, updatedData: any)
         // Updating Auth user properties (like email, displayName, password) from a server action
         // without the Admin SDK is not directly possible. This would require a callable function
         // or a more complex auth flow. For now, we only update Firestore.
-        
+
         return { success: true };
 
     } catch (error: any) {
@@ -290,6 +288,6 @@ export async function deleteUser(uid: string): Promise<void> {
     throw new Error("Se requiere el ID del usuario.");
   }
   console.warn("`deleteUser` is deprecated. It only deletes the Firestore user document. Use `deleteUserAndDataAction` for complete user deletion.");
-  const userDocRef = doc(db, 'users', uid);
-  await deleteDoc(userDocRef);
+  const userDocRef = adminDb.collection('users').doc(uid);
+  await userDocRef.delete();
 }

@@ -63,16 +63,34 @@ export function RequestAbsenceModal({ isOpen, onClose }: RequestAbsenceModalProp
       });
       return;
     }
-    if (!user || !(user as any).companyOwnerId) {
+
+    // Validate that end date is not before start date
+    if (dateRange.to && dateRange.from > dateRange.to) {
+      toast({
+        variant: 'destructive',
+        title: 'Fechas inválidas',
+        description: 'La fecha de fin no puede ser anterior a la fecha de inicio.',
+      });
+      return;
+    }
+
+    if (!user) {
+      toast({ variant: 'destructive', title: 'Error', description: 'No se pudo identificar al usuario.' });
+      return;
+    }
+
+    // Extract companyOwnerId from user object, with fallback
+    const companyOwnerId = (user as any).companyOwnerId || (user as any).empresaId || (user as any).ownerId;
+    if (!companyOwnerId) {
       toast({ variant: 'destructive', title: 'Error', description: 'No se pudo identificar a tu empresa.' });
       return;
     }
 
     setIsLoading(true);
-    
+
     try {
         await addDoc(collection(db, 'absences'), {
-            ownerId: (user as any).companyOwnerId,
+            ownerId: companyOwnerId,
             employeeId: user.uid,
             type,
             startDate: dateRange.from,
@@ -80,6 +98,7 @@ export function RequestAbsenceModal({ isOpen, onClose }: RequestAbsenceModalProp
             status: 'Pendiente', // Always pending when requested by employee
             notes,
             createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
         });
 
         // Crear notificación para el dueño de la empresa

@@ -12,11 +12,13 @@ export const ExtensionSchema = z.object({
   description: z.string().max(500, 'La descripción no puede exceder los 500 caracteres').optional(),
   iconUrl: z.string().url('La URL del icono debe ser válida').optional(),
   author: z.string().optional(),
-  packageUrl: z.string().url('La URL del paquete debe ser válida'),
+  packageUrl: z.string().url('La URL del paquete debe ser válida').optional(), // Opcional para 'Próximamente'
   active: z.boolean().default(true),
   type: z.enum(['free', 'paid']).default('free'),
   price: z.number().optional(),
   priceUnit: z.enum(['monthly', 'yearly', 'per_employee_monthly', 'per_employee_yearly', 'per_user']).optional(),
+  isComingSoon: z.boolean().optional().default(false),
+  category: z.string().optional(),
   benefits: z.array(z.string()).optional(),
   compatibility: z.array(z.string()).optional(),
   installationInstructions: z.string().optional(),
@@ -61,6 +63,8 @@ export const CreateExtensionFormSchema = z.object({
     return parsed;
   }).optional(),
   priceUnit: ExtensionSchema.shape.priceUnit.optional(),
+  isComingSoon: ExtensionSchema.shape.isComingSoon,
+  category: ExtensionSchema.shape.category.optional(),
   benefits: z.string().optional(),
   compatibility: z.string().optional(),
   installationInstructions: z.string().optional(),
