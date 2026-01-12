@@ -12,6 +12,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import React from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Plus } from 'lucide-react';
 
 // Importar los componentes de pestañas directamente
 import { UsersTab } from './users-tab';
@@ -167,6 +172,89 @@ const AuditLogsTab = ({ addNotification }: { addNotification?: (title: string, m
 
 // Componente para gestión de roles y permisos
 const RoleManagementTab = ({ addNotification }: { addNotification?: (title: string, message: string, type?: 'info' | 'success' | 'warning' | 'error') => void }) => {
+  const [roles, setRoles] = useState([
+    { id: 'free', name: 'Free', description: 'Usuario gratuito con funcionalidades básicas', permissions: ['view_dashboard', 'create_invoices_basic'] },
+    { id: 'pro', name: 'Pro', description: 'Usuario premium con funcionalidades avanzadas', permissions: ['view_dashboard', 'create_invoices_basic', 'create_invoices_advanced', 'view_reports'] },
+    { id: 'empresa', name: 'Empresa', description: 'Usuario empresa con funcionalidades empresariales', permissions: ['view_dashboard', 'create_invoices_basic', 'create_invoices_advanced', 'manage_employees', 'view_reports', 'manage_payrolls'] },
+    { id: 'admin', name: 'Admin', description: 'Administrador con acceso completo', permissions: ['view_dashboard', 'create_invoices_basic', 'create_invoices_advanced', 'manage_employees', 'view_reports', 'manage_payrolls', 'manage_users', 'manage_roles', 'manage_system'] },
+    { id: 'employee', name: 'Empleado', description: 'Empleado con acceso limitado', permissions: ['view_own_data', 'clock_in_out', 'view_own_schedule'] }
+  ]);
+
+  const [selectedRole, setSelectedRole] = useState<any>(null);
+  const [showCreateRoleModal, setShowCreateRoleModal] = useState(false);
+  const [newRole, setNewRole] = useState({ name: '', description: '', permissions: [] as string[] });
+  const [availablePermissions] = useState([
+    { id: 'view_dashboard', name: 'Ver Dashboard', description: 'Permite ver el panel principal' },
+    { id: 'create_invoices_basic', name: 'Crear facturas básicas', description: 'Permite crear facturas simples' },
+    { id: 'create_invoices_advanced', name: 'Crear facturas avanzadas', description: 'Permite crear facturas con funcionalidades avanzadas' },
+    { id: 'manage_employees', name: 'Gestionar empleados', description: 'Permite gestionar empleados de la empresa' },
+    { id: 'view_reports', name: 'Ver informes', description: 'Permite ver informes y estadísticas' },
+    { id: 'manage_payrolls', name: 'Gestionar nóminas', description: 'Permite gestionar nóminas de empleados' },
+    { id: 'manage_users', name: 'Gestionar usuarios', description: 'Permite gestionar otros usuarios' },
+    { id: 'manage_roles', name: 'Gestionar roles', description: 'Permite gestionar roles y permisos' },
+    { id: 'manage_system', name: 'Gestionar sistema', description: 'Permite gestionar configuraciones del sistema' },
+    { id: 'view_own_data', name: 'Ver datos propios', description: 'Permite ver sus propios datos' },
+    { id: 'clock_in_out', name: 'Fichar entrada/salida', description: 'Permite fichar entrada y salida' },
+    { id: 'view_own_schedule', name: 'Ver horario propio', description: 'Permite ver su propio horario' }
+  ]);
+
+  const handleRoleSelect = (role: any) => {
+    setSelectedRole(role);
+  };
+
+  const handleCreateRole = () => {
+    if (!newRole.name.trim()) {
+      addNotification?.('Error', 'El nombre del rol es obligatorio', 'error');
+      return;
+    }
+
+    const roleExists = roles.some(r => r.name.toLowerCase() === newRole.name.toLowerCase());
+    if (roleExists) {
+      addNotification?.('Error', 'Ya existe un rol con este nombre', 'error');
+      return;
+    }
+
+    const newRoleId = newRole.name.toLowerCase().replace(/\s+/g, '_');
+    const createdRole = {
+      id: newRoleId,
+      name: newRole.name,
+      description: newRole.description,
+      permissions: newRole.permissions
+    };
+
+    setRoles([...roles, createdRole]);
+    setNewRole({ name: '', description: '', permissions: [] });
+    setShowCreateRoleModal(false);
+    addNotification?.('Rol creado', `El rol "${newRole.name}" ha sido creado exitosamente`, 'success');
+  };
+
+  const handlePermissionToggle = (permissionId: string) => {
+    if (!selectedRole) return;
+
+    const updatedRoles = roles.map(role => {
+      if (role.id === selectedRole.id) {
+        const updatedPermissions = role.permissions.includes(permissionId)
+          ? role.permissions.filter((p: string) => p !== permissionId)
+          : [...role.permissions, permissionId];
+
+        return { ...role, permissions: updatedPermissions };
+      }
+      return role;
+    });
+
+    setRoles(updatedRoles);
+    setSelectedRole({ ...selectedRole, permissions: updatedRoles.find(r => r.id === selectedRole.id)?.permissions || [] });
+  };
+
+  const handleNewRolePermissionToggle = (permissionId: string) => {
+    setNewRole(prev => ({
+      ...prev,
+      permissions: prev.permissions.includes(permissionId)
+        ? prev.permissions.filter(p => p !== permissionId)
+        : [...prev.permissions, permissionId]
+    }));
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -175,19 +263,156 @@ const RoleManagementTab = ({ addNotification }: { addNotification?: (title: stri
           Define roles con diferentes permisos y asigna usuarios a roles.
         </p>
       </div>
-      <div className="flex justify-center items-center h-64">
-        <div className="text-center">
-          <p className="text-lg font-medium mb-2">Sistema de Gestión de Roles</p>
-          <p className="text-muted-foreground mb-4">
-            Esta funcionalidad permitirá definir roles personalizados con permisos específicos
-            y asignar usuarios a estos roles para controlar el acceso a diferentes partes del sistema.
-          </p>
-          <div className="inline-flex items-center gap-2 bg-blue-50 text-blue-700 px-4 py-2 rounded-md">
-            <Shield className="h-4 w-4" />
-            <span>Funcionalidad en desarrollo</span>
-          </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Panel de roles */}
+        <div className="lg:col-span-1">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex justify-between items-center">
+                <span>Roles del Sistema</span>
+                <Button size="sm" onClick={() => setShowCreateRoleModal(true)}>
+                  <Plus className="h-4 w-4 mr-2" />
+                  Nuevo Rol
+                </Button>
+              </CardTitle>
+              <CardDescription>
+                Gestiona los roles disponibles en el sistema
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="space-y-2 max-h-96 overflow-y-auto">
+                {roles.map((role) => (
+                  <div
+                    key={role.id}
+                    className={`p-3 rounded-md cursor-pointer transition-colors ${
+                      selectedRole?.id === role.id
+                        ? 'bg-primary/10 border border-primary'
+                        : 'hover:bg-muted'
+                    }`}
+                    onClick={() => handleRoleSelect(role)}
+                  >
+                    <div className="font-medium">{role.name}</div>
+                    <div className="text-sm text-muted-foreground truncate">{role.description}</div>
+                    <div className="text-xs mt-1">
+                      {role.permissions.length} permiso{role.permissions.length !== 1 ? 's' : ''}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Panel de detalles del rol */}
+        <div className="lg:col-span-2">
+          {selectedRole ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Detalles del Rol: {selectedRole.name}</CardTitle>
+                <CardDescription>
+                  Gestiona los permisos asignados a este rol
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="mb-4">
+                  <Label>Descripción</Label>
+                  <p className="text-sm text-muted-foreground">{selectedRole.description}</p>
+                </div>
+
+                <div>
+                  <Label className="mb-2 block">Permisos Asignados</Label>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-80 overflow-y-auto p-2 border rounded-md">
+                    {availablePermissions.map((permission) => (
+                      <div key={permission.id} className="flex items-start space-x-2 p-2 hover:bg-muted rounded">
+                        <Checkbox
+                          id={permission.id}
+                          checked={selectedRole.permissions.includes(permission.id)}
+                          onCheckedChange={() => handlePermissionToggle(permission.id)}
+                        />
+                        <div>
+                          <Label htmlFor={permission.id} className="text-sm font-medium">
+                            {permission.name}
+                          </Label>
+                          <p className="text-xs text-muted-foreground">{permission.description}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card>
+              <CardContent className="flex items-center justify-center h-64">
+                <div className="text-center">
+                  <Shield className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+                  <h3 className="text-lg font-medium mb-1">Selecciona un rol</h3>
+                  <p className="text-sm text-muted-foreground">
+                    Elige un rol de la lista para ver y gestionar sus permisos
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
         </div>
       </div>
+
+      {/* Modal para crear nuevo rol */}
+      <Dialog open={showCreateRoleModal} onOpenChange={setShowCreateRoleModal}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Crear Nuevo Rol</DialogTitle>
+            <DialogDescription>
+              Define un nuevo rol con sus permisos correspondientes
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="roleName">Nombre del Rol</Label>
+              <Input
+                id="roleName"
+                value={newRole.name}
+                onChange={(e) => setNewRole({...newRole, name: e.target.value})}
+                placeholder="Ej: Supervisor, Contador, etc."
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="roleDescription">Descripción</Label>
+              <Textarea
+                id="roleDescription"
+                value={newRole.description}
+                onChange={(e) => setNewRole({...newRole, description: e.target.value})}
+                placeholder="Breve descripción del rol..."
+              />
+            </div>
+            <div>
+              <Label className="mb-2 block">Permisos</Label>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 max-h-60 overflow-y-auto p-2 border rounded-md">
+                {availablePermissions.map((permission) => (
+                  <div key={permission.id} className="flex items-start space-x-2 p-2 hover:bg-muted rounded">
+                    <Checkbox
+                      id={`new-${permission.id}`}
+                      checked={newRole.permissions.includes(permission.id)}
+                      onCheckedChange={() => handleNewRolePermissionToggle(permission.id)}
+                    />
+                    <div>
+                      <Label htmlFor={`new-${permission.id}`} className="text-sm font-medium">
+                        {permission.name}
+                      </Label>
+                      <p className="text-xs text-muted-foreground">{permission.description}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowCreateRoleModal(false)}>Cancelar</Button>
+            <Button onClick={handleCreateRole}>Crear Rol</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };

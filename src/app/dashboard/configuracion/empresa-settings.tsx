@@ -72,7 +72,7 @@ export function EmpresaSettings() {
             logoUrl: logoPreview || '',
             convenio: convenio,
             verifactuByDefault,
-            phone: user.company?.phone || '', // Persist existing phone
+            phone: formData.get('companyPhone') as string,
             terminos: user.company?.terminos || '' // Persist existing terminos
         };
 
@@ -239,6 +239,10 @@ export function EmpresaSettings() {
                         </Select>
                         <Input name="country" placeholder="País" defaultValue={addressData?.country || 'España'} />
                     </div>
+                </div>
+                <div className="space-y-2">
+                    <Label htmlFor="companyPhone">Teléfono de la Empresa</Label>
+                    <Input id="companyPhone" name="companyPhone" placeholder="+34 912 345 678" defaultValue={companyData?.phone || ''} />
                 </div>
                 <div className="space-y-2">
                     <Label htmlFor="companyIban">Número de cuenta (IBAN)</Label>

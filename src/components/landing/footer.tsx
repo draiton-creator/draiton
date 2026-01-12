@@ -13,6 +13,7 @@ const accessLinks = [
     { href: "/register", label: "Crear Cuenta" },
     { href: "/login", label: "Iniciar Sesión" },
     { href: "/#pricing", label: "Tarifas de Precios" },
+    { href: "/noticias", label: "Noticias" },
 ];
 
 const featureLinks = [

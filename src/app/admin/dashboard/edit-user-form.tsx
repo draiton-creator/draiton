@@ -106,6 +106,18 @@ export function EditUserForm({ user, onClose, addNotification }: EditUserFormPro
       await updateUser(user.id, data);
 
       // Registrar evento de auditoría
+      // Solo incluir campos que han cambiado
+      const updatedFields: any = {};
+      if (data.displayName !== user.name) {
+        updatedFields.displayName = { old: user.name, new: data.displayName };
+      }
+      if (data.email !== user.email) {
+        updatedFields.email = { old: user.email, new: data.email };
+      }
+      if (data.role !== user.role) {
+        updatedFields.role = { old: user.role, new: data.role };
+      }
+
       await logAuditEvent({
         action: 'update_user',
         userId: adminUser.uid,
@@ -113,11 +125,7 @@ export function EditUserForm({ user, onClose, addNotification }: EditUserFormPro
         targetUserId: user.id,
         targetUserName: user.name,
         details: {
-          updatedFields: {
-            displayName: data.displayName !== user.name ? { old: user.name, new: data.displayName } : undefined,
-            email: data.email !== user.email ? { old: user.email, new: data.email } : undefined,
-            role: data.role !== user.role ? { old: user.role, new: data.role } : undefined,
-          }
+          updatedFields
         }
       });
 
