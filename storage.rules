@@ -20,10 +20,6 @@ service firebase.storage {
       return request.resource.size <= maxBytes;
     }
 
-    function isAdmin() {
-      return request.auth != null && get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'admin';
-    }
-
     // ================================================================
     // AVATARS DE USUARIO
     // ================================================================
@@ -70,8 +66,8 @@ service firebase.storage {
     // ARCHIVOS DE TICKETS DE SOPORTE
     // ================================================================
     match /support-tickets/{userId}/{allPaths=**} {
-      // Lectura: solo el propietario y admins
-      allow read: if isAuthenticated() && (isOwner(userId) || isAdmin());
+      // Lectura: solo el propietario
+      allow read: if isAuthenticated() && isOwner(userId);
 
       // Escritura: solo el propietario
       allow write: if isAuthenticated() &&
