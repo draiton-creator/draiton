@@ -96,10 +96,10 @@ const priorities = [
 ];
 
 const statuses = [
-  { value: 'abierto', label: 'Abierto', color: 'bg-gray-100 text-gray-800' },
-  { value: 'en-progreso', label: 'En Progreso', color: 'bg-blue-100 text-blue-800' },
+  { value: 'abierto', label: 'Abierto', color: 'bg-blue-100 text-blue-800' },
+  { value: 'en-progreso', label: 'En Progreso', color: 'bg-yellow-100 text-yellow-800' },
   { value: 'resuelto', label: 'Resuelto', color: 'bg-green-100 text-green-800' },
-  { value: 'cerrado', label: 'Cerrado', color: 'bg-purple-100 text-purple-800' }
+  { value: 'cerrado', label: 'Cerrado', color: 'bg-red-100 text-red-800' }
 ];
 
 export function TicketManagementTab({ addNotification }: { addNotification?: (title: string, message: string, type?: 'info' | 'success' | 'warning' | 'error') => void }) {
