@@ -435,6 +435,11 @@ export function TicketManagementTab({ addNotification }: { addNotification?: (ti
                               </Badge>
                             </TableCell>
                             <TableCell>
+                              <span className={getStatusColor(ticket.status) + " px-2 py-1 rounded inline-flex items-center"}>
+                                {statuses.find(s => s.value === ticket.status)?.label}
+                              </span>
+                            </TableCell>
+                            <TableCell>
                               <Select
                                 value={ticket.status}
                                 onValueChange={(value) => handleStatusChange(ticket.id, value)}
@@ -445,7 +450,9 @@ export function TicketManagementTab({ addNotification }: { addNotification?: (ti
                                 <SelectContent>
                                   {statuses.map((status) => (
                                     <SelectItem key={status.value} value={status.value}>
-                                      {status.label}
+                                      <span className={status.color + " px-2 py-1 rounded"}>
+                                        {status.label}
+                                      </span>
                                     </SelectItem>
                                   ))}
                                 </SelectContent>
