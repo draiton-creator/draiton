@@ -17,6 +17,7 @@ import { useToast } from '@/hooks/use-toast';
 import { collection, query, where, onSnapshot, doc, deleteDoc, Timestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { AuthContext } from '@/context/auth-context';
+import { getAuth } from 'firebase/auth';
 
 
 export function NominasPageContent() {
@@ -63,18 +64,37 @@ export function NominasPageContent() {
     }, [user, toast]);
 
     const handleDeleteEmployee = async () => {
-        if (!employeeToDelete) return;
+        if (!employeeToDelete || !user) return;
         try {
-            // Delete from 'employees' collection using the employee's ID (which is the user's UID)
-            await deleteDoc(doc(db, "employees", employeeToDelete.id));
+            // Obtener el token de autenticación de Firebase
+            const auth = getAuth();
+            const token = await auth.currentUser?.getIdToken();
 
-            // Also delete from 'users' collection
-            await deleteDoc(doc(db, "users", employeeToDelete.id));
-            
-            toast({ title: 'Empleado Eliminado', description: `${employeeToDelete.name} ha sido eliminado de la lista.` });
-        } catch(error) {
+            if (!token) {
+                throw new Error('No se pudo obtener el token de autenticación. Por favor, inicia sesión de nuevo.');
+            }
+
+            const response = await fetch(`/api/employees/delete?id=${employeeToDelete.id}`, {
+                method: 'DELETE',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                },
+            });
+
+            const result = await response.json();
+
+            if (response.ok) {
+                toast({ title: 'Empleado Eliminado', description: `${employeeToDelete.name} ha sido eliminado de la lista.` });
+            } else {
+                throw new Error(result.error || 'No se pudo eliminar el empleado.');
+            }
+        } catch(error: any) {
             console.error("Error al eliminar empleado:", error);
-            toast({ variant: 'destructive', title: 'Error', description: 'No se pudo eliminar el empleado.'});
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: error.message || 'No se pudo eliminar el empleado.'
+            });
         } finally {
             setEmployeeToDelete(null);
         }
