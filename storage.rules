@@ -3,7 +3,8 @@ rules_version = '2';
 service firebase.storage {
   match /b/{bucket}/o {
     
-    // Helper functions
+    // --- FUNCIONES DE AYUDA ---
+    
     function isAuthenticated() {
       return request.auth != null;
     }
@@ -12,72 +13,76 @@ service firebase.storage {
       return request.auth != null && request.auth.uid == userId;
     }
 
+    // Verifica si es una imagen (jpg, png, etc.)
     function isValidImage() {
       return request.resource.contentType.matches('image/.*');
     }
 
+    // Verifica el tamaño en Bytes
     function isValidSize(maxBytes) {
       return request.resource.size <= maxBytes;
     }
 
     // ================================================================
-    // AVATARS DE USUARIO
+    // 1. AVATARS DE USUARIO
     // ================================================================
     match /avatars/{userId}/{allPaths=**} {
-      // Lectura: cualquiera puede ver avatares (son públicos)
-      allow read;
+      // Lectura pública (para que se vean en la app)
+      allow read; 
       
-      // Escritura: solo el propietario
+      // Escritura: Solo dueño, debe ser imagen, máx 5MB
       allow write: if isAuthenticated() && 
                       isOwner(userId) && 
                       isValidImage() && 
-                      isValidSize(5 * 1024 * 1024); // 5MB máximo
+                      isValidSize(5 * 1024 * 1024);
     }
 
     // ================================================================
-    // LOGOS DE EMPRESA
+    // 2. LOGOS DE EMPRESA
     // ================================================================
     match /company-logos/{userId}/{allPaths=**} {
-      // Lectura: cualquiera puede ver logos
+      // Lectura pública (para mostrarlos en facturas, perfiles, etc.)
       allow read;
       
-      // Escritura: solo el propietario
+      // Escritura: Solo dueño, imagen, máx 10MB (logos alta calidad)
       allow write: if isAuthenticated() && 
                       isOwner(userId) && 
                       isValidImage() && 
-                      isValidSize(10 * 1024 * 1024); // 10MB máximo
+                      isValidSize(10 * 1024 * 1024);
     }
 
     // ================================================================
-    // DOCUMENTOS (facturas, recibos, etc.)
+    // 3. DOCUMENTOS (Facturas, Recibos, Contratos)
     // ================================================================
     match /documents/{userId}/{allPaths=**} {
-      // Lectura: solo el propietario
+      // Lectura: Privada (solo el dueño)
       allow read: if isAuthenticated() && isOwner(userId);
 
-      // Escritura: solo el propietario
+      // Escritura: Privada. 
+      // CAMBIO IMPORTANTE: Ahora permite PDF, Excel, Word Y TAMBIÉN IMÁGENES (fotos de tickets)
       allow write: if isAuthenticated() &&
                       isOwner(userId) &&
-                      request.resource.contentType.matches('application/(pdf|vnd.ms-excel|vnd.openxmlformats-officedocument).*') &&
-                      isValidSize(50 * 1024 * 1024); // 50MB para documentos
+                      (
+                        request.resource.contentType.matches('application/(pdf|vnd.ms-excel|vnd.openxmlformats-officedocument).*') ||
+                        request.resource.contentType.matches('image/.*')
+                      ) &&
+                      isValidSize(50 * 1024 * 1024); // 50MB
     }
 
     // ================================================================
-    // ARCHIVOS DE TICKETS DE SOPORTE
+    // 4. TICKETS DE SOPORTE (Capturas de pantalla de errores, etc.)
     // ================================================================
     match /support-tickets/{userId}/{allPaths=**} {
-      // Lectura: solo el propietario
       allow read: if isAuthenticated() && isOwner(userId);
 
-      // Escritura: solo el propietario
       allow write: if isAuthenticated() &&
                       isOwner(userId) &&
                       isValidImage() &&
-                      isValidSize(10 * 1024 * 1024); // 10MB para imágenes de soporte
+                      isValidSize(10 * 1024 * 1024);
     }
 
     // ================================================================
-    // PROTECCIÓN POR DEFECTO: RECHAZAR TODO LO DEMÁS
+    // BLOQUEO POR DEFECTO
     // ================================================================
     match /{document=**} {
       allow read, write: if false;

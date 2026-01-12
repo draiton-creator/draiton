@@ -386,6 +386,7 @@ export function TicketManagementTab({ addNotification }: { addNotification?: (ti
                         <TableHead>ID</TableHead>
                         <TableHead>Asunto</TableHead>
                         <TableHead>Usuario</TableHead>
+                        <TableHead>Fecha</TableHead>
                         <TableHead>Prioridad</TableHead>
                         <TableHead>Estado</TableHead>
                         <TableHead>Acciones</TableHead>
@@ -399,6 +400,12 @@ export function TicketManagementTab({ addNotification }: { addNotification?: (ti
                           </TableCell>
                           <TableCell className="font-medium">{ticket.subject}</TableCell>
                           <TableCell>{ticket.user}</TableCell>
+                          <TableCell>
+                            <div className="flex items-center gap-2">
+                              <Calendar className="h-4 w-4 text-muted-foreground" />
+                              <span>{ticket.date}</span>
+                            </div>
+                          </TableCell>
                           <TableCell>
                             <Badge className={getPriorityColor(ticket.priority)}>
                               {priorities.find(p => p.value === ticket.priority)?.label}
