@@ -61,13 +61,6 @@ export function AddEmployeeModal({ isOpen, onClose, onEmployeeAdded }: AddEmploy
   const [proratedExtraPays, setProratedExtraPays] = useState(true);
   const [extraPaysConfig, setExtraPaysConfig] = useState('2 Pagas (Julio y Diciembre)');
 
-
-  useEffect(() => {
-    if (salaryType === 'Según Convenio') {
-      setGrossAnnualSalary('');
-    }
-  }, [salaryType]);
-
   const resetForm = () => {
     setName('');
     setEmail('');
@@ -80,16 +73,23 @@ export function AddEmployeeModal({ isOpen, onClose, onEmployeeAdded }: AddEmploy
     setWorkModality('Presencial');
     setWeeklyHours('40');
     setAnnualHours('1710');
+    setPaymentFrequency('Mensual');
     setSalaryType('Bruto Anual');
     setConvenio('Personalizado');
     setGrossAnnualSalary('');
     setVacationDays('23');
     setHireDate(undefined);
-    setPaymentFrequency('Mensual');
     setProratedExtraPays(true);
     setExtraPaysConfig('2 Pagas (Julio y Diciembre)');
     setCreatedUserInfo(null);
   };
+
+
+  useEffect(() => {
+    if (salaryType === 'Según Convenio') {
+      setGrossAnnualSalary('');
+    }
+  }, [salaryType]);
 
   const handleClose = () => {
     resetForm();
@@ -110,54 +110,93 @@ export function AddEmployeeModal({ isOpen, onClose, onEmployeeAdded }: AddEmploy
           throw new Error('No se pudo obtener el token de autenticación. Por favor, inicia sesión de nuevo.');
         }
 
-        const employeeData = {
-          name,
-          email,
-          phone,
-          position,
-          professionalGroup,
-          nif,
-          socialSecurityNumber,
-          contractType,
-          workModality,
-          weeklyHours: parseInt(weeklyHours, 10),
-          annualHours: parseInt(annualHours, 10),
-          paymentFrequency,
-          salaryType,
-          convenio,
-          grossAnnualSalary: salaryType === 'Según Convenio' ? 0 : parseFloat(grossAnnualSalary),
-          vacationDays: parseInt(vacationDays, 10),
-          proratedExtraPays,
-          extraPaysConfig,
-          hireDate,
-        };
-
-        const response = await fetch('/api/employees', {
-          method: 'POST',
+        // Primero verificar si el usuario ya existe
+        const checkUserResponse = await fetch(`/api/check-user?email=${encodeURIComponent(email)}`, {
+          method: 'GET',
           headers: {
-            'Content-Type': 'application/json',
             'Authorization': `Bearer ${token}`,
           },
-          body: JSON.stringify(employeeData),
         });
 
-        const result = await response.json();
+        const checkUserResult = await checkUserResponse.json();
 
-        if (response.ok) {
-          if (result && result.message) {
-            setCreatedUserInfo({ message: result.message, tempPassword: result.tempPassword });
-            onEmployeeAdded();
+        if (checkUserResult.exists) {
+          // Si el usuario ya existe, enviar una invitación en lugar de crearlo
+          const inviteResponse = await fetch('/api/employees/invite', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`,
+            },
+            body: JSON.stringify({
+              employeeEmail: email,
+              message: `Te invitamos a unirte a ${user.displayName || 'nuestra empresa'} como empleado.`
+            }),
+          });
+
+          const inviteResult = await inviteResponse.json();
+
+          if (inviteResponse.ok) {
+            toast({
+              title: 'Invitación Enviada',
+              description: `Se ha enviado una invitación a ${email} para que se una como empleado.`,
+            });
+            resetForm();
+            onClose();
           } else {
-            throw new Error('La API no devolvió una respuesta válida.');
+            throw new Error(inviteResult.error || 'No se pudo enviar la invitación.');
           }
         } else {
-          throw new Error(result.error || 'No se pudo crear el empleado.');
+          // Si el usuario no existe, crearlo normalmente
+          const employeeData = {
+            name,
+            email,
+            phone,
+            position,
+            professionalGroup,
+            nif,
+            socialSecurityNumber,
+            contractType,
+            workModality,
+            weeklyHours: parseInt(weeklyHours, 10),
+            annualHours: parseInt(annualHours, 10),
+            paymentFrequency,
+            salaryType,
+            convenio,
+            grossAnnualSalary: salaryType === 'Según Convenio' ? 0 : parseFloat(grossAnnualSalary),
+            vacationDays: parseInt(vacationDays, 10),
+            proratedExtraPays,
+            extraPaysConfig,
+            hireDate,
+          };
+
+          const response = await fetch('/api/employees', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              'Authorization': `Bearer ${token}`,
+            },
+            body: JSON.stringify(employeeData),
+          });
+
+          const result = await response.json();
+
+          if (response.ok) {
+            if (result && result.message) {
+              setCreatedUserInfo({ message: result.message, tempPassword: result.tempPassword });
+              onEmployeeAdded();
+            } else {
+              throw new Error('La API no devolvió una respuesta válida.');
+            }
+          } else {
+            throw new Error(result.error || 'No se pudo crear el empleado.');
+          }
         }
       } catch (error: any) {
         toast({
           variant: 'destructive',
-          title: 'Error al crear empleado',
-          description: error.message || 'No se pudo crear el empleado. Inténtalo de nuevo.',
+          title: 'Error al procesar empleado',
+          description: error.message || 'No se pudo procesar el empleado. Inténtalo de nuevo.',
         });
       }
     });

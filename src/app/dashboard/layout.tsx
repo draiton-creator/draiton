@@ -63,6 +63,7 @@ import { collection, query, where, onSnapshot, updateDoc, doc, Timestamp, orderB
 import { formatDistanceToNow } from 'date-fns';
 import { es } from 'date-fns/locale';
 import Script from 'next/script';
+import { PendingInvitationBanner } from '@/components/ui/pending-invitation-banner';
 import Head from 'next/head';
 
 
@@ -311,6 +312,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           </SidebarFooter>
         </Sidebar>
         <div className="flex-1 flex flex-col">
+          <PendingInvitationBanner />
           <header className="flex h-20 items-center justify-between border-b bg-background px-4 lg:px-8">
               <div className="text-xl font-semibold">
                 {getPageTitle()}

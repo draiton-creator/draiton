@@ -124,6 +124,17 @@ service cloud.firestore {
       allow list: if request.auth != null && (request.query.where.ownerId == request.auth.uid || request.query.where.employeeId == request.auth.uid);
     }
     
+    // Invitations
+    match /invitations/{invitationId} {
+      // Permitir al empleado leer sus propias invitaciones
+      allow read: if request.auth != null && resource.data.employeeId == request.auth.uid;
+      allow list: if request.auth != null && request.query.where.employeeId == request.auth.uid;
+      
+      // Permitir a la empresa leer las invitaciones que ha enviado
+      allow read: if request.auth != null && resource.data.companyId == request.auth.uid;
+      allow list: if request.auth != null && request.query.where.companyId == request.auth.uid;
+    }
+
     // Notifications
     match /notifications/{notificationId} {
       allow create: if request.auth != null;

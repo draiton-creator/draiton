@@ -28,16 +28,16 @@ export async function DELETE(request: NextRequest) {
     }
 
     // Verificar que el usuario es de tipo empresa y es el propietario
-    const userRef = adminDb.collection('users').doc(decodedToken.uid);
-    const userSnap = await userRef.get();
-    
+    const userDocRef = adminDb.collection('users').doc(decodedToken.uid);
+    const userSnap = await userDocRef.get();
+
     if (!userSnap.exists || (userSnap.data()?.role !== 'empresa' && userSnap.data()?.role !== 'admin')) {
       return Response.json({ error: 'Permiso denegado. Solo los usuarios de tipo "empresa" o "admin" pueden eliminar empleados.' }, { status: 403 });
     }
 
     // Verificar que el empleado pertenece al usuario actual
-    const employeeRef = adminDb.collection('employees').doc(employeeId);
-    const employeeSnap = await employeeRef.get();
+    const employeeDocRef = adminDb.collection('employees').doc(employeeId);
+    const employeeSnap = await employeeDocRef.get();
 
     if (!employeeSnap.exists) {
       return Response.json({ error: 'Empleado no encontrado' }, { status: 404 });
@@ -49,11 +49,10 @@ export async function DELETE(request: NextRequest) {
     }
 
     // Eliminar el empleado de la colección 'employees'
-    await employeeRef.delete();
+    await adminDb.collection('employees').doc(employeeId).delete();
 
     // Eliminar también el usuario de la colección 'users'
-    const userDocRef = adminDb.collection('users').doc(employeeId);
-    await userDocRef.delete();
+    await adminDb.collection('users').doc(employeeId).delete();
 
     // Opcional: Eliminar también el usuario de Firebase Authentication
     try {

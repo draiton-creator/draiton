@@ -13,10 +13,10 @@ import { Loader2 } from 'lucide-react';
 export type UserRole = 'free' | 'pro' | 'admin' | 'empresa' | 'employee';
 
 export interface User extends FirebaseUser {
-    plan?: 'free' | 'pro' | 'empresa';
-    role?: UserRole;
-    company?: CompanySettings;
-    companyOwnerId?: string;
+  plan?: 'free' | 'pro' | 'empresa';
+  role?: UserRole;
+  company?: CompanySettings;
+  companyOwnerId?: string;
 }
 
 interface AuthContextType {
@@ -43,8 +43,8 @@ export const AuthContext = createContext<AuthContextType>({
   isEmpresa: false,
   isEmployee: false,
   effectiveRole: 'free',
-  setSimulatedRole: () => {},
-  logout: async () => {},
+  setSimulatedRole: () => { },
+  logout: async () => { },
 });
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
@@ -107,43 +107,48 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       }));
 
       try {
-          const userDoc = await getDoc(userDocRef);
-          if (!userDoc.exists()) {
-              await setDoc(userDocRef, {
-                  uid: firebaseUser.uid,
-                  displayName: firebaseUser.displayName,
-                  email: firebaseUser.email,
-                  photoURL: firebaseUser.photoURL,
-                  role: 'free',
-                  createdAt: serverTimestamp(),
-                  providerData: freshProviderData,
-              });
-          } else {
-              await updateDoc(userDocRef, { providerData: freshProviderData });
-          }
+        const userDoc = await getDoc(userDocRef);
+        if (!userDoc.exists()) {
+          await setDoc(userDocRef, {
+            uid: firebaseUser.uid,
+            displayName: firebaseUser.displayName,
+            email: firebaseUser.email,
+            photoURL: firebaseUser.photoURL,
+            role: 'free',
+            createdAt: serverTimestamp(),
+            providerData: freshProviderData,
+          });
+        } else {
+          await updateDoc(userDocRef, { providerData: freshProviderData });
+        }
       } catch (error) {
-           console.error("Error syncing user profile:", error);
+        console.error("Error syncing user profile:", error);
       }
 
       const unsubscribeDoc = onSnapshot(userDocRef, (docSnap) => {
-        if (docSnap.exists()) {
-          const fullUser: User = { ...firebaseUser, ...docSnap.data() };
-          setUser(fullUser);
-        } else {
-          setUser(firebaseUser);
+        const userData = docSnap.data();
+        const fullUser = firebaseUser as User;
+
+        // Asignar propiedades personalizadas sin perder el prototipo (métodos como getIdToken)
+        // Excluimos propiedades nativas de Firebase User para evitar conflictos
+        if (userData) {
+          const { uid, email, displayName, photoURL, providerData, ...customData } = userData;
+          Object.assign(fullUser, customData);
         }
+
+        setUser(fullUser);
         setLoading(false);
       }, (error) => {
-         console.error("Error fetching user data from Firestore:", error);
-         setUser(firebaseUser);
-         setLoading(false);
+        console.error("Error fetching user data from Firestore:", error);
+        setUser(firebaseUser);
+        setLoading(false);
       });
 
       return () => unsubscribeDoc();
     }, (error) => {
-        console.error("Error with onIdTokenChanged:", error);
-        setUser(null);
-        setLoading(false);
+      console.error("Error with onIdTokenChanged:", error);
+      setUser(null);
+      setLoading(false);
     });
 
     return () => unsubscribe();
@@ -157,13 +162,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
     // Si el usuario no está autenticado y está en una ruta protegida, redirigir a login
     if (!user && isProtected && !pathname.startsWith('/portal-empleado')) {
-        // Para rutas específicas de dashboard/admin, redirigir a la raíz
-        if (pathname.startsWith('/dashboard') || pathname.startsWith('/admin')) {
-            router.push('/');
-        } else {
-            // Para otras rutas protegidas, redirigir a login
-            router.push('/login');
-        }
+      // Para rutas específicas de dashboard/admin, redirigir a la raíz
+      if (pathname.startsWith('/dashboard') || pathname.startsWith('/admin')) {
+        router.push('/');
+      } else {
+        // Para otras rutas protegidas, redirigir a login
+        router.push('/login');
+      }
     }
     // Si el usuario está autenticado y está en una página de autenticación, redirigir al dashboard
     else if (user && isAuthPage) {
@@ -185,30 +190,30 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   // Si está cargando y no hay usuario en rutas protegidas, mostrar loader
   if (loading && !user && (pathname.startsWith('/dashboard') || pathname.startsWith('/admin'))) {
-      return (
-          <div className="flex h-screen w-screen items-center justify-center">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          </div>
-      );
+    return (
+      <div className="flex h-screen w-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
   }
 
   // Si no hay usuario y estamos en rutas protegidas, no renderizar children
   if (!loading && !user && (pathname.startsWith('/dashboard') || pathname.startsWith('/admin'))) {
-      // Mostrar loader mientras se redirige (la redirección se maneja en el efecto)
-      return (
-          <div className="flex h-screen w-screen items-center justify-center">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          </div>
-      );
+    // Mostrar loader mientras se redirige (la redirección se maneja en el efecto)
+    return (
+      <div className="flex h-screen w-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
   }
 
   // Si el usuario está autenticado pero no tiene datos completos aún, mostrar loader
   if (!loading && user && !user.role) {
-      return (
-          <div className="flex h-screen w-screen items-center justify-center">
-              <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          </div>
-      );
+    return (
+      <div className="flex h-screen w-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
   }
 
   return (
