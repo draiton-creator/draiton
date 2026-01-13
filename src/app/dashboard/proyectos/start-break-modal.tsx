@@ -44,9 +44,13 @@ export function StartBreakModal({ isOpen, onClose, onSubmit, isSubmitting, allow
       isPersonal: breakType === 'personal', // Legacy/Compat
       isSplitShift: breakType === 'split_shift', // Legacy/Compat
       isJustified: breakType === 'justified', // Legacy/Compat
-      justificationType: breakType === 'justified' ? justificationType : undefined,
       moreInfo: moreInfo,
     };
+
+    if (breakType === 'justified' && justificationType) {
+      details.justificationType = justificationType;
+    }
+
     onSubmit(details);
   };
 
