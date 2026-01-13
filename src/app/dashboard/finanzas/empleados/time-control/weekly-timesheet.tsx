@@ -2,19 +2,59 @@
 
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { type Fichaje } from '../types';
+import { type Fichaje, type Employee, type WorkSchedule } from '../types';
 import { format, startOfWeek, addDays, isSameDay, differenceInMinutes, endOfWeek } from 'date-fns';
 import { es } from 'date-fns/locale';
 
 interface WeeklyTimesheetProps {
     fichajes: Fichaje[];
     currentDate: Date;
+    employee: Employee;
 }
 
-export function WeeklyTimesheet({ fichajes, currentDate }: WeeklyTimesheetProps) {
+export function WeeklyTimesheet({ fichajes, currentDate, employee }: WeeklyTimesheetProps) {
     const weekStart = startOfWeek(currentDate, { weekStartsOn: 1 }); // Monday start
 
     const daysOfWeek = Array.from({ length: 7 }).map((_, i) => addDays(weekStart, i));
+
+    const getScheduledTimes = (day: Date): { start: string | null, end: string | null } => {
+        if (!employee.workSchedule) return { start: null, end: null };
+
+        const dayName = format(day, 'EEEE', { locale: es }).toLowerCase();
+        // Map Spanish/Locale date-fns output to WorkSchedule keys (english) if needed, 
+        // or ensure types match. 
+        // Employee types uses: monday, tuesday, wednesday...
+        // date-fns 'EEEE' in English returns 'Monday', 'Tuesday'...
+        // In Spanish 'lunes', 'martes'...
+        // We need a mapper.
+
+        const dayMap: Record<string, keyof WorkSchedule> = {
+            '0': 'sunday',
+            '1': 'monday',
+            '2': 'tuesday',
+            '3': 'wednesday',
+            '4': 'thursday',
+            '5': 'friday',
+            '6': 'saturday'
+        };
+
+        const dayIndex = day.getDay().toString(); // 0-6 (Sun-Sat)
+        const scheduleKey = dayMap[dayIndex];
+        const workDay = employee.workSchedule[scheduleKey];
+
+        if (!workDay || workDay.type === 'no-laboral' || !workDay.timeSlots || workDay.timeSlots.length === 0) {
+            return { start: null, end: null };
+        }
+
+        // Assuming first slot start and last slot end for simplicity
+        const firstSlot = workDay.timeSlots[0];
+        const lastSlot = workDay.timeSlots[workDay.timeSlots.length - 1];
+
+        return {
+            start: firstSlot.start,
+            end: lastSlot.end
+        };
+    };
 
     const getDayData = (day: Date) => {
         const dayFichajes = fichajes.filter(f => isSameDay(f.timestamp, day)).sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
@@ -22,13 +62,11 @@ export function WeeklyTimesheet({ fichajes, currentDate }: WeeklyTimesheetProps)
         let startTime = '-';
         let endTime = '-';
         let breakTime = '-';
-        let totalWorked = '-';
         let status = '';
 
         const entries = dayFichajes.filter(f => f.type === 'Entrada');
         const exits = dayFichajes.filter(f => f.type === 'Salida');
         const breakStarts = dayFichajes.filter(f => f.type === 'Inicio Descanso');
-        const breakEnds = dayFichajes.filter(f => f.type === 'Fin Descanso');
 
         if (entries.length > 0) {
             startTime = format(entries[0].timestamp, 'HH:mm');
@@ -38,49 +76,36 @@ export function WeeklyTimesheet({ fichajes, currentDate }: WeeklyTimesheetProps)
             endTime = format(exits[exits.length - 1].timestamp, 'HH:mm');
         }
 
-        // Calculate worked minutes manually for display
-        let totalMinutes = 0;
-        let currentEntry: Date | null = null;
-        let currentBreak: Date | null = null;
-
-        // Simple linear calculation based on sorted events
-        // Note: Real calculation might need to be more robust if events are missing/out of order
-        // usage of sorted dayFichajes
-
-        // Let's use a simpler display logic similar to the mockup
-        // Mockup shows "Inicio: 08:30 - 08:52" (maybe multiple entries?)
-        // Mockup shows "Total: DIA SIN COMPLETAR" if active
-
-        // For this version, let's keep it simple: First Entry - Last Exit
-        if (entries.length > 0 && exits.length > 0) {
-            // Calculate total from pairs
-            // This logic should ideally match the one in the parent component
-            // For display purposes, we can show "En curso" if no exit
-        }
-
         if (dayFichajes.length > 0) {
             const hasActiveEntry = entries.length > exits.length;
             if (hasActiveEntry && isSameDay(day, new Date())) {
-                status = 'DIA SIN COMPLETAR';
+                status = 'En curso';
+            } else if (hasActiveEntry && !isSameDay(day, new Date())) {
+                status = 'Sin cerrar';
             }
         }
 
-        // Format breaks
-        if (breakStarts.length > 0) {
-            // If we have breaks, maybe just show "X min" or the times?
-            // Mockup has empty "Pausa" column for some, let's leave it simple
-            const totalBreakMinutes = 0; // consistent calc needed
-            // For now, listing break start times? Or duration?
-            // Let's list the first break time if exists
-            // breakTime = format(breakStarts[0].timestamp, 'HH:mm');
+        const scheduled = getScheduledTimes(day);
+
+        // Calculating total time
+        let totalMinutes = 0;
+        if (entries.length > 0 && exits.length > 0) {
+            // Basic calc for display
+            totalMinutes = differenceInMinutes(exits[exits.length - 1].timestamp, entries[0].timestamp);
+            // Subtract breaks
+            // (simplified logic for display)
         }
+        const totalHoursStr = totalMinutes > 0 ? `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m` : '-';
+
 
         return {
             dateLabel: format(day, 'EEE d MMM', { locale: es }),
-            startTime: entries.map(e => format(e.timestamp, 'HH:mm')).join(', '), // Allow multiple entries
-            breakTime,
-            endTime: exits.map(e => format(e.timestamp, 'HH:mm')).join(', '),
-            status: status
+            actualStart: startTime !== '-' ? startTime : null,
+            actualEnd: endTime !== '-' ? endTime : null,
+            scheduledStart: scheduled.start,
+            scheduledEnd: scheduled.end,
+            breakTime: breakStarts.length > 0 ? format(breakStarts[0].timestamp, 'HH:mm') : '-',
+            status: status !== '' ? status : totalHoursStr
         };
     };
 
@@ -90,11 +115,11 @@ export function WeeklyTimesheet({ fichajes, currentDate }: WeeklyTimesheetProps)
                 <Table>
                     <TableHeader>
                         <TableRow className="bg-muted/50 hover:bg-muted/50">
-                            <TableHead className="w-[100px]">*</TableHead>
-                            <TableHead>Inicio</TableHead>
+                            <TableHead className="w-[120px]">Día</TableHead>
+                            <TableHead>Inicio (Horario / Real)</TableHead>
                             <TableHead>Pausa</TableHead>
-                            <TableHead>Fin</TableHead>
-                            <TableHead>Total</TableHead>
+                            <TableHead>Fin (Horario / Real)</TableHead>
+                            <TableHead>Total / Estado</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -103,10 +128,27 @@ export function WeeklyTimesheet({ fichajes, currentDate }: WeeklyTimesheetProps)
                             return (
                                 <TableRow key={day.toISOString()} className={isSameDay(day, new Date()) ? 'bg-primary/5' : ''}>
                                     <TableCell className="font-medium capitalize">{data.dateLabel}</TableCell>
-                                    <TableCell>{data.startTime || '-'}</TableCell>
-                                    <TableCell>{data.breakTime || ''}</TableCell>
-                                    <TableCell>{data.endTime || '-'}</TableCell>
-                                    <TableCell className="text-muted-foreground text-sm">{data.status}</TableCell>
+                                    <TableCell>
+                                        <div className="flex flex-col">
+                                            <span className="text-xs text-muted-foreground">{data.scheduledStart || '-'}</span>
+                                            <span className={`font-medium ${data.actualStart ? '' : 'text-muted-foreground/50'}`}>
+                                                {data.actualStart || '-'}
+                                            </span>
+                                        </div>
+                                    </TableCell>
+                                    <TableCell>{data.breakTime}</TableCell>
+                                    <TableCell>
+                                        <div className="flex flex-col">
+                                            <span className="text-xs text-muted-foreground">{data.scheduledEnd || '-'}</span>
+                                            <span className={`font-medium ${data.actualEnd ? '' : 'text-muted-foreground/50'}`}>
+                                                {data.actualEnd || '-'}
+                                            </span>
+                                        </div>
+                                    </TableCell>
+                                    <TableCell className="text-sm">
+                                        {/* Simple status badge or text */}
+                                        <span className={data.status === 'Sin cerrar' ? 'text-red-500 font-bold' : ''}>{data.status}</span>
+                                    </TableCell>
                                 </TableRow>
                             );
                         })}

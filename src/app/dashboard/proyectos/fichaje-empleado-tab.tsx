@@ -437,6 +437,7 @@ export function FichajeEmpleadoTab() {
                         <WeeklyTimesheet
                             fichajes={allFichajes}
                             currentDate={new Date()}
+                            employee={currentEmployee!}
                         />
                     </div>
                 )}
