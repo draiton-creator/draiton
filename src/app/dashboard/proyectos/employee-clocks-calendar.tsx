@@ -1,4 +1,3 @@
-
 'use client';
 
 import { useState } from 'react';
@@ -7,8 +6,9 @@ import { Calendar } from '@/components/ui/calendar';
 import { type Fichaje, type Employee } from './types';
 import { EmployeeDayClocks } from './employee-day-clocks';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { AlertCircle } from 'lucide-react';
 import { es } from 'date-fns/locale';
+import { cn } from '@/lib/utils';
+// import { DayContent } from 'react-day-picker'; // Removed v9 import
 
 interface EmployeeClocksCalendarProps {
   employee: Employee;
@@ -29,67 +29,54 @@ export function EmployeeClocksCalendar({ employee, fichajes, onViewFichaje }: Em
     return acc;
   }, {} as Record<string, Fichaje[]>);
 
-  const ClockInIcon = () => <div className="h-1.5 w-1.5 rounded-full bg-green-500" />;
-  const ClockOutIcon = () => <div className="h-1.5 w-1.5 rounded-full bg-red-500" />;
-  const BreakIcon = () => <div className="h-1.5 w-1.5 rounded-full bg-blue-500" />;
-
-  // Función para determinar modificadores del día
-  const getDayModifiers = (date: Date) => {
+  // Function to format the content of the day cell
+  const formatDay = (date: Date) => {
     const dayString = date.toDateString();
     const dayFichajes = fichajesByDay[dayString] || [];
 
-    const hasClockIn = dayFichajes.some(f => f.type === 'Entrada');
-    const hasClockOut = dayFichajes.some(f => f.type === 'Salida');
-    const hasBreak = dayFichajes.some(f => f.type === 'Inicio Descanso');
-    const hasPendingRequest = dayFichajes.some(f => f.requestStatus === 'pending');
+    const hasClockIn = dayFichajes.some((f: any) => f.type === 'Entrada');
+    const hasClockOut = dayFichajes.some((f: any) => f.type === 'Salida');
+    const hasBreak = dayFichajes.some((f: any) => f.type === 'Inicio Descanso');
+    const hasPendingRequest = dayFichajes.some((f: any) => f.requestStatus === 'pending');
 
-    return { hasClockIn, hasClockOut, hasBreak, hasPendingRequest };
+    return (
+      <div className="relative flex flex-col items-center justify-center w-full h-full pb-1">
+        <span>{date.getDate()}</span>
+        <div className="flex gap-0.5 mt-0.5 h-1.5 absolute bottom-1">
+          {hasClockIn && <div className="h-1 w-1 rounded-full bg-green-500" />}
+          {hasBreak && <div className="h-1 w-1 rounded-full bg-blue-500" />}
+          {hasClockOut && <div className="h-1 w-1 rounded-full bg-red-500" />}
+          {hasPendingRequest && <div className="h-1 w-1 rounded-full bg-orange-500" />}
+        </div>
+      </div>
+    );
   };
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <Calendar
-        mode="single"
-        selected={selectedDay}
-        onSelect={setSelectedDay}
-        month={currentMonth}
-        onMonthChange={setCurrentMonth}
-        className="rounded-md border p-4 w-full"
-        locale={es}
-        // Añadir estilos personalizados para mostrar los indicadores
-        classNames={{
-          months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
-          month: "space-y-4",
-          caption: "flex justify-between items-center",
-          caption_label: "text-sm font-medium",
-          nav: "space-x-1 flex items-center",
-          nav_button: "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100",
-          nav_button_previous: "",
-          nav_button_next: "",
-          table: "w-full border-collapse",
-          head_row: "flex",
-          head_cell: "w-9 font-normal text-[0.8rem]",
-          row: "flex w-full mt-2",
-          cell: "h-9 w-9 text-center p-0 relative [&:has([aria-selected])]:bg-accent first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md focus-within:relative focus-within:z-20",
-          day: ({ date }) => {
-            const modifiers = getDayModifiers(date);
-            return [
-              "relative h-9 w-9 p-0 text-sm",
-              modifiers.hasPendingRequest ? "bg-yellow-100" : "",
-              modifiers.hasClockIn ? "ring-2 ring-green-500" : "",
-              modifiers.hasClockOut ? "ring-2 ring-red-500" : "",
-              modifiers.hasBreak ? "ring-2 ring-blue-500" : ""
-            ].filter(Boolean).join(" ");
-          },
-          day_range_end: "day-range-end",
-          day_selected: "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground",
-          day_today: "bg-accent text-accent-foreground",
-          day_outside: "day-outside text-muted-foreground opacity-50",
-          day_disabled: "text-muted-foreground opacity-50",
-          day_range_middle: "aria-selected:bg-accent aria-selected:text-accent-foreground",
-          day_hidden: "invisible",
-        }}
-      />
+      <div className="border rounded-md p-4">
+        <Calendar
+          mode="single"
+          selected={selectedDay}
+          onSelect={setSelectedDay}
+          month={currentMonth}
+          onMonthChange={setCurrentMonth}
+          className="w-full"
+          locale={es}
+          captionLayout="dropdown-buttons"
+          fromYear={1990}
+          toYear={new Date().getFullYear() + 1}
+          formatters={{
+            formatDay
+          }}
+        />
+        <div className="flex items-center gap-4 text-xs mt-4 justify-center text-muted-foreground">
+          <div className="flex items-center gap-1"><div className="h-1.5 w-1.5 rounded-full bg-green-500" /> Entrada</div>
+          <div className="flex items-center gap-1"><div className="h-1.5 w-1.5 rounded-full bg-blue-500" /> Descanso</div>
+          <div className="flex items-center gap-1"><div className="h-1.5 w-1.5 rounded-full bg-red-500" /> Salida</div>
+          <div className="flex items-center gap-1"><div className="h-1.5 w-1.5 rounded-full bg-orange-500" /> Pendiente</div>
+        </div>
+      </div>
 
       {selectedDay ? (
         <EmployeeDayClocks
