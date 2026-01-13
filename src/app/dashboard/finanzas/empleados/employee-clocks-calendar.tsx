@@ -14,6 +14,7 @@ import { DayPicker, type DayProps } from 'react-day-picker';
 import { Calendar } from '@/components/ui/calendar';
 
 import { type Fichaje, type Employee } from './types';
+import type { Holiday } from '@/lib/firebase/user-settings-actions';
 
 import { EmployeeDayClocks } from './employee-day-clocks';
 
@@ -30,14 +31,15 @@ interface EmployeeClocksCalendarProps {
   employee: Employee;
 
   fichajes: Fichaje[];
-
+  fichajes: Fichaje[];
   onViewFichaje: Dispatch<SetStateAction<Fichaje | null>>;
-
+  holidays?: Holiday[];
 }
 
 
 
-export function EmployeeClocksCalendar({ employee, fichajes, onViewFichaje }: EmployeeClocksCalendarProps) {
+
+export function EmployeeClocksCalendar({ employee, fichajes, onViewFichaje, holidays = [] }: EmployeeClocksCalendarProps) {
 
   const [selectedDay, setSelectedDay] = useState<Date | undefined>(new Date());
 
@@ -66,8 +68,8 @@ export function EmployeeClocksCalendar({ employee, fichajes, onViewFichaje }: Em
   const ClockInIcon = () => <div className="h-1.5 w-1.5 rounded-full bg-green-500" />;
 
   const ClockOutIcon = () => <div className="h-1.5 w-1.5 rounded-full bg-red-500" />;
-
   const BreakIcon = () => <div className="h-1.5 w-1.5 rounded-full bg-blue-500" />;
+  const HolidayIcon = () => <div className="h-1.5 w-1.5 rounded-full bg-pink-500" />;
 
 
 
@@ -84,8 +86,14 @@ export function EmployeeClocksCalendar({ employee, fichajes, onViewFichaje }: Em
     const hasClockOut = dayFichajes?.some(f => f.type === 'Salida');
 
     const hasBreak = dayFichajes?.some(f => f.type === 'Inicio Descanso');
-
     const hasPendingRequest = dayFichajes?.some(f => f.requestStatus === 'pending');
+
+    const holiday = holidays.find(h => {
+      const hDate = new Date(h.date);
+      return hDate.getDate() === props.date.getDate() &&
+        hDate.getMonth() === props.date.getMonth() &&
+        hDate.getFullYear() === props.date.getFullYear();
+    });
 
 
 
@@ -101,22 +109,15 @@ export function EmployeeClocksCalendar({ employee, fichajes, onViewFichaje }: Em
 
         )}
 
-        {(hasClockIn || hasClockOut || hasBreak) && (
-
+        {(hasClockIn || hasClockOut || hasBreak || holiday) && (
           <div className="absolute bottom-1 flex gap-1">
-
             {hasClockIn && <ClockInIcon />}
-
             {hasClockOut && <ClockOutIcon />}
-
             {hasBreak && <BreakIcon />}
-
+            {holiday && <HolidayIcon />}
           </div>
-
         )}
-
       </div>
-
     );
 
   }
@@ -151,13 +152,13 @@ export function EmployeeClocksCalendar({ employee, fichajes, onViewFichaje }: Em
 
       />
 
-      
+
 
       {selectedDay ? (
 
-        <EmployeeDayClocks 
+        <EmployeeDayClocks
 
-          date={selectedDay} 
+          date={selectedDay}
 
           fichajes={fichajesByDay[selectedDay.toDateString()] || []}
 

@@ -54,7 +54,7 @@ const featureSections = [
       },
     ],
   },
-    {
+  {
     category: 'Gestión de Equipos (Plan Empresa)',
     icon: <Users className="h-8 w-8" />,
     features: [
@@ -72,7 +72,7 @@ const featureSections = [
         imageLeft: false,
         aiHint: 'rusty barrel'
       },
-       {
+      {
         title: 'Portal del Empleado y Nóminas',
         description: 'Ofrece a cada empleado un portal privado para consultar sus datos, fichajes y descargar sus nóminas, mejorando la transparencia y la comunicación interna.',
         image: 'https://picsum.photos/seed/hr3/800/600',
@@ -138,7 +138,14 @@ export function FeaturesDetailed() {
                 {section.features.map((feature, featureIndex) => (
                   <div key={featureIndex} className={`grid md:grid-cols-2 gap-10 md:gap-16 items-center ${feature.imageLeft ? '' : 'md:grid-flow-row-dense'}`}>
                     <div className={`relative aspect-video rounded-lg overflow-hidden shadow-lg ${feature.imageLeft ? '' : 'md:col-start-2'}`}>
-                       <Image src={feature.image} alt={feature.title} fill className="object-cover" data-ai-hint={feature.aiHint}/>
+                      <Image
+                        src={feature.image}
+                        alt={feature.title}
+                        fill
+                        className="object-cover"
+                        data-ai-hint={feature.aiHint}
+                        sizes="(max-width: 768px) 100vw, 50vw"
+                      />
                     </div>
                     <div className="space-y-3">
                       <h3 className="text-2xl font-bold">{feature.title}</h3>
@@ -152,23 +159,23 @@ export function FeaturesDetailed() {
         </section>
       ))}
 
-        <section className="py-20 md:py-28 text-center">
-          <div className="px-4 sm:px-6 lg:px-8">
-            <div className="max-w-4xl mx-auto">
-              <h2 className="text-3xl md:text-4xl font-bold tracking-tight">¿Listo para transformar tu negocio?</h2>
-              <p className="mt-4 text-lg text-muted-foreground">
+      <section className="py-20 md:py-28 text-center">
+        <div className="px-4 sm:px-6 lg:px-8">
+          <div className="max-w-4xl mx-auto">
+            <h2 className="text-3xl md:text-4xl font-bold tracking-tight">¿Listo para transformar tu negocio?</h2>
+            <p className="mt-4 text-lg text-muted-foreground">
               Únete a cientos de profesionales que ya gestionan su negocio de forma más inteligente.
-              </p>
-              <div className="mt-8">
-                  <Button size="lg" asChild>
-                      <Link href="/register">
-                          Empieza Gratis <ArrowRight className="ml-2 h-5 w-5" />
-                      </Link>
-                  </Button>
-              </div>
+            </p>
+            <div className="mt-8">
+              <Button size="lg" asChild>
+                <Link href="/register">
+                  Empieza Gratis <ArrowRight className="ml-2 h-5 w-5" />
+                </Link>
+              </Button>
             </div>
           </div>
-        </section>
+        </div>
+      </section>
 
     </div>
   );

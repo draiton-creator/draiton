@@ -19,9 +19,10 @@ interface CreateDocumentModalProps {
   initialData?: ExtractInvoiceDataOutput;
   documents: Document[];
   contacts: Contact[];
+  origin: 'created' | 'imported';
 }
 
-export function CreateDocumentModal({ isOpen, onClose, documentType, initialData, documents, contacts }: CreateDocumentModalProps) {
+export function CreateDocumentModal({ isOpen, onClose, documentType, initialData, documents, contacts, origin }: CreateDocumentModalProps) {
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-4xl h-[90vh] flex flex-col p-0">
@@ -31,6 +32,7 @@ export function CreateDocumentModal({ isOpen, onClose, documentType, initialData
             initialData={initialData}
             documents={documents}
             contacts={contacts}
+            origin={origin}
             />
       </DialogContent>
     </Dialog>

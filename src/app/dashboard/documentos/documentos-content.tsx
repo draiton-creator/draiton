@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { FileUp, FilePlus, MoreHorizontal, Calendar as CalendarIcon, FilterX, ChevronLeft, ChevronRight, Loader2, Trash2, Pencil, Eye, Download } from 'lucide-react';
 import { ImportInvoiceModal } from './import-invoice-modal';
 import { CreateDocumentModal } from './create-document-modal';
@@ -54,12 +55,15 @@ const getBadgeClass = (estado: string) => {
 const estadosUnicos: DocumentStatus[] = ['Pagado', 'Pendiente', 'Vencido', 'Enviado', 'Aceptado', 'Rechazado', 'Emitido', 'Aplicado', 'Borrador', 'Activo', 'Pausado', 'Impagada'];
 
 export function DocumentosContent() {
-  const { user } = useContext(AuthContext);
+  const { user, isFree } = useContext(AuthContext);
+  const DOCUMENT_LIMIT_FREE_PLAN = 5;
+
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [docToEdit, setDocToEdit] = useState<Document | null>(null);
   const [docToView, setDocToView] = useState<Document | null>(null);
   const [docToDelete, setDocToDelete] = useState<Document | null>(null);
+  const [creationOrigin, setCreationOrigin] = useState<'created' | 'imported'>('created');
 
   const [initialDataForForm, setInitialDataForForm] = useState<ExtractInvoiceDataOutput | undefined>(undefined);
   const [activeTab, setActiveTab] = useState<DocumentType>('factura');
@@ -76,6 +80,29 @@ export function DocumentosContent() {
   // Pagination states
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
+
+  const { monthlyDocumentsCreated, hasReachedFreeLimit } = useMemo(() => {
+    if (!isFree) {
+      return { monthlyDocumentsCreated: 0, hasReachedFreeLimit: false };
+    }
+    const now = new Date();
+    const currentMonth = now.getMonth();
+    const currentYear = now.getFullYear();
+
+    const count = documents.filter(doc => {
+      const docDate = new Date(doc.fechaEmision);
+      return (
+        doc.origin === 'created' &&
+        docDate.getMonth() === currentMonth &&
+        docDate.getFullYear() === currentYear
+      );
+    }).length;
+
+    return {
+      monthlyDocumentsCreated: count,
+      hasReachedFreeLimit: count >= DOCUMENT_LIMIT_FREE_PLAN,
+    };
+  }, [documents, isFree]);
   
   useEffect(() => {
     if (!db || !user) {
@@ -121,7 +148,8 @@ export function DocumentosContent() {
     }
 }, [toast, user]);
 
-  const handleCreateNew = (initialData?: ExtractInvoiceDataOutput) => {
+  const handleCreateNew = (origin: 'created' | 'imported', initialData?: ExtractInvoiceDataOutput) => {
+    setCreationOrigin(origin);
     setInitialDataForForm(initialData);
     setIsCreateModalOpen(true);
   };
@@ -133,7 +161,7 @@ export function DocumentosContent() {
 
   const handleDataExtracted = (data: ExtractInvoiceDataOutput) => {
     setIsImportModalOpen(false);
-    handleCreateNew(data);
+    handleCreateNew('imported', data);
   };
 
   const documentosFiltrados = useMemo(() => {
@@ -353,6 +381,7 @@ export function DocumentosContent() {
             initialData={initialDataForForm}
             documents={documents}
             contacts={contacts}
+            origin={creationOrigin}
         />
       )}
       {docToEdit && (
@@ -400,10 +429,23 @@ export function DocumentosContent() {
               <FileUp className="mr-2 h-4 w-4" />
               Importar Factura
             </Button>
-            <Button onClick={() => handleCreateNew()}>
-              <FilePlus className="mr-2 h-4 w-4" />
-              Crear Nuevo Documento
-            </Button>
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div style={{ display: 'inline-block' }}>
+                    <Button onClick={() => handleCreateNew('created')} disabled={hasReachedFreeLimit}>
+                      <FilePlus className="mr-2 h-4 w-4" />
+                      Crear Nuevo Documento
+                    </Button>
+                  </div>
+                </TooltipTrigger>
+                {hasReachedFreeLimit && (
+                  <TooltipContent>
+                    <p>Has alcanzado el límite de {DOCUMENT_LIMIT_FREE_PLAN} documentos creados este mes.</p>
+                  </TooltipContent>
+                )}
+              </Tooltip>
+            </TooltipProvider>
           </div>
         </div>
 

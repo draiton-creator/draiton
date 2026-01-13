@@ -14,6 +14,27 @@ export type Address = {
     country?: string;
 };
 
+export type HolidayType = 'national' | 'regional' | 'local';
+
+export type Holiday = {
+    date: string; // ISO string or YYYY-MM-DD
+    name: string;
+    type: HolidayType;
+};
+
+export type InvoiceSeries = {
+    prefix: string;
+    nextNumber: number;
+    useYear: boolean;
+};
+
+export type InvoiceSeriesSettings = {
+    factura?: InvoiceSeries;
+    presupuesto?: InvoiceSeries;
+    'nota-credito'?: InvoiceSeries;
+    recurrente?: InvoiceSeries;
+};
+
 export type CompanySettings = {
     name?: string;
     cif?: string;
@@ -25,6 +46,8 @@ export type CompanySettings = {
     phone?: string;
     convenio?: string;
     verifactuByDefault?: boolean;
+    holidays?: Holiday[];
+    invoiceSeries?: InvoiceSeriesSettings;
 }
 
 export type UserProfileData = {
@@ -44,4 +67,3 @@ export async function updateUserProfile(userId: string, data: UserProfileData) {
     await updateDoc(userDocRef, data);
 }
 
-    

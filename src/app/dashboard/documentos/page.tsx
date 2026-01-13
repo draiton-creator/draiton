@@ -47,6 +47,7 @@ export type Document = {
   verifactuChainHash?: string;
   verifactuCSV?: string;
   verifactuDate?: string;
+  origin?: 'created' | 'imported';
 };
 
 export default function DocumentosPage() {

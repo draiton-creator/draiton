@@ -61,14 +61,21 @@ export function Features() {
         {features.map((feature, i) => (
           <Card key={i} className="transform-gpu transition-all duration-300 ease-in-out hover:-translate-y-2 hover:shadow-xl overflow-hidden flex flex-col">
             <div className="relative h-48 w-full">
-                <Image src={feature.image} alt={feature.title} fill className="object-cover" data-ai-hint={feature.aiHint} />
+              <Image
+                src={feature.image}
+                alt={feature.title}
+                fill
+                className="object-cover"
+                data-ai-hint={feature.aiHint}
+                sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              />
             </div>
             <CardHeader>
               <div className="mb-4">{feature.icon}</div>
               <CardTitle>{feature.title}</CardTitle>
             </CardHeader>
             <CardContent className="flex-grow">
-                 <CardDescription>{feature.description}</CardDescription>
+              <CardDescription>{feature.description}</CardDescription>
             </CardContent>
           </Card>
         ))}

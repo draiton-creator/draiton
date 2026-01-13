@@ -11,6 +11,7 @@ import { format, isWithinInterval, addMinutes, subMinutes, set, isWithinInterval
 import { es } from 'date-fns/locale';
 import { FichajeHistory } from './fichaje-history';
 import type { Employee, Fichaje, BreakDetails, WorkDay, WorkSchedule, Absence } from './types';
+import type { CompanySettings, Holiday } from '@/lib/firebase/user-settings-actions';
 import { StartBreakModal } from './start-break-modal';
 import { SelectWorkModalityModal } from './select-work-modality-modal';
 import { AuthContext } from '@/context/auth-context';
@@ -65,6 +66,7 @@ export function FichajeEmpleadoTab() {
     const [postModalityAction, setPostModalityAction] = useState<PostModalityAction | null>(null);
     const [absences, setAbsences] = useState<Absence[]>([]);
     const [currentTime, setCurrentTime] = useState(new Date());
+    const [companyHolidays, setCompanyHolidays] = useState<Holiday[]>([]);
 
     // Stale Session State
     const [isStaleSession, setIsStaleSession] = useState(false);
@@ -102,6 +104,24 @@ export function FichajeEmpleadoTab() {
         });
         return () => unsubscribe();
     }, [user]);
+
+    // Effect to get company settings (holidays)
+    useEffect(() => {
+        if (!currentEmployee?.ownerId) return;
+
+        const companyDocRef = doc(db, 'users', currentEmployee.ownerId);
+        const unsubscribe = onSnapshot(companyDocRef, (doc) => {
+            if (doc.exists()) {
+                const data = doc.data();
+                if (data.company && data.company.holidays) {
+                    setCompanyHolidays(data.company.holidays);
+                } else {
+                    setCompanyHolidays([]);
+                }
+            }
+        });
+        return () => unsubscribe();
+    }, [currentEmployee?.ownerId]);
 
     useEffect(() => {
         if (!user?.uid) {
@@ -438,6 +458,7 @@ export function FichajeEmpleadoTab() {
                             fichajes={allFichajes}
                             currentDate={new Date()}
                             employee={currentEmployee!}
+                            holidays={companyHolidays}
                         />
                     </div>
                 )}

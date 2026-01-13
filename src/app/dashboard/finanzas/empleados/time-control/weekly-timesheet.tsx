@@ -3,6 +3,7 @@
 import { Card, CardContent } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { type Fichaje, type Employee, type WorkSchedule } from '../types';
+import type { Holiday } from '@/lib/firebase/user-settings-actions';
 import { format, startOfWeek, addDays, isSameDay, differenceInMinutes, endOfWeek } from 'date-fns';
 import { es } from 'date-fns/locale';
 
@@ -10,14 +11,21 @@ interface WeeklyTimesheetProps {
     fichajes: Fichaje[];
     currentDate: Date;
     employee: Employee;
+    holidays?: Holiday[];
 }
 
-export function WeeklyTimesheet({ fichajes, currentDate, employee }: WeeklyTimesheetProps) {
+export function WeeklyTimesheet({ fichajes, currentDate, employee, holidays = [] }: WeeklyTimesheetProps) {
     const weekStart = startOfWeek(currentDate, { weekStartsOn: 1 }); // Monday start
 
     const daysOfWeek = Array.from({ length: 7 }).map((_, i) => addDays(weekStart, i));
 
-    const getScheduledTimes = (day: Date): { start: string | null, end: string | null } => {
+    const getScheduledTimes = (day: Date): { start: string | null, end: string | null, isHoliday?: boolean, holidayName?: string } => {
+        // Check for holidays first
+        const holiday = holidays.find(h => isSameDay(new Date(h.date), day));
+        if (holiday) {
+            return { start: null, end: null, isHoliday: true, holidayName: holiday.name };
+        }
+
         if (!employee.workSchedule) return { start: null, end: null };
 
         const dayName = format(day, 'EEEE', { locale: es }).toLowerCase();
@@ -97,15 +105,21 @@ export function WeeklyTimesheet({ fichajes, currentDate, employee }: WeeklyTimes
         }
         const totalHoursStr = totalMinutes > 0 ? `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m` : '-';
 
+        let displayStatus = status !== '' ? status : totalHoursStr;
+        if (scheduled.isHoliday) {
+            displayStatus = scheduled.holidayName || 'Festivo';
+        }
+
 
         return {
             dateLabel: format(day, 'EEE d MMM', { locale: es }),
             actualStart: startTime !== '-' ? startTime : null,
             actualEnd: endTime !== '-' ? endTime : null,
-            scheduledStart: scheduled.start,
-            scheduledEnd: scheduled.end,
+            scheduledStart: scheduled.isHoliday ? 'Festivo' : scheduled.start,
+            scheduledEnd: scheduled.isHoliday ? 'Festivo' : scheduled.end,
             breakTime: breakStarts.length > 0 ? format(breakStarts[0].timestamp, 'HH:mm') : '-',
-            status: status !== '' ? status : totalHoursStr
+            status: displayStatus,
+            isHoliday: scheduled.isHoliday
         };
     };
 
@@ -130,7 +144,7 @@ export function WeeklyTimesheet({ fichajes, currentDate, employee }: WeeklyTimes
                                     <TableCell className="font-medium capitalize">{data.dateLabel}</TableCell>
                                     <TableCell>
                                         <div className="flex flex-col">
-                                            <span className="text-xs text-muted-foreground">{data.scheduledStart || '-'}</span>
+                                            <span className={`text-xs ${data.isHoliday ? 'text-primary font-medium' : 'text-muted-foreground'}`}>{data.scheduledStart || '-'}</span>
                                             <span className={`font-medium ${data.actualStart ? '' : 'text-muted-foreground/50'}`}>
                                                 {data.actualStart || '-'}
                                             </span>
@@ -139,7 +153,7 @@ export function WeeklyTimesheet({ fichajes, currentDate, employee }: WeeklyTimes
                                     <TableCell>{data.breakTime}</TableCell>
                                     <TableCell>
                                         <div className="flex flex-col">
-                                            <span className="text-xs text-muted-foreground">{data.scheduledEnd || '-'}</span>
+                                            <span className={`text-xs ${data.isHoliday ? 'text-primary font-medium' : 'text-muted-foreground'}`}>{data.scheduledEnd || '-'}</span>
                                             <span className={`font-medium ${data.actualEnd ? '' : 'text-muted-foreground/50'}`}>
                                                 {data.actualEnd || '-'}
                                             </span>

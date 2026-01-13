@@ -19,6 +19,7 @@ import { collection, onSnapshot, query, where, Timestamp, deleteDoc, doc } from 
 import { db } from '@/lib/firebase/config';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { AddContactOptionsModal } from './add-contact-options-modal';
 
 type Address = {
@@ -69,7 +70,7 @@ const getInitials = (name: string) => {
 const contactTypes: ContactType[] = ['Cliente', 'Proveedor', 'Lead', 'Colaborador'];
 
 export default function ContactosPage() {
-    const { user } = useContext(AuthContext);
+    const { user, isFree } = useContext(AuthContext);
     const { toast } = useToast();
     const [contacts, setContacts] = useState<Contact[]>([]);
     const [loading, setLoading] = useState(true);
@@ -86,6 +87,12 @@ export default function ContactosPage() {
     // Pagination states
     const [itemsPerPage, setItemsPerPage] = useState(10);
     const [currentPage, setCurrentPage] = useState(1);
+
+    const CONTACT_LIMIT_FREE_PLAN = 5;
+    const hasReachedFreeLimit = useMemo(() => {
+        if (!isFree) return false;
+        return contacts.length >= CONTACT_LIMIT_FREE_PLAN;
+    }, [contacts, isFree]);
     
     useEffect(() => {
         if (!db || !user) {
@@ -293,10 +300,23 @@ export default function ContactosPage() {
                     Mantén un registro de tus clientes, proveedores, leads y colaboradores.
                 </p>
             </div>
-            <Button onClick={() => setIsAddOptionsModalOpen(true)}>
-                <UserPlus className="mr-2 h-4 w-4" />
-                Añadir Nuevo Contacto
-            </Button>
+            <TooltipProvider>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div style={{ display: 'inline-block' }}>
+                    <Button onClick={() => setIsAddOptionsModalOpen(true)} disabled={hasReachedFreeLimit}>
+                        <UserPlus className="mr-2 h-4 w-4" />
+                        Añadir Nuevo Contacto
+                    </Button>
+                  </div>
+                </TooltipTrigger>
+                {hasReachedFreeLimit && (
+                  <TooltipContent>
+                    <p>Has alcanzado el límite de {CONTACT_LIMIT_FREE_PLAN} contactos en el plan gratuito.</p>
+                  </TooltipContent>
+                )}
+              </Tooltip>
+            </TooltipProvider>
         </div>
 
         <Card>

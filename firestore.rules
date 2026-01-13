@@ -118,7 +118,7 @@ service cloud.firestore {
     
     // Absences
     match /absences/{absenceId} {
-      allow create: if request.auth.uid == request.resource.data.employeeId; 
+      allow create: if request.auth.uid == request.resource.data.employeeId || request.auth.uid == request.resource.data.ownerId; 
       allow read: if isResourceOwner() || request.auth.uid == resource.data.employeeId;
       allow update, delete: if isResourceOwner();
       allow list: if request.auth != null && (request.query.where.ownerId == request.auth.uid || request.query.where.employeeId == request.auth.uid);

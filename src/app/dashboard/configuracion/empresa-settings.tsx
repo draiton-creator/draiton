@@ -8,12 +8,14 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
 import { Textarea } from '@/components/ui/textarea';
-import { Upload, Image as ImageIcon, Loader2, Save, Trash2, BookOpen, ChevronDown, FileUp, ShieldCheck, AlertTriangle } from 'lucide-react';
+import { Upload, Image as ImageIcon, Loader2, Save, Trash2, BookOpen, ChevronDown, FileUp, ShieldCheck, AlertTriangle, Calendar, Plus, X, Sparkles, Check, Hash, Building2 } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/hooks/use-toast';
 import { AuthContext } from '@/context/auth-context';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import type { CompanySettings, Address } from '@/lib/firebase/user-settings-actions';
+import { cn } from '@/lib/utils';
+import type { CompanySettings, Address, Holiday, HolidayType, InvoiceSeries } from '@/lib/firebase/user-settings-actions';
 import Image from 'next/image';
 import { uploadCompanyLogo } from '@/lib/firebase/storage-actions';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -23,6 +25,32 @@ import { ConvenioFinder } from './convenio-finder';
 import { Switch } from '@/components/ui/switch';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
+
+
+const SPANISH_NATIONAL_HOLIDAYS: Holiday[] = [
+    // 2026
+    { name: 'Año Nuevo', date: '2026-01-01', type: 'national' },
+    { name: 'Epifanía del Señor', date: '2026-01-06', type: 'national' },
+    { name: 'Viernes Santo', date: '2026-04-03', type: 'national' },
+    { name: 'Día del Trabajo', date: '2026-05-01', type: 'national' },
+    { name: 'Asunción de la Virgen', date: '2026-08-15', type: 'national' },
+    { name: 'Fiesta Nacional de España', date: '2026-10-12', type: 'national' },
+    { name: 'Todos los Santos', date: '2026-11-01', type: 'national' },
+    { name: 'Día de la Constitución Española', date: '2026-12-06', type: 'national' },
+    { name: 'Inmaculada Concepción', date: '2026-12-08', type: 'national' },
+    { name: 'Natividad del Señor', date: '2026-12-25', type: 'national' },
+    // 2027
+    { name: 'Año Nuevo', date: '2027-01-01', type: 'national' },
+    { name: 'Epifanía del Señor', date: '2027-01-06', type: 'national' },
+    { name: 'Viernes Santo', date: '2027-03-26', type: 'national' },
+    { name: 'Día del Trabajo', date: '2027-05-01', type: 'national' },
+    { name: 'Asunción de la Virgen', date: '2027-08-15', type: 'national' },
+    { name: 'Fiesta Nacional de España', date: '2027-10-12', type: 'national' },
+    { name: 'Todos los Santos', date: '2027-11-01', type: 'national' },
+    { name: 'Día de la Constitución Española', date: '2027-12-06', type: 'national' },
+    { name: 'Inmaculada Concepción', date: '2027-12-08', type: 'national' },
+    { name: 'Natividad del Señor', date: '2027-12-25', type: 'national' },
+];
 
 export function EmpresaSettings() {
     const { user } = useContext(AuthContext);
@@ -36,6 +64,25 @@ export function EmpresaSettings() {
     const [convenioFileName, setConvenioFileName] = useState('');
     const [verifactuByDefault, setVerifactuByDefault] = useState(user?.company?.verifactuByDefault || false);
     const [showVerifactuConfirm, setShowVerifactuConfirm] = useState(false);
+
+    // Holidays State
+    const [holidays, setHolidays] = useState<Holiday[]>(user?.company?.holidays || []);
+    const [newHolidayName, setNewHolidayName] = useState('');
+    const [newHolidayDate, setNewHolidayDate] = useState('');
+    const [newHolidayType, setNewHolidayType] = useState<HolidayType>('national');
+    const [showAISuggestions, setShowAISuggestions] = useState(false);
+    const [selectedAIHolidays, setSelectedAIHolidays] = useState<number[]>([]);
+    const [isSearchingAI, setIsSearchingAI] = useState(false);
+
+    // Invoice Series State
+    const [invoiceSeries, setInvoiceSeries] = useState<NonNullable<CompanySettings['invoiceSeries']>>(
+        user?.company?.invoiceSeries || {
+            factura: { prefix: 'FACT', nextNumber: 1, useYear: true },
+            presupuesto: { prefix: 'PRES', nextNumber: 1, useYear: true },
+            'nota-credito': { prefix: 'NC', nextNumber: 1, useYear: true },
+            recurrente: { prefix: 'RECU', nextNumber: 1, useYear: true }
+        }
+    );
 
 
     const handleSave = async (event: React.FormEvent<HTMLFormElement>) => {
@@ -53,7 +100,7 @@ export function EmpresaSettings() {
         }
 
         const formData = new FormData(event.currentTarget);
-        
+
         const addressData: Address = {
             addressLine1: formData.get('addressLine1') as string,
             addressLine2: formData.get('addressLine2') as string,
@@ -62,7 +109,7 @@ export function EmpresaSettings() {
             postalCode: formData.get('postalCode') as string,
             country: formData.get('country') as string,
         }
-        
+
         const companyData: CompanySettings = {
             name: formData.get('companyName') as string,
             cif: formData.get('companyCif') as string,
@@ -73,7 +120,9 @@ export function EmpresaSettings() {
             convenio: convenio,
             verifactuByDefault,
             phone: formData.get('companyPhone') as string,
-            terminos: user.company?.terminos || '' // Persist existing terminos
+            terminos: user.company?.terminos || '', // Persist existing terminos
+            holidays: holidays,
+            invoiceSeries: invoiceSeries
         };
 
         try {
@@ -97,7 +146,7 @@ export function EmpresaSettings() {
             setIsSaving(false);
         }
     };
-    
+
     const triggerFileSelect = () => fileInputRef.current?.click();
 
     const handleLogoChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -108,7 +157,7 @@ export function EmpresaSettings() {
         try {
             const downloadURL = await uploadCompanyLogo(user.uid, file);
             setLogoPreview(downloadURL);
-            
+
             const userDocRef = doc(db, 'users', user.uid);
             await updateDoc(userDocRef, {
                 'company.logoUrl': downloadURL,
@@ -150,7 +199,7 @@ export function EmpresaSettings() {
             });
         }
     }
-    
+
     const handleVerifactuToggle = (checked: boolean) => {
         if (checked) {
             setShowVerifactuConfirm(true);
@@ -172,195 +221,517 @@ export function EmpresaSettings() {
         });
     };
 
+
+    const addHoliday = () => {
+        if (!newHolidayName || !newHolidayDate) {
+            toast({
+                variant: 'destructive',
+                title: 'Faltan datos',
+                description: 'Por favor, introduce un nombre y una fecha para el festivo.',
+            });
+            return;
+        }
+
+        const newHoliday: Holiday = {
+            name: newHolidayName,
+            date: newHolidayDate,
+            type: newHolidayType
+        };
+
+        setHolidays([...holidays, newHoliday]);
+        setNewHolidayName('');
+        setNewHolidayDate('');
+        // Keep type for continued entry if desired, or reset
+    };
+
+    const removeHoliday = (index: number) => {
+        const updatedHolidays = [...holidays];
+        updatedHolidays.splice(index, 1);
+        setHolidays(updatedHolidays);
+    };
+
+    const updateSeries = (type: keyof typeof invoiceSeries, field: keyof InvoiceSeries, value: any) => {
+        setInvoiceSeries(prev => ({
+            ...prev,
+            [type]: {
+                ...prev[type],
+                [field]: value
+            }
+        }));
+    };
+
+    const getSeriesExample = (type: keyof typeof invoiceSeries) => {
+        const s = invoiceSeries[type];
+        if (!s) return '';
+        const yearPart = s.useYear ? `-${new Date().getFullYear()}-` : '-';
+        const numPart = s.nextNumber.toString().padStart(3, '0');
+        return `${s.prefix}${yearPart}${numPart}`;
+    };
+
+    const handleAISuggest = () => {
+        setIsSearchingAI(true);
+        // Simulate "AI" thinking
+        setTimeout(() => {
+            setIsSearchingAI(false);
+            setShowAISuggestions(true);
+            // Pre-select holidays that are not already in the list
+            const existingDates = new Set(holidays.map(h => h.date));
+            const newSelection = SPANISH_NATIONAL_HOLIDAYS
+                .map((h, i) => existingDates.has(h.date) ? -1 : i)
+                .filter(i => i !== -1);
+            setSelectedAIHolidays(newSelection);
+        }, 800);
+    };
+
+    const toggleAIHoliday = (index: number) => {
+        if (selectedAIHolidays.includes(index)) {
+            setSelectedAIHolidays(selectedAIHolidays.filter(i => i !== index));
+        } else {
+            setSelectedAIHolidays([...selectedAIHolidays, index]);
+        }
+    };
+
+    const importAIHolidays = () => {
+        const toImport = SPANISH_NATIONAL_HOLIDAYS.filter((_, i) => selectedAIHolidays.includes(i));
+
+        // Filter out those that already exist to avoid duplicates
+        const existingDates = new Set(holidays.map(h => h.date));
+        const finalToImport = toImport.filter(h => !existingDates.has(h.date));
+
+        if (finalToImport.length === 0) {
+            toast({
+                title: 'Nada que importar',
+                description: 'Todos los festivos seleccionados ya están en tu lista.',
+            });
+        } else {
+            setHolidays([...holidays, ...finalToImport]);
+            toast({
+                title: 'Festivos Importados',
+                description: `Se han añadido ${finalToImport.length} festivos nacionales.`,
+            });
+        }
+        setShowAISuggestions(false);
+        setSelectedAIHolidays([]);
+    };
+
+    const getHolidayTypeLabel = (type: HolidayType) => {
+        switch (type) {
+            case 'national': return 'Nacional';
+            case 'regional': return 'Autonómico';
+            case 'local': return 'Local';
+            default: return type;
+        }
+    }
+
+    const getHolidayTypeBadgeVariant = (type: HolidayType) => {
+        switch (type) {
+            case 'national': return 'default';
+            case 'regional': return 'secondary';
+            case 'local': return 'outline';
+            default: return 'secondary';
+        }
+    }
+
     const companyData = user?.company;
     const addressData = user?.company?.address;
 
-  return (
-    <>
-    <AlertDialog open={showVerifactuConfirm} onOpenChange={setShowVerifactuConfirm}>
-        <AlertDialogContent>
-            <AlertDialogHeader>
-                <AlertDialogTitle className="flex items-center gap-2">
-                    <AlertTriangle className="h-5 w-5 text-yellow-500" />
-                    Activar Veri*factu por Defecto
-                </AlertDialogTitle>
-                <AlertDialogDescription asChild>
-                    <div className="space-y-4 pt-2">
-                        <p>Al activar esta opción, todas las nuevas facturas que crees se emitirán bajo el sistema <strong>Veri\*factu</strong> de forma predeterminada.</p>
-                        <ul className="list-disc list-inside text-sm space-y-2">
-                            <li>Esto implica que cada factura será registrada fiscalmente y enviada a la Agencia Tributaria.</li>
-                            <li>Una factura Veri\*factu <strong>no puede ser modificada ni eliminada</strong> tras su emisión.</li>
-                            <li>Aún podrás desactivar Veri\*factu en una factura individual antes de guardarla.</li>
-                        </ul>
-                    </div>
-                </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-                <AlertDialogCancel>Cancelar</AlertDialogCancel>
-                <AlertDialogAction onClick={confirmVerifactuDefault}>
-                    Entendido, activar por defecto
-                </AlertDialogAction>
-            </AlertDialogFooter>
-        </AlertDialogContent>
-    </AlertDialog>
-    <Card>
-      <input type="file" ref={fileInputRef} onChange={handleLogoChange} className="hidden" accept="image/png, image/jpeg, image/webp" />
-      <input type="file" ref={convenioFileRef} onChange={handleConvenioFileChange} className="hidden" accept=".pdf" />
-      <CardHeader>
-        <CardTitle>Configuración de la Empresa</CardTitle>
-        <CardDescription>Configura los detalles de tu empresa, marca y plantillas de facturas.</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form onSubmit={handleSave} className="space-y-8">
-            {/* Company Details Section */}
-            <div className="space-y-4">
-                <h3 className="font-medium text-lg">Datos Fiscales</h3>
-                <p className="text-sm text-muted-foreground">Esta información aparecerá en tus facturas y presupuestos.</p>
-                <div className="space-y-2">
-                    <Label htmlFor="companyName">Nombre de la Empresa / Autónomo</Label>
-                    <Input id="companyName" name="companyName" placeholder="Tu Empresa S.L." defaultValue={companyData?.name} />
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="companyCif">CIF / NIF</Label>
-                    <Input id="companyCif" name="companyCif" placeholder="B12345678" defaultValue={companyData?.cif} />
-                </div>
-                 <div className="space-y-2">
-                    <Label>Dirección Fiscal</Label>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                        <Input name="addressLine1" placeholder="Dirección, línea 1" defaultValue={addressData?.addressLine1} />
-                        <Input name="addressLine2" placeholder="Línea 2 (opcional)" defaultValue={addressData?.addressLine2} />
-                        <Input name="city" placeholder="Ciudad" defaultValue={addressData?.city} />
-                        <Input name="postalCode" placeholder="Código Postal" defaultValue={addressData?.postalCode} />
-                         <Select name="province" defaultValue={addressData?.province}>
-                            <SelectTrigger><SelectValue placeholder="Provincia" /></SelectTrigger>
-                            <SelectContent>
-                                {provincias.provincias.map(p => <SelectItem key={p.codigo} value={p.nombre}>{p.nombre}</SelectItem>)}
-                            </SelectContent>
-                        </Select>
-                        <Input name="country" placeholder="País" defaultValue={addressData?.country || 'España'} />
-                    </div>
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="companyPhone">Teléfono de la Empresa</Label>
-                    <Input id="companyPhone" name="companyPhone" placeholder="+34 912 345 678" defaultValue={companyData?.phone || ''} />
-                </div>
-                <div className="space-y-2">
-                    <Label htmlFor="companyIban">Número de cuenta (IBAN)</Label>
-                    <Input id="companyIban" name="companyIban" placeholder="ES00 0000 0000 0000 0000 0000" defaultValue={companyData?.iban}/>
-                </div>
-                 <div className="space-y-2 rounded-lg border p-4">
-                    <div className="flex items-center justify-between">
-                        <div className="space-y-0.5">
-                            <Label htmlFor="verifactu-default" className="text-base font-medium flex items-center gap-2">
-                                <ShieldCheck className="h-5 w-5 text-primary" />
-                                Veri*factu por Defecto
-                            </Label>
-                            <p className="text-sm text-muted-foreground">
-                                {verifactuByDefault ? 'Activado: Las nuevas facturas se crearán como Verifactu.' : 'Desactivado: Deberás activar Verifactu factura a factura.'}
-                            </p>
-                        </div>
-                        <Switch id="verifactu-default" checked={verifactuByDefault} onCheckedChange={handleVerifactuToggle} />
-                    </div>
-                 </div>
-            </div>
-            
-            <Separator />
+    return (
+        <>
+            <AlertDialog open={showVerifactuConfirm} onOpenChange={setShowVerifactuConfirm}>
+                <AlertDialogContent>
+                    <AlertDialogHeader>
+                        <AlertDialogTitle className="flex items-center gap-2">
+                            <AlertTriangle className="h-5 w-5 text-yellow-500" />
+                            Activar Veri*factu por Defecto
+                        </AlertDialogTitle>
+                        <AlertDialogDescription asChild>
+                            <div className="space-y-4 pt-2">
+                                <p>Al activar esta opción, todas las nuevas facturas que crees se emitirán bajo el sistema <strong>Veri\*factu</strong> de forma predeterminada.</p>
+                                <ul className="list-disc list-inside text-sm space-y-2">
+                                    <li>Esto implica que cada factura será registrada fiscalmente y enviada a la Agencia Tributaria.</li>
+                                    <li>Una factura Veri\*factu <strong>no puede ser modificada ni eliminada</strong> tras su emisión.</li>
+                                    <li>Aún podrás desactivar Veri\*factu en una factura individual antes de guardarla.</li>
+                                </ul>
+                            </div>
+                        </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                        <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                        <AlertDialogAction onClick={confirmVerifactuDefault}>
+                            Entendido, activar por defecto
+                        </AlertDialogAction>
+                    </AlertDialogFooter>
+                </AlertDialogContent>
+            </AlertDialog>
+            <Card>
+                <input type="file" ref={fileInputRef} onChange={handleLogoChange} className="hidden" accept="image/png, image/jpeg, image/webp" />
+                <input type="file" ref={convenioFileRef} onChange={handleConvenioFileChange} className="hidden" accept=".pdf" />
+                <CardHeader>
+                    <CardTitle>Configuración de la Empresa</CardTitle>
+                    <CardDescription>Configura los detalles de tu empresa, marca y plantillas de facturas.</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <form onSubmit={handleSave} className="space-y-8">
+                        {/* Company Details Section */}
+                        <Collapsible>
+                            <CollapsibleTrigger className="flex w-full justify-between items-center text-lg font-medium">
+                                <div className="flex items-center gap-2">
+                                    <Building2 className="h-5 w-5" />
+                                    Datos Fiscales
+                                </div>
+                                <ChevronDown className="h-5 w-5 transition-transform data-[state=open]:rotate-180" />
+                            </CollapsibleTrigger>
+                            <CollapsibleContent className="mt-4 space-y-4">
+                                <p className="text-sm text-muted-foreground">Esta información aparecerá en tus facturas y presupuestos.</p>
+                                <div className="space-y-2">
+                                    <Label htmlFor="companyName">Nombre de la Empresa / Autónomo</Label>
+                                    <Input id="companyName" name="companyName" placeholder="Tu Empresa S.L." defaultValue={companyData?.name} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="companyCif">CIF / NIF</Label>
+                                    <Input id="companyCif" name="companyCif" placeholder="B12345678" defaultValue={companyData?.cif} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label>Dirección Fiscal</Label>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                        <Input name="addressLine1" placeholder="Dirección, línea 1" defaultValue={addressData?.addressLine1} />
+                                        <Input name="addressLine2" placeholder="Línea 2 (opcional)" defaultValue={addressData?.addressLine2} />
+                                        <Input name="city" placeholder="Ciudad" defaultValue={addressData?.city} />
+                                        <Input name="postalCode" placeholder="Código Postal" defaultValue={addressData?.postalCode} />
+                                        <Select name="province" defaultValue={addressData?.province}>
+                                            <SelectTrigger><SelectValue placeholder="Provincia" /></SelectTrigger>
+                                            <SelectContent>
+                                                {provincias.provincias.map(p => <SelectItem key={p.codigo} value={p.nombre}>{p.nombre}</SelectItem>)}
+                                            </SelectContent>
+                                        </Select>
+                                        <Input name="country" placeholder="País" defaultValue={addressData?.country || 'España'} />
+                                    </div>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="companyPhone">Teléfono de la Empresa</Label>
+                                    <Input id="companyPhone" name="companyPhone" placeholder="+34 912 345 678" defaultValue={companyData?.phone || ''} />
+                                </div>
+                                <div className="space-y-2">
+                                    <Label htmlFor="companyIban">Número de cuenta (IBAN)</Label>
+                                    <Input id="companyIban" name="companyIban" placeholder="ES00 0000 0000 0000 0000 0000" defaultValue={companyData?.iban} />
+                                </div>
+                                <div className="space-y-2 rounded-lg border p-4">
+                                    <div className="flex items-center justify-between">
+                                        <div className="space-y-0.5">
+                                            <Label htmlFor="verifactu-default" className="text-base font-medium flex items-center gap-2">
+                                                <ShieldCheck className="h-5 w-5 text-primary" />
+                                                Veri*factu por Defecto
+                                            </Label>
+                                            <p className="text-sm text-muted-foreground">
+                                                {verifactuByDefault ? 'Activado: Las nuevas facturas se crearán como Verifactu.' : 'Desactivado: Deberás activar Verifactu factura a factura.'}
+                                            </p>
+                                        </div>
+                                        <Switch id="verifactu-default" checked={verifactuByDefault} onCheckedChange={handleVerifactuToggle} />
+                                    </div>
+                                </div>
+                            </CollapsibleContent>
+                        </Collapsible>
 
-             <Collapsible>
-                <CollapsibleTrigger className="flex w-full justify-between items-center text-lg font-medium">
-                    <div className="flex items-center gap-2">
-                        <BookOpen className="h-5 w-5" />
-                        Convenio Colectivo
-                    </div>
-                    <ChevronDown className="h-5 w-5 transition-transform data-[state=open]:rotate-180" />
-                </CollapsibleTrigger>
-                <CollapsibleContent className="mt-4 space-y-4">
-                    <div className="space-y-2">
-                        <Label>Convenio Actual Seleccionado</Label>
-                        <Input value={convenio || 'Ninguno seleccionado'} readOnly className="bg-muted" />
-                    </div>
-                    <ConvenioFinder onSelect={handleSelectConvenio} />
-                    <div className="relative my-4">
-                        <div className="absolute inset-0 flex items-center">
-                            <span className="w-full border-t" />
-                        </div>
-                        <div className="relative flex justify-center text-xs uppercase">
-                            <span className="bg-card px-2 text-muted-foreground">O</span>
-                        </div>
-                    </div>
-                     <div className="space-y-2">
-                        <Label>Subir Convenio Manualmente</Label>
-                        <Button variant="outline" type="button" onClick={() => convenioFileRef.current?.click()} className="w-full">
-                           <FileUp className="mr-2 h-4 w-4"/> 
-                           Subir PDF del convenio
-                        </Button>
-                        {convenioFileName && <p className="text-sm text-muted-foreground">Archivo seleccionado: {convenioFileName}</p>}
-                    </div>
-                </CollapsibleContent>
-            </Collapsible>
+                        <Separator />
 
-            <Separator />
-            
-            {/* Branding Section */}
-            <div className="space-y-4">
-                <h3 className="font-medium text-lg">Branding para Facturas</h3>
-                <p className="text-sm text-muted-foreground">Personaliza el aspecto de tus documentos.</p>
-                <div className="flex items-center gap-6">
-                    <div className="w-24 h-24 bg-muted rounded-md flex items-center justify-center relative overflow-hidden">
-                        {isUploading ? (
-                             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-                        ) : logoPreview ? (
-                            <Image src={logoPreview} alt="Logo de la empresa" fill className="object-contain" />
-                        ) : (
-                            <ImageIcon className="h-10 w-10 text-muted-foreground" />
-                        )}
-                    </div>
-                     <div className="flex flex-col gap-2">
-                        <p className="font-medium">Logo de la Empresa</p>
-                        <p className="text-xs text-muted-foreground">Sube un archivo PNG, JPG o WEBP (max 2MB).</p>
-                         <div className="flex gap-2">
-                            <Button size="sm" variant="outline" type="button" onClick={triggerFileSelect} disabled={isUploading}>
-                                <Upload className="h-4 w-4 mr-2"/>
-                                {logoPreview ? 'Cambiar Logo' : 'Subir Logo'}
-                            </Button>
-                             {logoPreview && (
-                                <Button size="sm" variant="ghost" type="button" className="text-destructive" onClick={() => setLogoPreview(null)}>
-                                    <Trash2 className="h-4 w-4" />
+                        <Collapsible>
+                            <CollapsibleTrigger className="flex w-full justify-between items-center text-lg font-medium">
+                                <div className="flex items-center gap-2">
+                                    <BookOpen className="h-5 w-5" />
+                                    Convenio Colectivo
+                                </div>
+                                <ChevronDown className="h-5 w-5 transition-transform data-[state=open]:rotate-180" />
+                            </CollapsibleTrigger>
+                            <CollapsibleContent className="mt-4 space-y-4">
+                                <div className="space-y-2">
+                                    <Label>Convenio Actual Seleccionado</Label>
+                                    <Input value={convenio || 'Ninguno seleccionado'} readOnly className="bg-muted" />
+                                </div>
+                                <ConvenioFinder onSelect={handleSelectConvenio} />
+                                <div className="relative my-4">
+                                    <div className="absolute inset-0 flex items-center">
+                                        <span className="w-full border-t" />
+                                    </div>
+                                    <div className="relative flex justify-center text-xs uppercase">
+                                        <span className="bg-card px-2 text-muted-foreground">O</span>
+                                    </div>
+                                </div>
+                                <div className="space-y-2">
+                                    <Label>Subir Convenio Manualmente</Label>
+                                    <Button variant="outline" type="button" onClick={() => convenioFileRef.current?.click()} className="w-full">
+                                        <FileUp className="mr-2 h-4 w-4" />
+                                        Subir PDF del convenio
+                                    </Button>
+                                    {convenioFileName && <p className="text-sm text-muted-foreground">Archivo seleccionado: {convenioFileName}</p>}
+                                </div>
+                            </CollapsibleContent>
+                        </Collapsible>
+
+                        <Separator />
+
+                        {/* Holiday Section */}
+                        <Collapsible>
+                            <CollapsibleTrigger className="flex w-full justify-between items-center text-lg font-medium">
+                                <div className="flex items-center gap-2">
+                                    <Calendar className="h-5 w-5" />
+                                    Calendario Laboral / Festivos
+                                </div>
+                                <ChevronDown className="h-5 w-5 transition-transform data-[state=open]:rotate-180" />
+                            </CollapsibleTrigger>
+                            <CollapsibleContent className="mt-4 space-y-4">
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                    <p className="text-sm text-muted-foreground">Configura los días festivos que aplicarán a todos los empleados como días no laborables.</p>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="border-primary/50 hover:border-primary text-primary flex items-center gap-2"
+                                        onClick={handleAISuggest}
+                                        disabled={isSearchingAI}
+                                    >
+                                        {isSearchingAI ? (
+                                            <Loader2 className="h-4 w-4 animate-spin" />
+                                        ) : (
+                                            <Sparkles className="h-4 w-4" />
+                                        )}
+                                        Sugerir Festivos con IA
+                                    </Button>
+                                </div>
+
+                                {showAISuggestions && (
+                                    <div className="p-4 border border-primary/20 bg-primary/5 rounded-lg space-y-4 animate-in fade-in slide-in-from-top-2">
+                                        <div className="flex items-center justify-between">
+                                            <h4 className="font-medium flex items-center gap-2">
+                                                <Sparkles className="h-4 w-4 text-primary" />
+                                                Sugerencias de Festivos Nacionales de España
+                                            </h4>
+                                            <Button variant="ghost" size="sm" onClick={() => setShowAISuggestions(false)}>
+                                                <X className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-2">
+                                            {SPANISH_NATIONAL_HOLIDAYS.map((holiday, i) => (
+                                                <div
+                                                    key={i}
+                                                    className={cn(
+                                                        "flex items-center justify-between p-2 rounded border cursor-pointer transition-colors",
+                                                        selectedAIHolidays.includes(i) ? "bg-primary/10 border-primary/50" : "bg-background hover:bg-muted"
+                                                    )}
+                                                    onClick={() => toggleAIHoliday(i)}
+                                                >
+                                                    <div className="flex flex-col">
+                                                        <span className="text-sm font-medium">{holiday.name}</span>
+                                                        <span className="text-[10px] text-muted-foreground">{new Date(holiday.date).toLocaleDateString()}</span>
+                                                    </div>
+                                                    {selectedAIHolidays.includes(i) && <Check className="h-4 w-4 text-primary" />}
+                                                </div>
+                                            ))}
+                                        </div>
+                                        <div className="flex justify-end gap-2">
+                                            <Button variant="ghost" size="sm" onClick={() => setShowAISuggestions(false)}>Cancelar</Button>
+                                            <Button size="sm" onClick={importAIHolidays} disabled={selectedAIHolidays.length === 0}>
+                                                Importar {selectedAIHolidays.length} festivos
+                                            </Button>
+                                        </div>
+                                    </div>
+                                )}
+
+                                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+                                    <div className="space-y-2 md:col-span-2">
+                                        <Label>Nombre del Festivo</Label>
+                                        <Input
+                                            placeholder="Ej. Año Nuevo"
+                                            value={newHolidayName}
+                                            onChange={(e) => setNewHolidayName(e.target.value)}
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>Fecha</Label>
+                                        <Input
+                                            type="date"
+                                            value={newHolidayDate}
+                                            onChange={(e) => setNewHolidayDate(e.target.value)}
+                                        />
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>Tipo</Label>
+                                        <Select value={newHolidayType} onValueChange={(v) => setNewHolidayType(v as HolidayType)}>
+                                            <SelectTrigger>
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="national">Nacional</SelectItem>
+                                                <SelectItem value="regional">Autonómico</SelectItem>
+                                                <SelectItem value="local">Local</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                </div>
+                                <Button type="button" onClick={addHoliday} variant="secondary" className="w-full md:w-auto">
+                                    <Plus className="h-4 w-4 mr-2" />
+                                    Añadir Festivo
                                 </Button>
-                            )}
+
+                                <div className="space-y-2 mt-4">
+                                    <Label>Festivos Configurados</Label>
+                                    {holidays.length === 0 && (
+                                        <p className="text-sm text-muted-foreground italic">No hay festivos configurados.</p>
+                                    )}
+                                    <div className="grid grid-cols-1 gap-2">
+                                        {holidays.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()).map((holiday, index) => (
+                                            <div key={index} className="flex items-center justify-between p-3 border rounded-md bg-card">
+                                                <div className="flex items-center gap-4">
+                                                    <div className="flex flex-col">
+                                                        <span className="font-medium">{holiday.name}</span>
+                                                        <span className="text-xs text-muted-foreground">{new Date(holiday.date).toLocaleDateString()}</span>
+                                                    </div>
+                                                    <Badge variant={getHolidayTypeBadgeVariant(holiday.type)}>{getHolidayTypeLabel(holiday.type)}</Badge>
+                                                </div>
+                                                <Button type="button" variant="ghost" size="sm" onClick={() => removeHoliday(index)} className="text-muted-foreground hover:text-destructive">
+                                                    <X className="h-4 w-4" />
+                                                </Button>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </CollapsibleContent>
+                        </Collapsible>
+
+                        <Separator />
+
+                        {/* Series Section */}
+                        <Collapsible>
+                            <CollapsibleTrigger className="flex w-full justify-between items-center text-lg font-medium">
+                                <div className="flex items-center gap-2">
+                                    <Hash className="h-5 w-5" />
+                                    Series de Numeración
+                                </div>
+                                <ChevronDown className="h-5 w-5 transition-transform data-[state=open]:rotate-180" />
+                            </CollapsibleTrigger>
+                            <CollapsibleContent className="mt-4 space-y-4">
+                                <p className="text-sm text-muted-foreground">Personaliza los prefijos y el número de inicio para tus documentos comerciales.</p>
+
+                                <div className="bg-yellow-50 border border-yellow-200 p-3 rounded-md flex gap-2">
+                                    <AlertTriangle className="h-5 w-5 text-yellow-600 shrink-0" />
+                                    <p className="text-xs text-yellow-700">
+                                        <strong>Importante:</strong> Cambiar el prefijo o numeración puede afectar a la correlatividad legal de tus facturas. Asegúrate de seguir una secuencia lógica, especialmente si usas Veri*factu.
+                                    </p>
+                                </div>
+
+                                <div className="grid grid-cols-1 gap-6">
+                                    {(Object.entries({
+                                        factura: 'Facturas',
+                                        presupuesto: 'Presupuestos',
+                                        'nota-credito': 'Notas de Crédito',
+                                        recurrente: 'Facturas Recurrentes'
+                                    }) as [keyof typeof invoiceSeries, string][]).map(([key, label]) => {
+                                        const series = invoiceSeries[key] || { prefix: '', nextNumber: 1, useYear: true };
+                                        return (
+                                            <div key={key} className="space-y-4 p-4 border rounded-lg bg-card/50">
+                                                <div className="flex justify-between items-center">
+                                                    <h4 className="font-medium">{label}</h4>
+                                                    <div className="text-xs font-mono bg-muted px-2 py-1 rounded">
+                                                        Ejemplo: <span className="text-primary">{getSeriesExample(key)}</span>
+                                                    </div>
+                                                </div>
+                                                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                                                    <div className="space-y-2">
+                                                        <Label className="text-xs">Prefijo</Label>
+                                                        <Input
+                                                            value={series.prefix}
+                                                            onChange={e => updateSeries(key, 'prefix', e.target.value.toUpperCase())}
+                                                            placeholder="EJ: FACT"
+                                                        />
+                                                    </div>
+                                                    <div className="space-y-2">
+                                                        <Label className="text-xs">Próximo Número</Label>
+                                                        <Input
+                                                            type="number"
+                                                            value={series.nextNumber}
+                                                            onChange={e => updateSeries(key, 'nextNumber', parseInt(e.target.value) || 1)}
+                                                            min="1"
+                                                        />
+                                                    </div>
+                                                    <div className="space-y-2 flex flex-col justify-end">
+                                                        <div className="flex items-center space-x-2 pb-2">
+                                                            <Switch
+                                                                id={`use-year-${key}`}
+                                                                checked={series.useYear}
+                                                                onCheckedChange={checked => updateSeries(key, 'useYear', checked)}
+                                                            />
+                                                            <Label htmlFor={`use-year-${key}`} className="text-xs cursor-pointer">Incluir año actual</Label>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </CollapsibleContent>
+                        </Collapsible>
+
+                        <Separator />
+
+                        {/* Branding Section */}
+                        <div className="space-y-4">
+                            <h3 className="font-medium text-lg">Branding para Facturas</h3>
+                            <p className="text-sm text-muted-foreground">Personaliza el aspecto de tus documentos.</p>
+                            <div className="flex items-center gap-6">
+                                <div className="w-24 h-24 bg-muted rounded-md flex items-center justify-center relative overflow-hidden">
+                                    {isUploading ? (
+                                        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                                    ) : logoPreview ? (
+                                        <Image src={logoPreview} alt="Logo de la empresa" fill className="object-contain" />
+                                    ) : (
+                                        <ImageIcon className="h-10 w-10 text-muted-foreground" />
+                                    )}
+                                </div>
+                                <div className="flex flex-col gap-2">
+                                    <p className="font-medium">Logo de la Empresa</p>
+                                    <p className="text-xs text-muted-foreground">Sube un archivo PNG, JPG o WEBP (max 2MB).</p>
+                                    <div className="flex gap-2">
+                                        <Button size="sm" variant="outline" type="button" onClick={triggerFileSelect} disabled={isUploading}>
+                                            <Upload className="h-4 w-4 mr-2" />
+                                            {logoPreview ? 'Cambiar Logo' : 'Subir Logo'}
+                                        </Button>
+                                        {logoPreview && (
+                                            <Button size="sm" variant="ghost" type="button" className="text-destructive" onClick={() => setLogoPreview(null)}>
+                                                <Trash2 className="h-4 w-4" />
+                                            </Button>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="space-y-2 max-w-xs">
+                                <Label htmlFor="brandColor">Color de Marca</Label>
+                                <div className="flex items-center gap-2">
+                                    <Input type="color" id="brandColor" name="brandColor" defaultValue={companyData?.brandColor || "#7EC8E3"} className="w-12 h-10 p-1" />
+                                    <Input id="brandColorHex" name="brandColorHex" defaultValue={companyData?.brandColor || "#7EC8E3"} />
+                                </div>
+                                <p className="text-xs text-muted-foreground">Este color se usará en los títulos de tus facturas.</p>
+                            </div>
                         </div>
-                    </div>
-                </div>
-                 <div className="space-y-2 max-w-xs">
-                    <Label htmlFor="brandColor">Color de Marca</Label>
-                    <div className="flex items-center gap-2">
-                         <Input type="color" id="brandColor" name="brandColor" defaultValue={companyData?.brandColor || "#7EC8E3"} className="w-12 h-10 p-1"/>
-                         <Input id="brandColorHex" name="brandColorHex" defaultValue={companyData?.brandColor || "#7EC8E3"} />
-                    </div>
-                     <p className="text-xs text-muted-foreground">Este color se usará en los títulos de tus facturas.</p>
-                </div>
-            </div>
 
-            <Separator />
+                        <Separator />
 
-            <div className="flex justify-start">
-                <Button type="submit" disabled={isSaving || isUploading}>
-                    {isSaving ? (
-                        <>
-                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            Guardando...
-                        </>
-                    ) : (
-                        <>
-                            <Save className="mr-2 h-4 w-4" />
-                            Guardar Cambios
-                        </>
-                    )}
-                </Button>
-            </div>
-        </form>
-      </CardContent>
-    </Card>
-    </>
-  );
+                        <div className="flex justify-start">
+                            <Button type="submit" disabled={isSaving || isUploading}>
+                                {isSaving ? (
+                                    <>
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                        Guardando...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Save className="mr-2 h-4 w-4" />
+                                        Guardar Cambios
+                                    </>
+                                )}
+                            </Button>
+                        </div>
+                    </form>
+                </CardContent>
+            </Card>
+        </>
+    );
 }

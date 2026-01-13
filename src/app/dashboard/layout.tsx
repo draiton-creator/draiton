@@ -59,7 +59,7 @@ import { cn } from '@/lib/utils';
 import { TourProvider, useTour } from '@/context/tour-context';
 import { TourSpotlight } from '@/components/tour/tour-spotlight';
 import { tourStepsBase, tourStepsPro, tourStepsFree, tourStepsAdmin } from '@/components/tour/tour-steps';
-import { collection, query, where, onSnapshot, updateDoc, doc, Timestamp, orderBy } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, updateDoc, doc, Timestamp, orderBy, limit } from 'firebase/firestore';
 import { formatDistanceToNow } from 'date-fns';
 import { es } from 'date-fns/locale';
 import Script from 'next/script';
@@ -83,12 +83,13 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const isMobile = useIsMobile();
   const { startTour } = useTour();
   const [notifications, setNotifications] = useState<Notification[]>([]);
+  const [ticketUpdates, setTicketUpdates] = useState<number>(0);
 
   useEffect(() => {
     if (!user) return;
 
     const q = query(
-        collection(db, 'notifications'), 
+        collection(db, 'notifications'),
         where('recipientId', '==', user.uid),
         orderBy('createdAt', 'desc')
     );
@@ -100,6 +101,45 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
             createdAt: (doc.data().createdAt as Timestamp).toDate()
         } as Notification));
         setNotifications(notifs);
+    });
+
+    return () => unsubscribe();
+  }, [user]);
+
+  // Track support ticket updates
+  useEffect(() => {
+    if (!user) return;
+
+    // Query for support tickets where the user is the owner and there are recent updates
+    // We consider a ticket as having updates if it was modified recently and the user hasn't viewed it since
+    const q = query(
+      collection(db, 'supportTickets'),
+      where('userId', '==', user.uid)
+    );
+
+    const unsubscribe = onSnapshot(q, (snapshot) => {
+      let updatesCount = 0;
+
+      snapshot.forEach((doc) => {
+        const ticketData = doc.data();
+
+        // Count tickets that have been updated after the user last viewed them
+        // For now, we'll count any ticket that has responses from admin/other users
+        if (ticketData.responses && Array.isArray(ticketData.responses)) {
+          // Find responses that are from admin or support staff (not from the current user)
+          const adminResponses = ticketData.responses.filter(
+            (response: any) => response.senderId !== user.uid &&
+                             (response.senderRole === 'admin' || response.senderRole === 'support')
+          );
+
+          // If there are admin responses, increment the counter
+          if (adminResponses.length > 0) {
+            updatesCount++;
+          }
+        }
+      });
+
+      setTicketUpdates(updatesCount);
     });
 
     return () => unsubscribe();
@@ -267,6 +307,11 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                   <SidebarMenuButton isActive={pathname === '/soporte'} tooltip="Soporte">
                     <LifeBuoy />
                     <span>Soporte</span>
+                    {ticketUpdates > 0 && (
+                      <div className="ml-auto">
+                        <div className="h-2 w-2 rounded-full bg-red-500"></div>
+                      </div>
+                    )}
                   </SidebarMenuButton>
                 </Link>
               </SidebarMenuItem>
