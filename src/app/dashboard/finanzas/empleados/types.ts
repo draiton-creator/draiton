@@ -65,12 +65,16 @@ export type Employee = {
     courtesyMargin?: number;
 };
 
+export type BreakType = 'personal' | 'split_shift' | 'justified';
+
 export type BreakDetails = {
-    isSplitShift: boolean;
-    isPersonal: boolean;
-    isJustified: boolean;
+    type: BreakType;
     justificationType?: 'Visita medica' | 'Tratamiento' | 'Gestiones administrativas' | 'Tutoria' | 'Otros';
     moreInfo?: string;
+    // Keeping boolean flags for backward compatibility during migration if needed, but 'type' is preferred
+    isSplitShift?: boolean;
+    isPersonal?: boolean;
+    isJustified?: boolean;
 }
 
 export type Fichaje = {
@@ -94,14 +98,14 @@ export type AbsenceType = 'Vacaciones' | 'Baja por enfermedad' | 'Paternidad/Mat
 export type AbsenceStatus = 'Aprobada' | 'Pendiente' | 'Rechazada';
 
 export interface Absence {
-  id: string;
-  employeeId: string;
-  ownerId: string;
-  type: AbsenceType;
-  startDate: Date;
-  endDate: Date;
-  status: AbsenceStatus;
-  notes?: string;
-  createdAt: Date;
-  updatedAt?: Date;
+    id: string;
+    employeeId: string;
+    ownerId: string;
+    type: AbsenceType;
+    startDate: Date;
+    endDate: Date;
+    status: AbsenceStatus;
+    notes?: string;
+    createdAt: Date;
+    updatedAt?: Date;
 }

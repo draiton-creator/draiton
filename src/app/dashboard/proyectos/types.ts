@@ -1,40 +1,109 @@
-
-
 'use client';
 
 import { Timestamp } from "firebase/firestore";
 
-// AÑADIDO: El tipo 'Employee' que faltaba
+export type WorkDayType = 'no-laboral' | 'continua' | 'partida';
+
+export type TimeSlot = {
+	start: string;
+	end: string;
+};
+
+export type WorkDay = {
+	type: WorkDayType;
+	timeSlots: TimeSlot[];
+};
+
+export type WorkSchedule = {
+	monday: WorkDay;
+	tuesday: WorkDay;
+	wednesday: WorkDay;
+	thursday: WorkDay;
+	friday: WorkDay;
+	saturday: WorkDay;
+	sunday: WorkDay;
+};
+
+
 export type Employee = {
-    id: string;
-    name: string;
-    avatar?: string; // Lo añado porque lo vi en tu código
-    // ...aquí puedes añadir el resto de campos de tu empleado (email, nif, etc.)
-  };
-  
-  // --- Tu código original ---
-  
-  export type BreakDetails = {
-   	 	isSplitShift: boolean;
-   	 	isPersonal: boolean;
-   	 	isJustified: boolean;
-   	 	justificationType?: 'Visita medica' | 'Tratamiento' | 'Gestiones administrativas' | 'Tutoria' | 'Otros';
-   	 	moreInfo?: string;
-  }
-  
-  export type Fichaje = {
-   	 	id: string;
-   	 	employeeId: string;
-   	 	employeeName: string;
-   	 	ownerId: string;
-   	 	type: 'Entrada' | 'Salida' | 'Inicio Descanso' | 'Fin Descanso';
-   	 	timestamp: Date;
-   	 	requestChangeReason?: string;
-   	 	requestedTimestamp?: Date;
-   	 	requestStatus?: 'pending' | 'approved' | 'rejected';
-   	 	requestedAt?: Date;
-   	 	requesterId?: string;
-   	 	requesterName?: string;
-   	 	breakDetails?: BreakDetails;
-   	 	workModality?: 'Presencial' | 'Teletrabajo';
-  }
+	id: string;
+	ownerId: string;
+	name: string;
+	email: string;
+	phone?: string;
+	position: string;
+	professionalGroup: string;
+	nif: string;
+	socialSecurityNumber: string;
+	contractType: 'Indefinido' | 'Temporal' | 'Formación' | 'Prácticas';
+	workModality: 'Presencial' | 'Mixto' | 'Teletrabajo';
+	presencialPercentage?: number;
+	remotePercentage?: number;
+	paymentFrequency: 'Mensual' | 'Diario' | 'Semanal' | 'Quincenal' | 'Personalizar';
+	salaryType?: 'Bruto Anual' | 'Neto Anual' | 'Según Convenio';
+	convenio?: 'Personalizado' | 'Según convenio';
+	grossAnnualSalary: number;
+	weeklyHours?: number;
+	annualHours?: number;
+	vacationDays?: number;
+	proratedExtraPays: boolean;
+	extraPaysConfig?: string;
+	hireDate?: Date;
+	avatar?: string;
+	employeePortalActive?: boolean;
+	employeePortalId?: string;
+	rgpdTrainingProgress?: number;
+	rgpdTrainingCompletedAt?: Timestamp;
+	rgpdTrainingSignature?: {
+		name: string;
+		nif: string;
+	};
+	workSchedule?: WorkSchedule;
+	strictSchedule?: boolean;
+	courtesyMargin?: number;
+};
+
+export type BreakType = 'personal' | 'split_shift' | 'justified';
+
+export type BreakDetails = {
+	type: BreakType;
+	justificationType?: 'Visita medica' | 'Tratamiento' | 'Gestiones administrativas' | 'Tutoria' | 'Otros';
+	moreInfo?: string;
+	// Keeping boolean flags for backward compatibility during migration if needed, but 'type' is preferred
+	isSplitShift?: boolean;
+	isPersonal?: boolean;
+	isJustified?: boolean;
+}
+
+export type Fichaje = {
+	id: string;
+	employeeId: string;
+	employeeName: string;
+	ownerId: string;
+	type: 'Entrada' | 'Salida' | 'Inicio Descanso' | 'Fin Descanso';
+	timestamp: Date;
+	requestChangeReason?: string;
+	requestedTimestamp?: Date;
+	requestStatus?: 'pending' | 'approved' | 'rejected';
+	requestedAt?: Date;
+	requesterId?: string;
+	requesterName?: string;
+	breakDetails?: BreakDetails;
+	workModality?: 'Presencial' | 'Teletrabajo';
+}
+
+export type AbsenceType = 'Vacaciones' | 'Baja por enfermedad' | 'Paternidad/Maternidad' | 'Día propio' | 'Festivo' | 'Otro';
+export type AbsenceStatus = 'Aprobada' | 'Pendiente' | 'Rechazada';
+
+export interface Absence {
+	id: string;
+	employeeId: string;
+	ownerId: string;
+	type: AbsenceType;
+	startDate: Date;
+	endDate: Date;
+	status: AbsenceStatus;
+	notes?: string;
+	createdAt: Date;
+	updatedAt?: Date;
+}

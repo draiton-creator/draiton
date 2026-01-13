@@ -1,25 +1,53 @@
-
 'use client';
 
-import { useState, useContext, useEffect } from 'react';
+import { useState, useContext, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { LogIn, LogOut, Loader2, Power, Coffee } from 'lucide-react';
+import { LogIn, LogOut, Loader2, Power, Coffee, AlertTriangle, AlertCircle } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { collection, addDoc, serverTimestamp, query, where, onSnapshot, Timestamp, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import { format } from 'date-fns';
+import { format, isWithinInterval, addMinutes, subMinutes, set, isWithinInterval as isWithinDateInterval } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { FichajeHistory } from './fichaje-history';
-import type { Employee, Fichaje, BreakDetails } from './types';
+import type { Employee, Fichaje, BreakDetails, WorkDay, WorkSchedule, Absence } from './types';
 import { StartBreakModal } from './start-break-modal';
 import { SelectWorkModalityModal } from './select-work-modality-modal';
 import { AuthContext } from '@/context/auth-context';
-
+import { TimeProgressCards } from '@/app/dashboard/finanzas/empleados/time-control/progress-cards';
+import { WeeklyTimesheet } from '@/app/dashboard/finanzas/empleados/time-control/weekly-timesheet';
+import { processFichajes, getDailySeconds, getWeeklySeconds } from '@/lib/time-tracking'; // Importing new utility
+import { RequestChangeModal } from './request-change-modal'; // Local import for Proyectos
 
 type FichajeStatus = 'out' | 'in';
 type BreakStatus = 'working' | 'on_break';
 type PostModalityAction = 'Entrada' | 'Fin Descanso';
+
+const isWithinScheduleWithMargin = (workDay?: WorkDay, margin: number = 0): boolean => {
+    if (!workDay || workDay.type === 'no-laboral' || !workDay.timeSlots || workDay.timeSlots.length === 0) {
+        return false;
+    }
+    const now = new Date();
+
+    return workDay.timeSlots.some(slot => {
+        if (!slot.start || !slot.end) return false;
+        try {
+            const [startHours, startMinutes] = slot.start.split(':').map(Number);
+            const [endHours, endMinutes] = slot.end.split(':').map(Number);
+
+            const baseStartTime = set(now, { hours: startHours, minutes: startMinutes, seconds: 0, milliseconds: 0 });
+            const baseEndTime = set(now, { hours: endHours, minutes: endMinutes, seconds: 0, milliseconds: 0 });
+
+            const startTimeWithMargin = subMinutes(baseStartTime, margin);
+            const endTimeWithMargin = addMinutes(baseEndTime, margin);
+
+            return isWithinInterval(now, { start: startTimeWithMargin, end: endTimeWithMargin });
+        } catch (e) {
+            console.error("Error parsing time slot for schedule check", e);
+            return false;
+        }
+    });
+};
 
 
 export function FichajeEmpleadoTab() {
@@ -35,7 +63,18 @@ export function FichajeEmpleadoTab() {
     const [isWorkModalityModalOpen, setIsWorkModalityModalOpen] = useState(false);
     const [currentEmployee, setCurrentEmployee] = useState<Employee | null>(null);
     const [postModalityAction, setPostModalityAction] = useState<PostModalityAction | null>(null);
+    const [absences, setAbsences] = useState<Absence[]>([]);
+    const [currentTime, setCurrentTime] = useState(new Date());
 
+    // Stale Session State
+    const [isStaleSession, setIsStaleSession] = useState(false);
+    const [fichajeToCorrection, setFichajeToCorrection] = useState<Fichaje | null>(null);
+
+    // Effect to update current time every second
+    useEffect(() => {
+        const timer = setInterval(() => setCurrentTime(new Date()), 1000);
+        return () => clearInterval(timer);
+    }, []);
 
     // Effect to get current employee profile
     useEffect(() => {
@@ -49,7 +88,21 @@ export function FichajeEmpleadoTab() {
         return () => unsubscribe();
     }, [user]);
 
-    // Effect to determine initial status and load all fichajes
+    useEffect(() => {
+        if (!user) return;
+        const q = query(collection(db, 'absences'), where('employeeId', '==', user.uid), where('status', '==', 'Aprobada'));
+        const unsubscribe = onSnapshot(q, (snapshot) => {
+            const userAbsences = snapshot.docs.map(doc => ({
+                ...doc.data(),
+                id: doc.id,
+                startDate: doc.data().startDate ? doc.data().startDate.toDate() : new Date(),
+                endDate: doc.data().endDate ? doc.data().endDate.toDate() : new Date()
+            } as Absence));
+            setAbsences(userAbsences);
+        });
+        return () => unsubscribe();
+    }, [user]);
+
     useEffect(() => {
         if (!user?.uid) {
             setStatus('out');
@@ -65,24 +118,23 @@ export function FichajeEmpleadoTab() {
 
         const unsubscribe = onSnapshot(q, (snapshot) => {
             const fichajesList: Fichaje[] = snapshot.docs.map(doc => {
-                 const data = doc.data();
-                 return {
+                const data = doc.data();
+                return {
                     id: doc.id,
                     ...data,
                     timestamp: data.timestamp ? (data.timestamp as Timestamp).toDate() : new Date(),
                     requestedTimestamp: data.requestedTimestamp ? (data.requestedTimestamp as Timestamp).toDate() : undefined,
                     requestedAt: data.requestedAt ? (data.requestedAt as Timestamp).toDate() : undefined,
-                 } as Fichaje;
+                } as Fichaje;
             });
-            
+
             fichajesList.sort((a, b) => b.timestamp.getTime() - a.timestamp.getTime());
-            
             setAllFichajes(fichajesList);
 
             if (fichajesList.length > 0) {
                 const lastFichaje = fichajesList[0];
                 setLastFichajeTime(format(lastFichaje.timestamp, "dd MMM, yyyy 'a las' HH:mm", { locale: es }));
-                
+
                 if (lastFichaje.type === 'Entrada') {
                     setStatus('in');
                     setBreakStatus('working');
@@ -101,7 +153,7 @@ export function FichajeEmpleadoTab() {
                 setBreakStatus('working');
                 setLastFichajeTime(null);
             }
-             setIsInitialLoading(false);
+            setIsInitialLoading(false);
         }, (error) => {
             console.error("Error al obtener el estado de fichaje:", error);
             setStatus('out');
@@ -110,6 +162,27 @@ export function FichajeEmpleadoTab() {
 
         return () => unsubscribe();
     }, [user?.uid]);
+
+    // Use the New Utility for logic
+    const { dailyWorkedMinutes, weeklyWorkedMinutes, weeklyWorkedSeconds, isStale } = useMemo(() => {
+        const processed = processFichajes(allFichajes, currentTime);
+
+        const dailySeconds = getDailySeconds(processed.dailyStats, currentTime);
+        const weeklySeconds = getWeeklySeconds(processed.dailyStats, currentTime);
+
+        return {
+            dailyWorkedMinutes: Math.floor(dailySeconds / 60),
+            weeklyWorkedMinutes: Math.floor(weeklySeconds / 60),
+            weeklyWorkedSeconds: weeklySeconds,
+            isStale: processed.isStale
+        };
+    }, [allFichajes, currentTime]);
+
+    // Update local stale state based on calculation
+    useEffect(() => {
+        setIsStaleSession(isStale);
+    }, [isStale]);
+
 
     const handleClockIn = () => {
         if (!currentEmployee) return;
@@ -120,7 +193,7 @@ export function FichajeEmpleadoTab() {
             handleFichaje('Entrada', undefined, currentEmployee.workModality);
         }
     };
-    
+
     const handleEndBreak = () => {
         if (!currentEmployee) return;
         if (currentEmployee.workModality === 'Mixto') {
@@ -140,17 +213,17 @@ export function FichajeEmpleadoTab() {
     };
 
     const handleFichaje = async (type: Fichaje['type'], details?: BreakDetails, workModality?: 'Presencial' | 'Teletrabajo') => {
-        if (!user || !user.uid || status === 'loading' || isProcessing) {
-            toast({ variant: 'destructive', title: 'Acción en progreso', description: 'Por favor, espera a que finalice la operación actual.' });
+        if (!user || !user.uid || !currentEmployee || status === 'loading' || isProcessing) {
+            toast({ variant: 'destructive', title: 'Acción no válida', description: 'Por favor, espera a que finalice la operación actual o recarga la página.' });
             return;
         }
 
-        const companyOwnerId = (user as any).companyOwnerId;
+        const companyOwnerId = currentEmployee.ownerId;
         if (!companyOwnerId) {
             toast({ variant: 'destructive', title: 'Error de Configuración', description: 'Tu usuario no está vinculado a ninguna empresa.' });
             return;
         }
-        
+
         setIsProcessing(true);
 
         const fichajeData: any = {
@@ -182,77 +255,194 @@ export function FichajeEmpleadoTab() {
             setIsProcessing(false);
         }
     };
-    
+
     const handleStartBreak = async (details: BreakDetails) => {
-       await handleFichaje('Inicio Descanso', details);
-       setIsBreakModalOpen(false);
+        await handleFichaje('Inicio Descanso', details);
+        setIsBreakModalOpen(false);
     };
 
     const isClockIn = status === 'in';
     const isOnBreak = breakStatus === 'on_break';
     const isLoading = isInitialLoading || isProcessing;
 
+    // Get current day's schedule
+    const todayIndex = (new Date().getDay() + 6) % 7;
+    const dayKey = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'][todayIndex] as keyof WorkSchedule;
+    const todaySchedule = currentEmployee?.workSchedule?.[dayKey];
+    const isStrict = currentEmployee?.strictSchedule ?? false;
+    const margin = currentEmployee?.courtesyMargin ?? 0;
+
+    const isWithinWorkHours = isWithinScheduleWithMargin(todaySchedule, margin);
+    const todayAbsence = absences.find(a => isWithinDateInterval(new Date(), { start: a.startDate, end: a.endDate }));
+
+
+    const contractedHours = currentEmployee?.weeklyHours || 40;
+    const maxWeeklySeconds = contractedHours * 3600;
+    const hasExceededWeeklyHours = weeklyWorkedSeconds >= maxWeeklySeconds;
+
+    const remainingTotalSeconds = Math.max(0, maxWeeklySeconds - weeklyWorkedSeconds);
+    const remainingHours = Math.floor(remainingTotalSeconds / 3600);
+    const remainingMinutes = Math.floor((remainingTotalSeconds % 3600) / 60);
+    const remainingSeconds = Math.floor(remainingTotalSeconds % 60);
+
+    let clockInDisabled = isClockIn || isLoading || isProcessing || isOnBreak;
+    let clockInWarning = '';
+
+    if (!isClockIn) {
+        if (todayAbsence) {
+            clockInDisabled = true;
+            clockInWarning = `No puedes fichar. Estás de ${todayAbsence.type.toLowerCase()}.`;
+        } else if (isStrict && !isWithinWorkHours) {
+            clockInDisabled = true;
+            clockInWarning = 'Estás fuera de tu horario laboral.';
+        } else if (hasExceededWeeklyHours) {
+            clockInDisabled = true;
+            clockInWarning = 'Has alcanzado tus horas semanales contratadas.';
+        }
+    }
+
+    const clockOutDisabled = !isClockIn || isLoading || isProcessing || isOnBreak;
+
+    const weeklyTargetMinutes = (currentEmployee?.weeklyHours || 40) * 60;
+    let dailyTargetMinutes = 0;
+    if (todaySchedule && todaySchedule.type !== 'no-laboral' && todaySchedule.timeSlots) {
+        todaySchedule.timeSlots.forEach(slot => {
+            if (slot.start && slot.end) {
+                const [h1, m1] = slot.start.split(':').map(Number);
+                const [h2, m2] = slot.end.split(':').map(Number);
+                dailyTargetMinutes += (h2 * 60 + m2) - (h1 * 60 + m1);
+            }
+        });
+    }
+    if (dailyTargetMinutes === 0) dailyTargetMinutes = 8 * 60;
+
     return (
         <>
-        <StartBreakModal 
-            isOpen={isBreakModalOpen}
-            onClose={() => setIsBreakModalOpen(false)}
-            onSubmit={handleStartBreak}
-            isSubmitting={isProcessing}
-        />
-        <SelectWorkModalityModal
-            isOpen={isWorkModalityModalOpen}
-            onClose={() => setIsWorkModalityModalOpen(false)}
-            onSelect={handleWorkModalitySelected}
-        />
-        <div className="space-y-6">
-            <Card className="w-full max-w-md mx-auto">
-                <CardHeader className="text-center">
-                    <CardTitle className="text-2xl">Control de Jornada</CardTitle>
-                    <CardDescription>Registra tu entrada, salida y descansos.</CardDescription>
-                </CardHeader>
-                <CardContent className="flex flex-col items-center gap-6">
-                    <div className={`p-6 rounded-full ${isClockIn ? 'bg-green-500/10' : 'bg-red-500/10'}`}>
-                        <div className={`p-4 rounded-full ${isClockIn ? 'bg-green-500/20' : 'bg-red-500/20'}`}>
-                        {isLoading ? <Loader2 className="h-16 w-16 animate-spin text-muted-foreground" /> : <Power className={`h-16 w-16 ${isClockIn ? 'text-green-500' : 'text-red-500'}`} />}
-                        </div>
-                    </div>
-                    <div className="text-center">
-                        <p className="font-semibold text-xl">
-                            {isLoading ? 'Cargando estado...' : (isClockIn ? (isOnBreak ? 'EN DESCANSO' : 'Actualmente DENTRO') : 'Actualmente FUERA')}
-                        </p>
-                        {lastFichajeTime && !isLoading && (
-                            <p className="text-sm text-muted-foreground">
-                                Último fichaje: {lastFichajeTime}
-                            </p>
-                        )}
-                    </div>
-                    <div className="w-full space-y-2">
-                        <Button 
-                            size="lg" 
-                            className={`w-full ${isClockIn ? 'bg-red-500 hover:bg-red-600' : 'bg-green-500 hover:bg-green-600'}`}
-                            onClick={() => (isClockIn ? handleFichaje('Salida') : handleClockIn())}
-                            disabled={isLoading || isProcessing || isOnBreak}
-                        >
-                            {isProcessing ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : (isClockIn ? <LogOut className="mr-2 h-5 w-5"/> : <LogIn className="mr-2 h-5 w-5"/>) }
-                            {isProcessing ? 'Registrando...' : (isClockIn ? 'Fichar Salida' : 'Fichar Entrada')}
-                        </Button>
-                         <Button
-                            size="lg"
-                            variant="outline"
-                            className="w-full"
-                            onClick={() => isOnBreak ? handleEndBreak() : setIsBreakModalOpen(true)}
-                            disabled={isLoading || isProcessing || !isClockIn}
-                        >
-                            {isProcessing ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Coffee className="mr-2 h-5 w-5" />}
-                            {isOnBreak ? 'Finalizar Descanso' : 'Iniciar Descanso'}
-                        </Button>
-                    </div>
-                </CardContent>
-            </Card>
+            <StartBreakModal
+                isOpen={isBreakModalOpen}
+                onClose={() => setIsBreakModalOpen(false)}
+                onSubmit={handleStartBreak}
+                isSubmitting={isProcessing}
+                allowSplitShift={currentEmployee?.workModality === 'Mixto' || Object.values(currentEmployee?.workSchedule || {}).some(day => day.type === 'partida')}
+            />
+            <SelectWorkModalityModal
+                isOpen={isWorkModalityModalOpen}
+                onClose={() => setIsWorkModalityModalOpen(false)}
+                onSelect={handleWorkModalitySelected}
+            />
+            {fichajeToCorrection && (
+                <RequestChangeModal
+                    isOpen={!!fichajeToCorrection}
+                    onClose={() => setFichajeToCorrection(null)}
+                    fichaje={fichajeToCorrection}
+                />
+            )}
 
-            <FichajeHistory allFichajes={allFichajes} />
-        </div>
+            <div className="space-y-6">
+                <Card className="w-full max-w-md mx-auto">
+                    <CardHeader className="text-center">
+                        <CardTitle className="text-2xl">Control de Jornada</CardTitle>
+                        <CardDescription>Registra tu entrada, salida y descansos.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="flex flex-col items-center gap-6">
+
+                        {/* STALE SESSION WARNING */}
+                        {isStaleSession && isClockIn ? (
+                            <div className="w-full bg-orange-50 dark:bg-orange-950/30 border border-orange-200 dark:border-orange-800 rounded-lg p-4 flex flex-col items-center gap-3">
+                                <div className="p-3 bg-orange-100 dark:bg-orange-900/50 rounded-full">
+                                    <AlertCircle className="h-8 w-8 text-orange-600 dark:text-orange-400" />
+                                </div>
+                                <div className="text-center">
+                                    <h3 className="font-semibold text-orange-900 dark:text-orange-100">¿Olvidaste fichar la salida?</h3>
+                                    <p className="text-sm text-orange-800 dark:text-orange-200 mt-1">
+                                        Tu sesión lleva activa más de 16 horas. Es probable que sea un error.
+                                    </p>
+                                </div>
+                                <Button
+                                    variant="outline"
+                                    className="w-full border-orange-300 hover:bg-orange-100 dark:hover:bg-orange-900 text-orange-700 dark:text-orange-300"
+                                    onClick={() => {
+                                        if (allFichajes.length > 0) setFichajeToCorrection(allFichajes[0]);
+                                    }}
+                                >
+                                    Corregir hora de salida
+                                </Button>
+                            </div>
+                        ) : (
+                            <>
+                                <div className={`p-6 rounded-full ${isClockIn ? 'bg-green-500/10' : 'bg-red-500/10'}`}>
+                                    <div className={`p-4 rounded-full ${isClockIn ? 'bg-green-500/20' : 'bg-red-500/20'}`}>
+                                        {isLoading ? <Loader2 className="h-16 w-16 animate-spin text-muted-foreground" /> : <Power className={`h-16 w-16 ${isClockIn ? 'text-green-500' : 'text-red-500'}`} />}
+                                    </div>
+                                </div>
+                                <div className="text-center">
+                                    <p className="font-semibold text-xl">
+                                        {isLoading ? 'Cargando estado...' : (isClockIn ? (isOnBreak ? 'EN DESCANSO' : 'Actualmente DENTRO') : 'Actualmente FUERA')}
+                                    </p>
+
+                                    <div className="mt-2 text-center">
+                                        <p className="text-sm text-muted-foreground">Horas restantes esta semana</p>
+                                        <p className="font-bold text-2xl text-primary font-mono tabular-nums">
+                                            {String(remainingHours).padStart(2, '0')}:{String(remainingMinutes).padStart(2, '0')}:{String(remainingSeconds).padStart(2, '0')}
+                                        </p>
+                                    </div>
+
+                                    {lastFichajeTime && !isLoading && (
+                                        <p className="text-sm text-muted-foreground mt-2">
+                                            Último fichaje: {lastFichajeTime}
+                                        </p>
+                                    )}
+                                    {clockInWarning && (
+                                        <div className="mt-2 text-xs font-semibold text-yellow-600 dark:text-yellow-400 flex items-center justify-center gap-1">
+                                            <AlertTriangle className="h-3 w-3" />
+                                            {clockInWarning}
+                                        </div>
+                                    )}
+                                </div>
+
+                                <div className="w-full space-y-2">
+                                    <Button
+                                        size="lg"
+                                        className={`w-full ${isClockIn ? 'bg-red-500 hover:bg-red-600' : 'bg-green-500 hover:bg-green-600'}`}
+                                        onClick={() => (isClockIn ? handleFichaje('Salida') : handleClockIn())}
+                                        disabled={isClockIn ? clockOutDisabled : clockInDisabled}
+                                    >
+                                        {isProcessing ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : (isClockIn ? <LogOut className="mr-2 h-5 w-5" /> : <LogIn className="mr-2 h-5 w-5" />)}
+                                        {isProcessing ? 'Registrando...' : (isClockIn ? 'Fichar Salida' : 'Fichar Entrada')}
+                                    </Button>
+                                    <Button
+                                        size="lg"
+                                        variant="outline"
+                                        className="w-full"
+                                        onClick={() => isOnBreak ? handleEndBreak() : setIsBreakModalOpen(true)}
+                                        disabled={isLoading || isProcessing || !isClockIn}
+                                    >
+                                        {isProcessing ? <Loader2 className="mr-2 h-5 w-5 animate-spin" /> : <Coffee className="mr-2 h-5 w-5" />}
+                                        {isOnBreak ? 'Finalizar Descanso' : 'Iniciar Descanso'}
+                                    </Button>
+                                </div>
+                            </>
+                        )}
+                    </CardContent>
+                </Card>
+
+                {isClockIn && !isStaleSession && (
+                    <div className="animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-6">
+                        <TimeProgressCards
+                            dailyWorkedMinutes={dailyWorkedMinutes}
+                            weeklyWorkedMinutes={weeklyWorkedMinutes}
+                            dailyTargetMinutes={dailyTargetMinutes}
+                            weeklyTargetMinutes={weeklyTargetMinutes}
+                        />
+                        <WeeklyTimesheet
+                            fichajes={allFichajes}
+                            currentDate={new Date()}
+                        />
+                    </div>
+                )}
+
+                <FichajeHistory allFichajes={allFichajes} />
+            </div>
         </>
     );
 }
