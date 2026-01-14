@@ -46,12 +46,12 @@ export function TimeProgressCards({
                     </div>
 
                     <div className="space-y-2">
-                        <div className="relative h-4 w-full overflow-hidden rounded-full bg-secondary">
+                        <div className="relative h-8 w-full overflow-hidden rounded-full bg-secondary">
                             <div
                                 className="h-full bg-primary transition-all duration-500 ease-in-out"
                                 style={{ width: `${dailyProgress}%` }}
                             />
-                            <div className="absolute top-0 left-0 w-full h-full flex items-center justify-center text-[10px] font-medium text-white mix-blend-difference">
+                            <div className="absolute top-0 left-0 w-full h-full flex items-center justify-center text-sm font-bold text-white mix-blend-difference">
                                 {dailyPercentage.toFixed(2)}% - {formatTime(remainingDaily)} restantes
                             </div>
                         </div>
@@ -69,13 +69,13 @@ export function TimeProgressCards({
                     </div>
 
                     <div className="space-y-2">
-                        <div className="relative h-4 w-full overflow-hidden rounded-full bg-secondary">
+                        <div className="relative h-8 w-full overflow-hidden rounded-full bg-secondary">
                             <div
                                 className="h-full bg-blue-500 transition-all duration-500 ease-in-out"
                                 style={{ width: `${weeklyProgress}%` }}
                             />
-                            <div className="absolute top-0 left-0 w-full h-full flex items-center justify-center text-[10px] font-medium text-white mix-blend-difference">
-                                {weeklyPercentage.toFixed(2)}%
+                            <div className="absolute top-0 left-0 w-full h-full flex items-center justify-center text-sm font-bold text-white mix-blend-difference">
+                                {weeklyPercentage.toFixed(2)}% de tu semana
                             </div>
                         </div>
                     </div>

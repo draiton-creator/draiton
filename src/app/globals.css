@@ -4,8 +4,10 @@
 
 @layer base {
   :root {
-    --background: 220 20% 98%; /* Light Grey */
-    --foreground: 224 71% 4%; /* Dark Blue-Black for text */
+    --background: 220 20% 98%;
+    /* Light Grey */
+    --foreground: 224 71% 4%;
+    /* Dark Blue-Black for text */
 
     --card: 0 0% 100%;
     --card-foreground: 224 71% 4%;
@@ -13,7 +15,8 @@
     --popover: 0 0% 100%;
     --popover-foreground: 224 71% 4%;
 
-    --primary: 217 91% 60%; /* Professional Blue */
+    --primary: 217 91% 60%;
+    /* Professional Blue */
     --primary-foreground: 210 40% 98%;
 
     --secondary: 210 40% 96.1%;
@@ -22,7 +25,8 @@
     --muted: 220 15% 96%;
     --muted-foreground: 215.4 16.3% 46.9%;
 
-    --accent: 217 91% 60%; /* Same as primary for this design */
+    --accent: 217 91% 60%;
+    /* Same as primary for this design */
     --accent-foreground: 210 40% 98%;
 
     --destructive: 0 84.2% 60.2%;
@@ -41,7 +45,8 @@
     /* Light Theme Sidebar */
     --sidebar-background: 0 0% 100%;
     --sidebar-foreground: 224 71% 10%;
-    --sidebar-primary: 217 91% 60%; /* Professional Blue */
+    --sidebar-primary: 217 91% 60%;
+    /* Professional Blue */
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 220 20% 96%;
     --sidebar-accent-foreground: 224 71% 4%;
@@ -50,18 +55,27 @@
   }
 
   .dark {
-    --background: 223 38% 8%; /* main-bg */
-    --foreground: 210 40% 98%; /* text-primary */
-    --card: 222 39% 11%; /* card-bg */
-    --card-foreground: 210 40% 98%; /* text-primary */
-    --popover: 222 39% 11%; /* card-bg */
-    --popover-foreground: 210 40% 98%; /* text-primary */
-    --primary: 217 91% 60%; /* Professional Blue */
+    --background: 223 38% 8%;
+    /* main-bg */
+    --foreground: 210 40% 98%;
+    /* text-primary */
+    --card: 222 39% 11%;
+    /* card-bg */
+    --card-foreground: 210 40% 98%;
+    /* text-primary */
+    --popover: 222 39% 11%;
+    /* card-bg */
+    --popover-foreground: 210 40% 98%;
+    /* text-primary */
+    --primary: 217 91% 60%;
+    /* Professional Blue */
     --primary-foreground: 210 40% 98%;
-    --secondary: 222 39% 16%; /* Slightly lighter card bg for secondary elements */
+    --secondary: 222 39% 16%;
+    /* Slightly lighter card bg for secondary elements */
     --secondary-foreground: 210 40% 98%;
     --muted: 222 39% 16%;
-    --muted-foreground: 215 20% 65%; /* text-secondary */
+    --muted-foreground: 215 20% 65%;
+    /* text-secondary */
     --accent: 217 91% 60%;
     --accent-foreground: 210 40% 98%;
     --destructive: 0 62.8% 30.6%;
@@ -127,6 +141,7 @@
   * {
     @apply border-border;
   }
+
   body {
     @apply bg-background text-foreground;
     font-family: 'Inter', sans-serif;
@@ -138,14 +153,33 @@
 
   video {
     -webkit-mask-image: -webkit-radial-gradient(white, black);
+    mask-image: radial-gradient(white, black);
     -webkit-backface-visibility: hidden;
     -moz-backface-visibility: hidden;
+    backface-visibility: hidden;
   }
-  
+
   /* Add padding-bottom to the body on mobile to account for the fixed bottom nav */
   @media (max-width: 767px) {
     body {
-      padding-bottom: 4rem; /* Height of the bottom nav */
+      padding-bottom: 4rem;
+      /* Height of the bottom nav */
     }
+  }
+
+  @keyframes pulse-slow {
+
+    0%,
+    100% {
+      opacity: 1;
+    }
+
+    50% {
+      opacity: 0.7;
+    }
+  }
+
+  .animate-pulse-slow {
+    animation: pulse-slow 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   }
 }

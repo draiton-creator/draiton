@@ -66,9 +66,11 @@ export function FichajeEmpleadoTab() {
     const [absences, setAbsences] = useState<Absence[]>([]);
     const [currentTime, setCurrentTime] = useState(new Date());
 
-    // Stale Session State
+    // Correction/Addition State
     const [isStaleSession, setIsStaleSession] = useState(false);
     const [fichajeToCorrection, setFichajeToCorrection] = useState<Fichaje | null>(null);
+    const [isAddingForgotten, setIsAddingForgotten] = useState(false);
+    const [forgottenInitialType, setForgottenInitialType] = useState<Fichaje['type'] | undefined>();
 
     // Effect to update current time every second
     useEffect(() => {
@@ -330,11 +332,16 @@ export function FichajeEmpleadoTab() {
                 onClose={() => setIsWorkModalityModalOpen(false)}
                 onSelect={handleWorkModalitySelected}
             />
-            {fichajeToCorrection && (
+            {(fichajeToCorrection || isAddingForgotten) && (
                 <RequestChangeModal
-                    isOpen={!!fichajeToCorrection}
-                    onClose={() => setFichajeToCorrection(null)}
-                    fichaje={fichajeToCorrection}
+                    isOpen={!!fichajeToCorrection || isAddingForgotten}
+                    onClose={() => {
+                        setFichajeToCorrection(null);
+                        setIsAddingForgotten(false);
+                    }}
+                    fichaje={fichajeToCorrection || undefined}
+                    mode={isAddingForgotten ? 'add' : 'edit'}
+                    initialType={forgottenInitialType}
                 />
             )}
 
@@ -360,12 +367,13 @@ export function FichajeEmpleadoTab() {
                                 </div>
                                 <Button
                                     variant="outline"
-                                    className="w-full border-orange-300 hover:bg-orange-100 dark:hover:bg-orange-900 text-orange-700 dark:text-orange-300"
+                                    className="w-full border-orange-300 hover:bg-orange-100 dark:hover:bg-orange-900 text-orange-700 dark:text-orange-300 font-bold"
                                     onClick={() => {
-                                        if (allFichajes.length > 0) setFichajeToCorrection(allFichajes[0]);
+                                        setIsAddingForgotten(true);
+                                        setForgottenInitialType('Salida');
                                     }}
                                 >
-                                    Corregir hora de salida
+                                    Solicitar añadir salida olvidada
                                 </Button>
                             </div>
                         ) : (
@@ -441,6 +449,18 @@ export function FichajeEmpleadoTab() {
                         />
                     </div>
                 )}
+
+                <div className="flex justify-center pt-4">
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-[10px] font-black uppercase tracking-widest text-muted-foreground hover:text-primary transition-all gap-2"
+                        onClick={() => setIsAddingForgotten(true)}
+                    >
+                        <AlertCircle className="h-3 w-3" />
+                        ¿Olvidaste algún fichaje? Solicítalo aquí
+                    </Button>
+                </div>
 
                 <FichajeHistory allFichajes={allFichajes} />
             </div>

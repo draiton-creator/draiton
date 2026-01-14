@@ -10,7 +10,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Calendar } from "@/components/ui/calendar"
-import { CalendarIcon, Loader2 } from 'lucide-react';
+import { CalendarIcon, Loader2, PlusCircle } from 'lucide-react';
 import { format } from "date-fns"
 import { es } from "date-fns/locale"
 import { cn } from "@/lib/utils"
@@ -46,7 +46,7 @@ export function CreateTaskForm({ onClose, projects, users }: CreateTaskFormProps
   // Set current user as default assignee
   useEffect(() => {
     if (user) {
-        setAssigneeId(user.uid);
+      setAssigneeId(user.uid);
     }
   }, [user]);
 
@@ -62,8 +62,8 @@ export function CreateTaskForm({ onClose, projects, users }: CreateTaskFormProps
       return;
     }
     if (!user) {
-        toast({ variant: 'destructive', title: 'Error', description: 'Debes iniciar sesión para crear una tarea.' });
-        return;
+      toast({ variant: 'destructive', title: 'Error', description: 'Debes iniciar sesión para crear una tarea.' });
+      return;
     }
 
     setIsLoading(true);
@@ -76,147 +76,174 @@ export function CreateTaskForm({ onClose, projects, users }: CreateTaskFormProps
       status,
       priority,
       assigneeId: assigneeId || user.uid,
-      dueDate: dueDate || null,
+      dueDate,
       createdAt: serverTimestamp(),
       isCompleted: status === 'Completado',
     };
-    
+
     try {
-        await addDoc(collection(db, 'tasks'), taskData);
-        toast({
-          title: 'Tarea Creada',
-          description: `La tarea "${title}" ha sido creada con éxito.`,
-        });
-        onClose();
-    } catch(error) {
-         console.error("Error al crear la tarea:", error);
-         toast({
-            variant: 'destructive',
-            title: 'Error al crear la tarea',
-            description: 'No se pudo guardar la tarea en la base de datos. Revisa los permisos de Firestore y la consola para más detalles.',
-        });
+      await addDoc(collection(db, 'tasks'), taskData);
+      toast({
+        title: 'Tarea Creada',
+        description: `La tarea "${title}" ha sido creada con éxito.`,
+      });
+      onClose();
+    } catch (error) {
+      console.error("Error al crear la tarea:", error);
+      toast({
+        variant: 'destructive',
+        title: 'Error al crear la tarea',
+        description: 'No se pudo guardar la tarea en la base de datos. Revisa los permisos de Firestore y la consola para más detalles.',
+      });
     } finally {
       setIsLoading(false);
     }
   };
 
   return (
-    <form onSubmit={handleCreateTask} className="space-y-4">
-      <div className="space-y-2">
-        <Label htmlFor="task-title">Título de la Tarea</Label>
-        <Input id="task-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ej: Diseñar la página de inicio" />
+    <form onSubmit={handleCreateTask} className="space-y-8">
+      <div className="space-y-4">
+        <div className="space-y-2 group">
+          <Label htmlFor="task-title" className="text-[11px] font-black uppercase tracking-widest text-primary/60 ml-1">Título de la Tarea</Label>
+          <Input
+            id="task-title"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder="¿Qué hay que hacer?"
+            className="h-14 text-lg font-bold bg-muted/30 border-none rounded-2xl focus-visible:ring-primary/20 px-6 transition-all group-focus-within:bg-background group-focus-within:shadow-inner"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <Label htmlFor="task-description" className="text-[11px] font-black uppercase tracking-widest text-primary/60 ml-1">Descripción</Label>
+          <Textarea
+            id="task-description"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Añade detalles, links o instrucciones..."
+            className="min-h-[120px] bg-muted/30 border-none rounded-2xl focus-visible:ring-primary/20 px-6 py-4 resize-none transition-all focus:bg-background focus:shadow-inner"
+          />
+        </div>
       </div>
-      <div className="space-y-2">
-        <Label htmlFor="task-description">Descripción</Label>
-        <Textarea id="task-description" value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Añadir más detalles sobre la tarea..." />
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-         <div className="space-y-2">
-          <Label htmlFor="task-project">Proyecto</Label>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 bg-muted/20 p-6 rounded-[2.5rem] border border-muted/30">
+        <div className="space-y-2">
+          <Label htmlFor="task-project" className="text-[10px] font-black uppercase tracking-tighter text-muted-foreground/60 ml-1">Proyecto Vinculado</Label>
           <Select value={projectId} onValueChange={setProjectId}>
-            <SelectTrigger id="task-project">
-              <SelectValue placeholder="Asociar a un proyecto" />
+            <SelectTrigger id="task-project" className="h-11 bg-background/50 border-none rounded-xl shadow-sm hover:shadow-md transition-all">
+              <SelectValue placeholder="Sin Proyecto" />
             </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="sin-proyecto">Sin Proyecto</SelectItem>
+            <SelectContent className="rounded-xl border-none shadow-2xl">
+              <SelectItem value="sin-proyecto">General (Sin Proyecto)</SelectItem>
               {projects.map(p => (
                 <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
+
         <div className="space-y-2">
-          <Label htmlFor="task-status">Estado</Label>
+          <Label htmlFor="task-status" className="text-[10px] font-black uppercase tracking-tighter text-muted-foreground/60 ml-1">Estado Inicial</Label>
           <Select value={status} onValueChange={(value) => setStatus(value as TaskStatus)}>
-            <SelectTrigger id="task-status">
-              <SelectValue placeholder="Seleccionar estado" />
+            <SelectTrigger id="task-status" className="h-11 bg-background/50 border-none rounded-xl shadow-sm hover:shadow-md transition-all">
+              <SelectValue placeholder="Estado" />
             </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="Pendiente">Pendiente</SelectItem>
-              <SelectItem value="En Progreso">En Progreso</SelectItem>
-              <SelectItem value="Completado">Completado</SelectItem>
+            <SelectContent className="rounded-xl border-none shadow-2xl">
+              <SelectItem value="Pendiente">⏳ Pendiente</SelectItem>
+              <SelectItem value="En Progreso">🚀 En Progreso</SelectItem>
+              <SelectItem value="Completado">✅ Completado</SelectItem>
             </SelectContent>
           </Select>
         </div>
-      </div>
-       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+
         <div className="space-y-2">
-          <Label htmlFor="task-assignee">Responsable</Label>
-            <Select value={assigneeId} onValueChange={setAssigneeId}>
-                <SelectTrigger id="task-assignee">
-                <SelectValue placeholder="Asignar a un usuario" />
-                </SelectTrigger>
-                <SelectContent>
-                {users.map(u => (
-                    <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
-                ))}
-                </SelectContent>
-            </Select>
+          <Label htmlFor="task-assignee" className="text-[10px] font-black uppercase tracking-tighter text-muted-foreground/60 ml-1">Responsable</Label>
+          <Select value={assigneeId} onValueChange={setAssigneeId}>
+            <SelectTrigger id="task-assignee" className="h-11 bg-background/50 border-none rounded-xl shadow-sm hover:shadow-md transition-all">
+              <SelectValue placeholder="Asignar a..." />
+            </SelectTrigger>
+            <SelectContent className="rounded-xl border-none shadow-2xl">
+              {users.map(u => (
+                <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-         <div className="space-y-2">
-          <Label>Fecha de Entrega</Label>
+
+        <div className="space-y-2">
+          <Label className="text-[10px] font-black uppercase tracking-tighter text-muted-foreground/60 ml-1">Fecha Límite</Label>
           <Popover>
             <PopoverTrigger asChild>
-              <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !dueDate && "text-muted-foreground")}>
-                <CalendarIcon className="mr-2 h-4 w-4" />
-                {dueDate ? format(dueDate, "dd/MM/yyyy", {locale: es}) : <span>dd/mm/aaaa</span>}
+              <Button
+                variant={"outline"}
+                className={cn(
+                  "w-full h-11 justify-start text-left font-medium bg-background/50 border-none rounded-xl shadow-sm hover:shadow-md transition-all",
+                  !dueDate && "text-muted-foreground"
+                )}
+              >
+                <CalendarIcon className="mr-2 h-4 w-4 text-primary/40" />
+                {dueDate ? format(dueDate, "PPP", { locale: es }) : <span>¿Para cuándo?</span>}
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-auto p-0">
+            <PopoverContent className="w-auto p-0 border-none shadow-2xl rounded-2xl overflow-hidden">
               <Calendar
                 mode="single"
                 selected={dueDate}
                 onSelect={setDueDate}
                 initialFocus
-                // Añadir estilos personalizados para mejorar la presentación
                 classNames={{
-                  months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
-                  month: "space-y-4",
-                  caption: "flex justify-between items-center",
-                  caption_label: "text-sm font-medium",
-                  nav: "space-x-1 flex items-center",
-                  nav_button: "h-7 w-7 bg-transparent p-0 opacity-50 hover:opacity-100",
-                  nav_button_previous: "",
-                  nav_button_next: "",
-                  table: "w-full border-collapse",
-                  head_row: "flex",
-                  head_cell: "w-9 font-normal text-[0.8rem]",
-                  row: "flex w-full mt-2",
-                  cell: "h-9 w-9 text-center p-0 relative [&:has([aria-selected])]:bg-accent first:[&:has([aria-selected])]:rounded-l-md last:[&:has([aria-selected])]:rounded-r-md focus-within:relative focus-within:z-20",
-                  day: "relative h-9 w-9 p-0 text-sm",
-                  day_range_end: "day-range-end",
-                  day_selected: "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground",
-                  day_today: "bg-accent text-accent-foreground",
-                  day_outside: "day-outside text-muted-foreground opacity-50",
-                  day_disabled: "text-muted-foreground opacity-50",
-                  day_range_middle: "aria-selected:bg-accent aria-selected:text-accent-foreground",
-                  day_hidden: "invisible",
+                  months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0 p-4 bg-background",
+                  day_selected: "bg-primary text-primary-foreground hover:bg-primary/90 focus:bg-primary rounded-xl",
+                  day_today: "bg-muted text-foreground rounded-xl font-black underline",
+                  day: "h-9 w-9 p-0 font-medium text-sm rounded-xl transition-all hover:bg-primary/10",
+                  head_cell: "text-muted-foreground rounded-md w-9 font-black text-[10px] uppercase",
                 }}
               />
             </PopoverContent>
           </Popover>
         </div>
       </div>
-       <div className="space-y-2">
-          <Label htmlFor="task-priority">Prioridad</Label>
-          <Select value={priority} onValueChange={(value) => setPriority(value as TaskPriority)}>
-            <SelectTrigger id="task-priority">
-              <SelectValue placeholder="Seleccionar prioridad" />
-            </SelectTrigger>
-            <SelectContent>
-                <SelectItem value="Baja">Baja</SelectItem>
-                <SelectItem value="Media">Media</SelectItem>
-                <SelectItem value="Alta">Alta</SelectItem>
-            </SelectContent>
-          </Select>
+
+      <div className="space-y-3">
+        <Label className="text-[11px] font-black uppercase tracking-widest text-primary/60 ml-1">Prioridad del Trabajo</Label>
+        <div className="grid grid-cols-3 gap-3">
+          {[
+            { val: 'Baja', col: 'bg-indigo-500/10 text-indigo-600 border-indigo-200', active: 'bg-indigo-500 text-white shadow-lg shadow-indigo-200' },
+            { val: 'Media', col: 'bg-amber-500/10 text-amber-600 border-amber-200', active: 'bg-amber-500 text-white shadow-lg shadow-amber-200' },
+            { val: 'Alta', col: 'bg-rose-500/10 text-rose-600 border-rose-200', active: 'bg-rose-500 text-white shadow-lg shadow-rose-200' }
+          ].map((p) => (
+            <button
+              key={p.val}
+              type="button"
+              onClick={() => setPriority(p.val as TaskPriority)}
+              className={cn(
+                "h-12 rounded-2xl text-xs font-black uppercase tracking-widest border-2 transition-all duration-300",
+                priority === p.val ? p.active : p.col + " border-transparent opacity-60 hover:opacity-100"
+              )}
+            >
+              {p.val}
+            </button>
+          ))}
         </div>
-       <div className="flex justify-end gap-2 pt-4">
-          <Button variant="outline" onClick={onClose} disabled={isLoading}>Cancelar</Button>
-          <Button type="submit" disabled={isLoading}>
-             {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Crear Tarea
-          </Button>
-        </div>
+      </div>
+
+      <div className="flex items-center justify-between pt-6 border-t border-muted/30">
+        <Button variant="ghost" onClick={onClose} disabled={isLoading} className="text-muted-foreground hover:text-foreground font-bold rounded-xl px-8 transition-colors">
+          Descartar
+        </Button>
+        <Button
+          type="submit"
+          disabled={isLoading}
+          className="h-14 px-10 rounded-[1.25rem] font-black uppercase tracking-wider shadow-xl shadow-primary/20 hover:shadow-primary/40 active:scale-95 transition-all"
+        >
+          {isLoading ? (
+            <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+          ) : (
+            <PlusCircle className="mr-2 h-5 w-5" />
+          )}
+          Lanzar Tarea
+        </Button>
+      </div>
     </form>
   );
 }

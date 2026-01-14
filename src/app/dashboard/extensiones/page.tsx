@@ -12,6 +12,7 @@ import { GridIcon, RowsIcon, Loader2, Lock, ArrowRight } from 'lucide-react';
 import { AuthContext } from '@/context/auth-context';
 import { cn } from '@/lib/utils';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 
 interface Extension {
   id: string;
@@ -36,50 +37,50 @@ interface Extension {
 
 // Módulos fijos que simulan estar instalados
 const staticInstalledModules: Extension[] = [
-    {
-      id: 'fichajes',
-      name: 'Gestión de Fichajes',
-      description: 'Controla y gestiona los horarios de entrada y salida de tus empleados',
-      type: 'free',
-      category: 'RRHH',
-      icon: '⏱️',
-      status: 'installed',
-      active: true,
-      installationInstructions: 'Esta extensión está integrada en el sistema. Accede a través del menú de RRHH.',
-      benefits: ['Control de horarios', 'Reportes automáticos', 'Integración con nóminas'],
-      compatibility: ['Dashboard', 'Móvil'],
-      isDynamic: false,
-    },
-    {
-      id: 'proyectos-tareas',
-      name: 'Proyectos y Tareas',
-      description: 'Gestiona proyectos y tareas de forma eficiente con herramientas avanzadas',
-      type: 'free',
-      category: 'Productividad',
-      icon: '✅',
-      status: 'installed',
-      active: true,
-      installationInstructions: 'Esta extensión está integrada en el sistema. Accede a través del menú de Operaciones.',
-      benefits: ['Gestión de proyectos', 'Asignación de tareas', 'Seguimiento de progreso'],
-      compatibility: ['Dashboard', 'Web'],
-      isDynamic: false,
-    },
-    {
-      id: 'verifactu',
-      name: 'Verifactu',
-      description: 'Sistema de facturación electrónica y gestión de documentos fiscales',
-      type: 'paid',
-      price: 19.99,
-      priceUnit: 'monthly',
-      category: 'Finanzas',
-      icon: '📄',
-      status: 'installed',
-      active: false,
-      installationInstructions: 'Esta extensión requiere configuración de certificados y permisos fiscales.',
-      benefits: ['Facturación electrónica', 'Cumplimiento fiscal', 'Integración con contabilidad'],
-      compatibility: ['Dashboard', 'API AEAT'],
-      isDynamic: false,
-    }
+  {
+    id: 'fichajes',
+    name: 'Gestión de Fichajes',
+    description: 'Controla y gestiona los horarios de entrada y salida de tus empleados',
+    type: 'free',
+    category: 'RRHH',
+    icon: '⏱️',
+    status: 'installed',
+    active: true,
+    installationInstructions: 'Esta extensión está integrada en el sistema. Accede a través del menú de RRHH.',
+    benefits: ['Control de horarios', 'Reportes automáticos', 'Integración con nóminas'],
+    compatibility: ['Dashboard', 'Móvil'],
+    isDynamic: false,
+  },
+  {
+    id: 'proyectos-tareas',
+    name: 'Proyectos y Tareas',
+    description: 'Gestiona proyectos y tareas de forma eficiente con herramientas avanzadas',
+    type: 'free',
+    category: 'Productividad',
+    icon: '✅',
+    status: 'installed',
+    active: true,
+    installationInstructions: 'Esta extensión está integrada en el sistema. Accede a través del menú de Operaciones.',
+    benefits: ['Gestión de proyectos', 'Asignación de tareas', 'Seguimiento de progreso'],
+    compatibility: ['Dashboard', 'Web'],
+    isDynamic: false,
+  },
+  {
+    id: 'verifactu',
+    name: 'Verifactu',
+    description: 'Sistema de facturación electrónica y gestión de documentos fiscales',
+    type: 'paid',
+    price: 19.99,
+    priceUnit: 'monthly',
+    category: 'Finanzas',
+    icon: '📄',
+    status: 'installed',
+    active: false,
+    installationInstructions: 'Esta extensión requiere configuración de certificados y permisos fiscales.',
+    benefits: ['Facturación electrónica', 'Cumplimiento fiscal', 'Integración con contabilidad'],
+    compatibility: ['Dashboard', 'API AEAT'],
+    isDynamic: false,
+  }
 ];
 
 function FreeUserRestriction() {
@@ -102,8 +103,17 @@ function FreeUserRestriction() {
 }
 
 export default function ExtensionesPage() {
-  const { isFree } = useContext(AuthContext);
-  
+  const { isFree, isEmployee } = useContext(AuthContext);
+  const router = useRouter();
+
+  useEffect(() => {
+    if (isEmployee) {
+      router.push('/dashboard');
+    }
+  }, [isEmployee, router]);
+
+  if (isEmployee) return null;
+
   // Contenido original para usuarios no-free
   const [availableExtensions, setAvailableExtensions] = useState<Extension[]>([]);
   const [installedExtensions, setInstalledExtensions] = useState<Extension[]>(staticInstalledModules);
@@ -135,17 +145,17 @@ export default function ExtensionesPage() {
       const installedData = await installedRes.json();
 
       const dynamicInstalled = Array.isArray(installedData) ? installedData.map((inst: any) => {
-          const catalogExt = dynamicAvailable.find((e: any) => e.id === inst.extensionId);
-          return {
-              ...catalogExt,
-              id: inst.extensionId,
-              status: 'installed',
-              active: inst.enabled,
-              isDynamic: true,
-              benefits: catalogExt?.benefits || [],
-              compatibility: catalogExt?.compatibility || [],
-              installationInstructions: catalogExt?.installationInstructions || 'No hay instrucciones de instalación disponibles.'
-          };
+        const catalogExt = dynamicAvailable.find((e: any) => e.id === inst.extensionId);
+        return {
+          ...catalogExt,
+          id: inst.extensionId,
+          status: 'installed',
+          active: inst.enabled,
+          isDynamic: true,
+          benefits: catalogExt?.benefits || [],
+          compatibility: catalogExt?.compatibility || [],
+          installationInstructions: catalogExt?.installationInstructions || 'No hay instrucciones de instalación disponibles.'
+        };
       }).filter(Boolean) : [];
 
       setInstalledExtensions([...staticInstalledModules, ...dynamicInstalled]);
@@ -192,9 +202,9 @@ export default function ExtensionesPage() {
 
   const filteredAvailableExtensions = allAvailableExtensions.filter(ext => {
     const matchesSearch = ext.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                          ext.description.toLowerCase().includes(searchTerm.toLowerCase());
+      ext.description.toLowerCase().includes(searchTerm.toLowerCase());
     const matchesType = filterType === 'all' || ext.type === filterType ||
-                       (filterType === 'coming-soon' && ext.isComingSoon);
+      (filterType === 'coming-soon' && ext.isComingSoon);
     const matchesCategory = filterCategory === 'all' || ext.category === filterCategory;
 
     return matchesSearch && matchesType && matchesCategory;
@@ -202,7 +212,7 @@ export default function ExtensionesPage() {
 
   const filteredInstalledExtensions = installedExtensions.filter(ext => {
     const matchesSearch = ext.name.toLowerCase().includes(installedSearchTerm.toLowerCase()) ||
-                          ext.description.toLowerCase().includes(installedSearchTerm.toLowerCase());
+      ext.description.toLowerCase().includes(installedSearchTerm.toLowerCase());
     const matchesType = installedFilterType === 'all' || ext.type === installedFilterType;
     const matchesCategory = installedFilterCategory === 'all' || ext.category === installedFilterCategory;
 
@@ -232,7 +242,7 @@ export default function ExtensionesPage() {
     if (!confirm('¿Seguro que quieres desinstalar esta extensión?')) return;
     try {
       const response = await fetch(`/api/user/extensions?id=${id}`, { method: 'DELETE' });
-       if (!response.ok) {
+      if (!response.ok) {
         const err = await response.json();
         throw new Error(err.error || 'Failed to uninstall');
       }
@@ -247,24 +257,24 @@ export default function ExtensionesPage() {
   const toggleExtensionActivation = async (id: string) => {
     const extension = installedExtensions.find(e => e.id === id);
     if (!extension || !extension.isDynamic) {
-        alert("La activación/desactivación de módulos integrados no está disponible.");
-        return;
+      alert("La activación/desactivación de módulos integrados no está disponible.");
+      return;
     }
-     try {
-        const response = await fetch('/api/user/extensions', {
-            method: 'PUT',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ extensionId: id, enabled: !extension.active }),
-        });
-        if (!response.ok) {
-            const err = await response.json();
-            throw new Error(err.error || 'Failed to toggle activation');
-        }
-        alert(`Extensión ${!extension.active ? 'activada' : 'desactivada'}.`);
-        fetchAllExtensions();
+    try {
+      const response = await fetch('/api/user/extensions', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ extensionId: id, enabled: !extension.active }),
+      });
+      if (!response.ok) {
+        const err = await response.json();
+        throw new Error(err.error || 'Failed to toggle activation');
+      }
+      alert(`Extensión ${!extension.active ? 'activada' : 'desactivada'}.`);
+      fetchAllExtensions();
     } catch (error: any) {
-        console.error(error);
-        alert(`Error al cambiar el estado de la extensión: ${error.message}`);
+      console.error(error);
+      alert(`Error al cambiar el estado de la extensión: ${error.message}`);
     }
   };
 
@@ -373,7 +383,7 @@ export default function ExtensionesPage() {
                         </CardHeader>
                         <CardContent className="flex-grow">
                           <p className="text-muted-foreground text-sm">{extension.description}</p>
-                           {extension.type === 'paid' && extension.price != null && (
+                          {extension.type === 'paid' && extension.price != null && (
                             <div className="mt-4 pt-4 border-t">
                               <p className="flex justify-between items-center text-lg font-bold text-primary">
                                 <span className="text-sm font-medium text-muted-foreground">Precio: </span>
@@ -546,7 +556,7 @@ export default function ExtensionesPage() {
                         <div className={`h-2 ${extension.type === 'free' ? 'bg-green-500' : 'bg-purple-500'}`} />
                         <CardHeader>
                           <div className="flex items-center justify-between">
-                             {extension.iconUrl ? <img src={extension.iconUrl} alt={extension.name} className="w-12 h-12 rounded-md" /> : <div className="text-3xl">{extension.icon}</div>}
+                            {extension.iconUrl ? <img src={extension.iconUrl} alt={extension.name} className="w-12 h-12 rounded-md" /> : <div className="text-3xl">{extension.icon}</div>}
                             <Badge variant={extension.active ? 'default' : 'outline'}>
                               {extension.active ? 'Activa' : 'Inactiva'}
                             </Badge>
@@ -874,7 +884,7 @@ export default function ExtensionesPage() {
                   </CardHeader>
                   <CardContent className="flex-grow">
                     <p className="text-muted-foreground text-sm">{extension.description}</p>
-                     {extension.type === 'paid' && extension.price != null && (
+                    {extension.type === 'paid' && extension.price != null && (
                       <div className="mt-4 pt-4 border-t">
                         <p className="flex justify-between items-center text-lg font-bold text-primary">
                           <span className="text-sm font-medium text-muted-foreground">Precio: </span>
@@ -1047,7 +1057,7 @@ export default function ExtensionesPage() {
                   <div className={`h-2 ${extension.type === 'free' ? 'bg-green-500' : 'bg-purple-500'}`} />
                   <CardHeader>
                     <div className="flex items-center justify-between">
-                       {extension.iconUrl ? <img src={extension.iconUrl} alt={extension.name} className="w-12 h-12 rounded-md" /> : <div className="text-3xl">{extension.icon}</div>}
+                      {extension.iconUrl ? <img src={extension.iconUrl} alt={extension.name} className="w-12 h-12 rounded-md" /> : <div className="text-3xl">{extension.icon}</div>}
                       <Badge variant={extension.active ? 'default' : 'outline'}>
                         {extension.active ? 'Activa' : 'Inactiva'}
                       </Badge>

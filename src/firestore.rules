@@ -12,42 +12,51 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == resource.data.ownerId;
     }
     
-    // Verifica si el usuario tiene el rol 'admin' en su perfil de usuario
+    // Obtiene el ID de la empresa del usuario actual (si es empleado, devuelve su companyOwnerId)
+    // Se apoya en la colección 'users' y opcionalmente en 'employees' para mayor robustez
+    function getMyCompanyId() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('companyOwnerId', 
+             get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.get('ownerId', request.auth.uid));
+    }
+
+    // Verifica si el usuario tiene el rol 'admin'
     function isAdmin() {
-      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      return request.auth != null && 
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'free') == 'admin';
     }
 
     // =================================================================
     // USUARIOS (PERFILES)
     // =================================================================
     match /users/{userId} {
-      // 1. Registro normal: El usuario se crea a sí mismo
+      // 1. Registro normal
       allow create: if request.auth != null &&
                     request.resource.data.uid == request.auth.uid &&
                     !request.resource.data.keys().hasAny(['companyOwnerId']);
 
-      // 2. Creación de empleado: Una empresa crea el perfil
-      // (Optimizada para evitar errores si falta el campo uid dentro del objeto)
+      // 2. Creación por empresa
       allow create: if request.auth != null &&
                     request.resource.data.companyOwnerId == request.auth.uid;
 
-      // Lectura: El propio usuario, su jefe, o el ADMIN
+      // Lectura: Propia, Boss, Compañero, o Admin
       allow read: if request.auth != null && (
           request.auth.uid == userId || 
-          resource.data.companyOwnerId == request.auth.uid || 
+          resource.data.get('companyOwnerId', null) == request.auth.uid || // Boss leyendo empleado
+          getMyCompanyId() == userId || // Empleado leyendo jefe
+          (getMyCompanyId() == resource.data.get('companyOwnerId', null) && resource.data.get('companyOwnerId', null) != null) || // Colegas
           isAdmin()
       );
 
-      // Edición/Borrado: El propio usuario o el ADMIN (para cambiar roles/bloquear)
       allow update, delete: if request.auth != null && (
           request.auth.uid == userId || 
           isAdmin()
       );
       
-      // Listado: Propio usuario, empleados de empresa, o ADMIN
       allow list: if request.auth != null && (
           request.query.where.uid == request.auth.uid || 
           request.query.where.companyOwnerId == request.auth.uid ||
+          request.query.where.companyOwnerId == getMyCompanyId() ||
+          request.query.where.uid == getMyCompanyId() ||
           isAdmin()
       );
     }
@@ -59,84 +68,89 @@ service cloud.firestore {
     // --- Projects ---
     match /projects/{projectId} {
       allow create: if request.auth.uid == request.resource.data.ownerId;
-      allow read: if isResourceOwner() || isAdmin(); 
+      allow read: if isResourceOwner() || (request.auth != null && getMyCompanyId() == resource.data.ownerId) || isAdmin(); 
       allow update, delete: if isResourceOwner() || isAdmin();
-      allow list: if request.auth != null && (request.query.where.ownerId == request.auth.uid || isAdmin());
+      allow list: if request.auth != null && (
+        request.query.where.ownerId == request.auth.uid || 
+        getMyCompanyId() == request.query.where.ownerId ||
+        isAdmin()
+      );
     }
 
     // --- Tasks ---
     match /tasks/{taskId} {
       allow create: if request.auth.uid == request.resource.data.ownerId;
-      // Admin puede ver tareas de cualquiera
-      allow read: if isResourceOwner() || (resource.data.assigneeId == request.auth.uid) || isAdmin();
+      allow read: if isResourceOwner() || 
+                    (resource.data.assigneeId == request.auth.uid) || 
+                    (request.auth != null && getMyCompanyId() == resource.data.ownerId) ||
+                    isAdmin();
       allow update: if isResourceOwner() || (resource.data.assigneeId == request.auth.uid) || isAdmin();
       allow delete: if isResourceOwner() || isAdmin();
-      allow list: if request.auth != null && (request.query.where.ownerId == request.auth.uid || request.query.where.assigneeId == request.auth.uid || isAdmin());
+      allow list: if request.auth != null && (
+                    request.query.where.ownerId == request.auth.uid || 
+                    request.query.where.assigneeId == request.auth.uid || 
+                    getMyCompanyId() == request.query.where.ownerId ||
+                    isAdmin()
+                  );
     }
 
     // --- Invoices ---
     match /invoices/{invoiceId} {
       allow create: if request.auth.uid == request.resource.data.ownerId;
-      allow read: if isResourceOwner() || isAdmin(); 
-      
-      // Regla especial Verifactu (Mantenemos la lógica de negocio para el usuario)
+      allow read: if isResourceOwner() || (request.auth != null && getMyCompanyId() == resource.data.ownerId) || isAdmin();
       allow update: if isResourceOwner() && 
-                       (!resource.data.get('verifactu', false) || resource.data.verifactu == false);
-      
-      allow update: if isResourceOwner() && 
-                       resource.data.get('verifactu', false) == true &&
-                       request.resource.data.diff(resource.data).affectedKeys()
-                         .hasOnly(['status', 'updatedAt', 'estado']);
-      
-      // El Admin tiene permiso total de update por si necesita arreglar algo manualmente
+                       resource.data.get('verifactu', false) == false &&
+                       (!request.resource.data.keys().hasAny(['verifactu']) || request.resource.data.verifactu == false);
       allow update: if isAdmin();
-
-      allow delete: if isResourceOwner() || isAdmin();
-      allow list: if request.auth != null && (request.query.where.ownerId == request.auth.uid || isAdmin());
+      allow delete: if (isResourceOwner() && resource.data.get('verifactu', false) == false) || isAdmin();
+      allow list: if request.auth != null && (
+                    request.query.where.ownerId == request.auth.uid || 
+                    getMyCompanyId() == request.query.where.ownerId ||
+                    isAdmin()
+                  );
     }
     
     // --- Expenses ---
     match /expenses/{expenseId} {
        allow create: if request.auth.uid == request.resource.data.ownerId;
-       allow read, update: if isResourceOwner() || isAdmin();
+       allow read, update: if isResourceOwner() || (request.auth != null && getMyCompanyId() == resource.data.ownerId) || isAdmin();
        allow delete: if isResourceOwner() || isAdmin();
-       allow list: if request.auth != null && (request.query.where.ownerId == request.auth.uid || isAdmin());
+       allow list: if request.auth != null && (
+          request.query.where.ownerId == request.auth.uid || 
+          getMyCompanyId() == request.query.where.ownerId ||
+          isAdmin()
+       );
     }
 
     // --- Contacts ---
     match /contacts/{contactId} {
        allow create: if request.auth.uid == request.resource.data.ownerId;
-       allow read, update: if isResourceOwner() || isAdmin();
-       allow delete: if isResourceOwner() || isAdmin();
+       allow read, update, delete: if isResourceOwner() || isAdmin();
        allow list: if request.auth != null && (request.query.where.ownerId == request.auth.uid || isAdmin());
     }
 
     // --- Employees ---
     match /employees/{employeeId} {
-      // Lógica de creación flexible (ownerId O companyOwnerId)
       allow create: if request.auth != null && (
-         (request.resource.data.keys().hasAll(['ownerId']) && request.auth.uid == request.resource.data.ownerId) ||
-         (request.resource.data.keys().hasAll(['companyOwnerId']) && request.auth.uid == request.resource.data.companyOwnerId)
+          (request.resource.data.keys().hasAll(['ownerId']) && request.auth.uid == request.resource.data.ownerId) ||
+          (request.resource.data.keys().hasAll(['companyOwnerId']) && request.auth.uid == request.resource.data.companyOwnerId)
       );
-
-      // Lectura + Admin
       allow read: if request.auth != null && (
-         resource.data.ownerId == request.auth.uid || 
-         resource.data.companyOwnerId == request.auth.uid || 
-         request.auth.uid == employeeId ||
-         isAdmin()
+          resource.data.ownerId == request.auth.uid || 
+          resource.data.companyOwnerId == request.auth.uid || 
+          request.auth.uid == employeeId ||
+          isAdmin()
       );
-
       allow update, delete: if request.auth != null && (
-         resource.data.ownerId == request.auth.uid || 
-         resource.data.companyOwnerId == request.auth.uid ||
-         isAdmin()
+          resource.data.ownerId == request.auth.uid || 
+          resource.data.companyOwnerId == request.auth.uid ||
+          isAdmin()
       );
-
       allow list: if request.auth != null && (
-         request.query.where.ownerId == request.auth.uid || 
-         request.query.where.companyOwnerId == request.auth.uid ||
-         isAdmin()
+          request.query.where.ownerId == request.auth.uid || 
+          request.query.where.companyOwnerId == request.auth.uid ||
+          getMyCompanyId() == request.query.where.ownerId ||
+          isAdmin()
       );
     }
 
@@ -146,7 +160,12 @@ service cloud.firestore {
        allow read: if isResourceOwner() || request.auth.uid == resource.data.employeeId || isAdmin();
        allow update: if request.auth.uid == resource.data.employeeId || isResourceOwner() || isAdmin();
        allow delete: if isResourceOwner() || isAdmin();
-       allow list: if request.auth != null && (request.query.where.ownerId == request.auth.uid || request.query.where.employeeId == request.auth.uid || isAdmin());
+       allow list: if request.auth != null && (
+          request.query.where.ownerId == request.auth.uid || 
+          request.query.where.employeeId == request.auth.uid || 
+          getMyCompanyId() == request.query.where.ownerId ||
+          isAdmin()
+       );
     }
     
     // --- Absences ---
@@ -154,7 +173,12 @@ service cloud.firestore {
       allow create: if request.auth.uid == request.resource.data.employeeId; 
       allow read: if isResourceOwner() || request.auth.uid == resource.data.employeeId || isAdmin();
       allow update, delete: if isResourceOwner() || isAdmin();
-      allow list: if request.auth != null && (request.query.where.ownerId == request.auth.uid || request.query.where.employeeId == request.auth.uid || isAdmin());
+      allow list: if request.auth != null && (
+          request.query.where.ownerId == request.auth.uid || 
+          request.query.where.employeeId == request.auth.uid || 
+          getMyCompanyId() == request.query.where.ownerId ||
+          isAdmin()
+      );
     }
     
     // --- Notifications ---
@@ -169,9 +193,13 @@ service cloud.firestore {
     match /payrolls/{payrollId} {
        allow create: if request.auth.uid == request.resource.data.ownerId;
        allow read: if isResourceOwner() || request.auth.uid == resource.data.employeeId || isAdmin();
-       allow delete: if isResourceOwner() || isAdmin();
-       allow update: if isResourceOwner() || isAdmin();
-       allow list: if request.auth != null; // Se asume que el backend filtra, o puedes añadir isAdmin()
+       allow delete, update: if isResourceOwner() || isAdmin();
+       allow list: if request.auth != null && (
+          request.query.where.ownerId == request.auth.uid || 
+          request.query.where.employeeId == request.auth.uid || 
+          getMyCompanyId() == request.query.where.ownerId ||
+          isAdmin()
+       );
     }
 
     // --- Support Tickets ---

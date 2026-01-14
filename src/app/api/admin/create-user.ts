@@ -1,1 +1,43 @@
-﻿import { NextApiRequest, NextApiResponse } from 'next';\nimport { getAuth } from 'firebase-admin/auth';\nimport { db } from '@/lib/firebase/config';\nimport { collection, addDoc } from 'firebase/firestore';\n\nexport default async function handler(req: NextApiRequest, res: NextApiResponse) {\n  if (req.method !== 'POST') {\n    return res.status(405).json({ message: 'Método no permitido' });\n  }\n\n  try {\n    const { name, email, password, role } = req.body;\n\n    // Validar los datos de entrada\n    if (!name || !email || !password || !role) {\n      return res.status(400).json({ message: 'Faltan campos requeridos' });\n    }\n\n    // Crear usuario en Firebase Auth\n    const userRecord = await getAuth().createUser({\n      email,\n      password,\n      displayName: name,\n    });\n\n    // Guardar información adicional en Firestore\n    await addDoc(collection(db, 'users'), {\n      uid: userRecord.uid,\n      email,\n      displayName: name,\n      role,\n      createdAt: new Date(),\n      providerData: [{ providerId: 'password' }],\n    });\n\n    return res.status(200).json({ message: 'Usuario creado exitosamente', userId: userRecord.uid });\n  } catch (error: any) {\n    console.error('Error al crear usuario:', error);\n    return res.status(500).json({ \n      message: error.message || 'Error interno al crear el usuario' \n    });\n  }\n}
+﻿import { NextApiRequest, NextApiResponse } from 'next';
+import { getAuth } from 'firebase-admin/auth';
+import { db } from '@/lib/firebase/config';
+import { collection, addDoc } from 'firebase/firestore';
+
+export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+    if (req.method !== 'POST') {
+        return res.status(405).json({ message: 'Método no permitido' });
+    }
+
+    try {
+        const { name, email, password, role } = req.body;
+
+        // Validar los datos de entrada
+        if (!name || !email || !password || !role) {
+            return res.status(400).json({ message: 'Faltan campos requeridos' });
+        }
+
+        // Crear usuario en Firebase Auth
+        const userRecord = await getAuth().createUser({
+            email,
+            password,
+            displayName: name,
+        });
+
+        // Guardar información adicional en Firestore
+        await addDoc(collection(db, 'users'), {
+            uid: userRecord.uid,
+            email,
+            displayName: name,
+            role,
+            createdAt: new Date(),
+            providerData: [{ providerId: 'password' }],
+        });
+
+        return res.status(200).json({ message: 'Usuario creado exitosamente', userId: userRecord.uid });
+    } catch (error: any) {
+        console.error('Error al crear usuario:', error);
+        return res.status(500).json({
+            message: error.message || 'Error interno al crear el usuario'
+        });
+    }
+}

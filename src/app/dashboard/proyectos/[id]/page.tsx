@@ -73,77 +73,77 @@ export default function ProjectDetailPage() {
           router.push('/dashboard/proyectos');
         }
       } else {
-         router.push('/dashboard/proyectos');
+        router.push('/dashboard/proyectos');
       }
       setLoading(false);
     }, (error) => {
-        console.error("Error fetching project details:", error);
-        router.push('/dashboard/proyectos');
+      console.error("Error fetching project details:", error);
+      router.push('/dashboard/proyectos');
     });
 
     // Fetch all projects for the dropdown
     const projectsQuery = query(collection(db, 'projects'), where('ownerId', '==', user.uid));
     const unsubscribeProjects = onSnapshot(projectsQuery, (snapshot) => {
-        const fetchedProjects = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Project));
-        setProjects(fetchedProjects);
+      const fetchedProjects = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Project));
+      setProjects(fetchedProjects);
     });
 
-     // Fetch tasks for this project
+    // Fetch tasks for this project
     const tasksQuery = query(
-        collection(db, 'tasks'),
-        where('projectId', '==', projectId),
-        where('ownerId', '==', user.uid)
+      collection(db, 'tasks'),
+      where('projectId', '==', projectId),
+      where('ownerId', '==', user.uid)
     );
     const unsubscribeTasks = onSnapshot(tasksQuery, (snapshot) => {
-        const fetchedTasks = snapshot.docs.map(docSnap => {
-            const data = docSnap.data();
-            return {
-                id: docSnap.id,
-                ...data,
-                dueDate: data.dueDate ? data.dueDate.toDate() : undefined,
-                createdAt: data.createdAt ? data.createdAt.toDate() : new Date(),
-            } as Task;
-        });
-        setTasks(fetchedTasks);
+      const fetchedTasks = snapshot.docs.map(docSnap => {
+        const data = docSnap.data();
+        return {
+          id: docSnap.id,
+          ...data,
+          dueDate: data.dueDate ? data.dueDate.toDate() : undefined,
+          createdAt: data.createdAt ? data.createdAt.toDate() : new Date(),
+        } as Task;
+      });
+      setTasks(fetchedTasks);
     }, (error) => {
-        console.error("Error fetching tasks:", error);
-        toast({ variant: 'destructive', title: 'Error', description: 'No se pudieron cargar las tareas. Revisa los permisos.' });
+      console.error("Error fetching tasks:", error);
+      toast({ variant: 'destructive', title: 'Error', description: 'No se pudieron cargar las tareas. Revisa los permisos.' });
     });
 
     // Fetch all users (owner + employees) for the dropdown
     const fetchUsers = async () => {
-        const userList = new Map<string, { id: string; name: string; }>();
-        // Fetch owner
-        const selfDoc = await getDocs(query(collection(db, 'users'), where('uid', '==', user.uid)));
-        selfDoc.forEach(doc => {
-            userList.set(doc.id, { id: doc.id, name: doc.data().displayName || 'Usuario sin nombre' });
-        });
-        // Fetch employees
+      const userList = new Map<string, { id: string; name: string; }>();
+      // Fetch owner
+      userList.set(user.uid, { id: user.uid, name: user.displayName || 'Tú' });
+
+      // Fetch employees of this company if user is empresa
+      if (user.role === 'empresa') {
         const employeesQuery = query(collection(db, 'users'), where('companyOwnerId', '==', user.uid));
         const employeesSnapshot = await getDocs(employeesQuery);
         employeesSnapshot.forEach(doc => {
-            userList.set(doc.id, { id: doc.id, name: doc.data().displayName || 'Usuario sin nombre' });
+          userList.set(doc.id, { id: doc.id, name: doc.data().displayName || 'Empleado' });
         });
-        setUsers(Array.from(userList.values()));
+      }
+      setUsers(Array.from(userList.values()));
     }
     fetchUsers();
 
 
     return () => {
-        unsubscribeProject();
-        unsubscribeProjects();
-        unsubscribeTasks();
+      unsubscribeProject();
+      unsubscribeProjects();
+      unsubscribeTasks();
     };
   }, [user, projectId, router, toast]);
 
-   const handleProgressChange = async (newProgress: number) => {
+  const handleProgressChange = async (newProgress: number) => {
     if (!project) return;
     try {
-        const projectRef = doc(db, 'projects', project.id);
-        await updateDoc(projectRef, { progress: newProgress });
-        // El estado local se actualizará a través del listener onSnapshot
+      const projectRef = doc(db, 'projects', project.id);
+      await updateDoc(projectRef, { progress: newProgress });
+      // El estado local se actualizará a través del listener onSnapshot
     } catch (error) {
-        console.error("Error al actualizar el progreso del proyecto:", error);
+      console.error("Error al actualizar el progreso del proyecto:", error);
     }
   };
 
@@ -197,25 +197,25 @@ export default function ProjectDetailPage() {
 
   if (!project) {
     return (
-        <div className="text-center">
-            <p>Proyecto no encontrado o no tienes permiso para verlo.</p>
-             <Button onClick={() => router.push('/dashboard/proyectos')} className="mt-4">
-                Volver a Proyectos
-             </Button>
-        </div>
+      <div className="text-center">
+        <p>Proyecto no encontrado o no tienes permiso para verlo.</p>
+        <Button onClick={() => router.push('/dashboard/proyectos')} className="mt-4">
+          Volver a Proyectos
+        </Button>
+      </div>
     )
   }
 
   return (
     <>
-    {project && (
+      {project && (
         <EditProjectModal
-            isOpen={isEditModalOpen}
-            onClose={() => setIsEditModalOpen(false)}
-            project={project}
+          isOpen={isEditModalOpen}
+          onClose={() => setIsEditModalOpen(false)}
+          project={project}
         />
-    )}
-    <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+      )}
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>¿Estás seguro?</AlertDialogTitle>
@@ -231,86 +231,86 @@ export default function ProjectDetailPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-4">
-             <Button variant="outline" size="icon" onClick={() => router.push('/dashboard/proyectos')}>
-                <ArrowLeft className="h-4 w-4" />
-             </Button>
+      <div className="space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="flex items-center gap-4">
+            <Button variant="outline" size="icon" onClick={() => router.push('/dashboard/proyectos')}>
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
             <div>
-                <div className="flex items-center gap-3">
-                    <h1 className="text-3xl font-bold">{project.name}</h1>
-                    <Badge className={getStatusBadgeClass(project.status)}>{project.status}</Badge>
-                </div>
-                <p className="text-muted-foreground">Proyecto para <span className="font-semibold">{project.client}</span></p>
+              <div className="flex items-center gap-3">
+                <h1 className="text-3xl font-bold">{project.name}</h1>
+                <Badge className={getStatusBadgeClass(project.status)}>{project.status}</Badge>
+              </div>
+              <p className="text-muted-foreground">Proyecto para <span className="font-semibold">{project.client}</span></p>
             </div>
-        </div>
-         <div className="flex gap-2">
+          </div>
+          <div className="flex gap-2">
             <Button variant="outline" onClick={() => setIsEditModalOpen(true)}>Editar Proyecto</Button>
             <Button variant="destructive" onClick={() => setIsDeleteDialogOpen(true)}>
-                <Trash2 className="h-4 w-4 mr-2" />
-                Eliminar Proyecto
+              <Trash2 className="h-4 w-4 mr-2" />
+              Eliminar Proyecto
             </Button>
-         </div>
-      </div>
-      
-      <Card>
-        <CardHeader>
-            <CardTitle>Información General</CardTitle>
-        </CardHeader>
-        <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            <div className="space-y-1">
-                <p className="text-sm font-medium text-muted-foreground">Presupuesto</p>
-                <p className="text-2xl font-bold">{project.budget ? new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(project.budget) : 'N/A'}</p>
-            </div>
-            <div className="space-y-1">
-                <p className="text-sm font-medium text-muted-foreground">Fecha Inicio</p>
-                <p className="text-lg font-semibold">{project.startDate ? format(project.startDate, "dd MMM, yyyy", {locale: es}) : 'N/A'}</p>
-            </div>
-            <div className="space-y-1">
-                <p className="text-sm font-medium text-muted-foreground">Fecha Fin</p>
-                <p className="text-lg font-semibold">{project.endDate ? format(project.endDate, "dd MMM, yyyy", {locale: es}) : 'N/A'}</p>
-            </div>
-             <div className="space-y-1">
-                <p className="text-sm font-medium text-muted-foreground">Creado</p>
-                <p className="text-lg font-semibold">{project.createdAt ? formatDistanceToNow(project.createdAt, {locale: es, addSuffix: true}) : 'N/A'}</p>
-            </div>
-        </CardContent>
-      </Card>
+          </div>
+        </div>
 
-      <Tabs defaultValue="tasks" className="w-full">
-            <TabsList>
-                <TabsTrigger value="tasks"><HardHat className="mr-2 h-4 w-4"/> Tareas</TabsTrigger>
-                <TabsTrigger value="time"><Clock className="mr-2 h-4 w-4"/> Seguimiento de Tiempo</TabsTrigger>
-                <TabsTrigger value="invoices"><FileText className="mr-2 h-4 w-4"/> Facturas</TabsTrigger>
-                <TabsTrigger value="client-portal"><User className="mr-2 h-4 w-4"/> Portal Cliente</TabsTrigger>
-            </TabsList>
-            <div className="mt-4">
-                <TabsContent value="tasks">
-                    <ProjectTaskList 
-                        projectId={project.id} 
-                        initialProgress={project.progress || 0}
-                        onProgressChange={handleProgressChange}
-                        projects={projects}
-                        users={users}
-                        tasks={tasks}
-                    />
-                </TabsContent>
-                 <TabsContent value="time">
-                    <TimeTracker tasks={tasks} />
-                </TabsContent>
-                <TabsContent value="invoices">
-                     <Card>
-                        <CardHeader><CardTitle>Facturas del Proyecto</CardTitle></CardHeader>
-                        <CardContent><p>Las facturas vinculadas a este proyecto aparecerán aquí.</p></CardContent>
-                    </Card>
-                </TabsContent>
-                 <TabsContent value="client-portal">
-                    <ClientPortalCard project={project} />
-                </TabsContent>
+        <Card>
+          <CardHeader>
+            <CardTitle>Información General</CardTitle>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-muted-foreground">Presupuesto</p>
+              <p className="text-2xl font-bold">{project.budget ? new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(project.budget) : 'N/A'}</p>
             </div>
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-muted-foreground">Fecha Inicio</p>
+              <p className="text-lg font-semibold">{project.startDate ? format(project.startDate, "dd MMM, yyyy", { locale: es }) : 'N/A'}</p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-muted-foreground">Fecha Fin</p>
+              <p className="text-lg font-semibold">{project.endDate ? format(project.endDate, "dd MMM, yyyy", { locale: es }) : 'N/A'}</p>
+            </div>
+            <div className="space-y-1">
+              <p className="text-sm font-medium text-muted-foreground">Creado</p>
+              <p className="text-lg font-semibold">{project.createdAt ? formatDistanceToNow(project.createdAt, { locale: es, addSuffix: true }) : 'N/A'}</p>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Tabs defaultValue="tasks" className="w-full">
+          <TabsList>
+            <TabsTrigger value="tasks"><HardHat className="mr-2 h-4 w-4" /> Tareas</TabsTrigger>
+            <TabsTrigger value="time"><Clock className="mr-2 h-4 w-4" /> Seguimiento de Tiempo</TabsTrigger>
+            <TabsTrigger value="invoices"><FileText className="mr-2 h-4 w-4" /> Facturas</TabsTrigger>
+            <TabsTrigger value="client-portal"><User className="mr-2 h-4 w-4" /> Portal Cliente</TabsTrigger>
+          </TabsList>
+          <div className="mt-4">
+            <TabsContent value="tasks">
+              <ProjectTaskList
+                projectId={project.id}
+                initialProgress={project.progress || 0}
+                onProgressChange={handleProgressChange}
+                projects={projects}
+                users={users}
+                tasks={tasks}
+              />
+            </TabsContent>
+            <TabsContent value="time">
+              <TimeTracker tasks={tasks} />
+            </TabsContent>
+            <TabsContent value="invoices">
+              <Card>
+                <CardHeader><CardTitle>Facturas del Proyecto</CardTitle></CardHeader>
+                <CardContent><p>Las facturas vinculadas a este proyecto aparecerán aquí.</p></CardContent>
+              </Card>
+            </TabsContent>
+            <TabsContent value="client-portal">
+              <ClientPortalCard project={project} />
+            </TabsContent>
+          </div>
         </Tabs>
-    </div>
+      </div>
     </>
   );
 }

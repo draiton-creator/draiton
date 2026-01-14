@@ -68,12 +68,12 @@ import Head from 'next/head';
 
 
 type Notification = {
-    id: string;
-    senderName: string;
-    message: string;
-    link: string;
-    isRead: boolean;
-    createdAt: Date;
+  id: string;
+  senderName: string;
+  message: string;
+  link: string;
+  isRead: boolean;
+  createdAt: Date;
 }
 
 function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
@@ -89,18 +89,18 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     if (!user) return;
 
     const q = query(
-        collection(db, 'notifications'),
-        where('recipientId', '==', user.uid),
-        orderBy('createdAt', 'desc')
+      collection(db, 'notifications'),
+      where('recipientId', '==', user.uid),
+      orderBy('createdAt', 'desc')
     );
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
-        const notifs = snapshot.docs.map(doc => ({
-            id: doc.id,
-            ...doc.data(),
-            createdAt: (doc.data().createdAt as Timestamp).toDate()
-        } as Notification));
-        setNotifications(notifs);
+      const notifs = snapshot.docs.map(doc => ({
+        id: doc.id,
+        ...doc.data(),
+        createdAt: (doc.data().createdAt as Timestamp).toDate()
+      } as Notification));
+      setNotifications(notifs);
     });
 
     return () => unsubscribe();
@@ -129,7 +129,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
           // Find responses that are from admin or support staff (not from the current user)
           const adminResponses = ticketData.responses.filter(
             (response: any) => response.senderId !== user.uid &&
-                             (response.senderRole === 'admin' || response.senderRole === 'support')
+              (response.senderRole === 'admin' || response.senderRole === 'support')
           );
 
           // If there are admin responses, increment the counter
@@ -146,7 +146,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   }, [user]);
 
   const unreadNotificationsCount = notifications.filter(n => !n.isRead).length;
-  
+
   const { logout } = useContext(AuthContext);
 
   const handleLogout = async () => {
@@ -160,16 +160,19 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     } else if (isEmpresa || isPro) {
       steps = [...steps, ...tourStepsPro];
     } else if (isFree) {
-        steps = [...steps, ...tourStepsFree]
+      steps = [...steps, ...tourStepsFree]
     }
     startTour(steps);
   };
-  
-   const handleNotificationClick = async (notification: Notification) => {
+
+  const handleNotificationClick = async (notification: Notification) => {
     if (!notification.isRead) {
-        const notifRef = doc(db, 'notifications', notification.id);
-        await updateDoc(notifRef, { isRead: true });
+      const notifRef = doc(db, 'notifications', notification.id);
+      await updateDoc(notifRef, { isRead: true });
     }
+
+    // Para notificaciones de cambio de fichaje, navegar a la URL específica
+    // que abrirá el modal correspondiente
     router.push(notification.link);
   };
 
@@ -193,7 +196,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     if (isActive('/admin/dashboard')) return 'Administración';
     return 'Escritorio';
   }
-  
+
   const getRoleDisplayName = (role: string | undefined) => {
     switch (role) {
       case 'free':
@@ -205,7 +208,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       case 'admin':
         return 'Admin';
       case 'employee':
-          return 'Empleado';
+        return 'Empleado';
       default:
         return 'Usuario';
     }
@@ -214,12 +217,12 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   if (isMobile) {
     return (
       <div className="flex flex-col h-screen">
-          {user && <MobileHeader title={getPageTitle()} />}
-          <main className="flex-1 overflow-y-auto bg-background p-4">
-              {children}
-          </main>
-          <MobileNav />
-          <TourSpotlight />
+        {user && <MobileHeader title={getPageTitle()} />}
+        <main className="flex-1 overflow-y-auto bg-background p-4">
+          {children}
+        </main>
+        <MobileNav />
+        <TourSpotlight />
       </div>
     );
   }
@@ -229,9 +232,9 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       <SidebarProvider>
         <Sidebar>
           <SidebarHeader className="p-4 flex justify-center">
-              <Link href="/dashboard" className="flex items-center gap-2" id="tour-logo">
-                  <Image src="https://firebasestorage.googleapis.com/v0/b/emprende-total.firebasestorage.app/o/logo1.jpg?alt=media&token=a1592962-ac39-48cb-8cc1-55d21909329e" alt="Draiton Logo" width={110} height={40} className="h-8 w-auto"/>
-              </Link>
+            <Link href="/dashboard" className="flex items-center gap-2" id="tour-logo">
+              <Image src="https://firebasestorage.googleapis.com/v0/b/emprende-total.firebasestorage.app/o/logo1.jpg?alt=media&token=a1592962-ac39-48cb-8cc1-55d21909329e" alt="Draiton Logo" width={110} height={40} className="h-8 w-auto" />
+            </Link>
           </SidebarHeader>
           <SidebarContent>
             <SidebarMenu>
@@ -261,27 +264,27 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               </SidebarMenuItem>
 
               {!isEmployee && (
-                  <SidebarMenuItem id="tour-ia">
-                      <Link href="/dashboard/gestor-ia">
-                          <SidebarMenuButton isActive={isActive('/dashboard/gestor-ia')} tooltip="Herramientas IA">
-                          <FlaskConical />
-                          <span>Herramientas IA</span>
-                          </SidebarMenuButton>
-                      </Link>
-                  </SidebarMenuItem>
+                <SidebarMenuItem id="tour-ia">
+                  <Link href="/dashboard/gestor-ia">
+                    <SidebarMenuButton isActive={isActive('/dashboard/gestor-ia')} tooltip="Herramientas IA">
+                      <FlaskConical />
+                      <span>Herramientas IA</span>
+                    </SidebarMenuButton>
+                  </Link>
+                </SidebarMenuItem>
               )}
 
               {!isEmployee && (
-                  <SidebarMenuItem>
-                      <Link href="/dashboard/conexiones">
-                          <SidebarMenuButton isActive={isActive('/dashboard/conexiones')} tooltip="Conexiones">
-                          <Network />
-                          <span>Conexiones</span>
-                          </SidebarMenuButton>
-                      </Link>
-                  </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <Link href="/dashboard/conexiones">
+                    <SidebarMenuButton isActive={isActive('/dashboard/conexiones')} tooltip="Conexiones">
+                      <Network />
+                      <span>Conexiones</span>
+                    </SidebarMenuButton>
+                  </Link>
+                </SidebarMenuItem>
               )}
-              
+
               <SidebarMenuItem>
                 <Link href="/dashboard/configuracion">
                   <SidebarMenuButton isActive={isActive('/dashboard/configuracion')} tooltip="Configuración">
@@ -291,15 +294,15 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
                 </Link>
               </SidebarMenuItem>
 
-              {!isMobile && (
-              <SidebarMenuItem>
-                <Link href="/dashboard/extensiones">
-                  <SidebarMenuButton isActive={isActive('/dashboard/extensiones')} tooltip="Extensiones">
-                    <Blocks />
-                    <span>Extensiones</span>
-                  </SidebarMenuButton>
-                </Link>
-              </SidebarMenuItem>
+              {!isMobile && !isEmployee && (
+                <SidebarMenuItem>
+                  <Link href="/dashboard/extensiones">
+                    <SidebarMenuButton isActive={isActive('/dashboard/extensiones')} tooltip="Extensiones">
+                      <Blocks />
+                      <span>Extensiones</span>
+                    </SidebarMenuButton>
+                  </Link>
+                </SidebarMenuItem>
               )}
 
               <SidebarMenuItem>
@@ -319,20 +322,20 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               {isAdmin && (
                 <>
                   <SidebarMenuItem id="tour-admin">
-                      <Link href="/admin/dashboard">
+                    <Link href="/admin/dashboard">
                       <SidebarMenuButton isActive={isActive('/admin/dashboard')} tooltip="Admin Panel">
-                          <UserCog />
-                          <span>Administración</span>
+                        <UserCog />
+                        <span>Administración</span>
                       </SidebarMenuButton>
-                      </Link>
+                    </Link>
                   </SidebarMenuItem>
                   <SidebarMenuItem>
-                      <Link href="/admin/dashboard/extensions">
+                    <Link href="/admin/dashboard/extensions">
                       <SidebarMenuButton isActive={isActive('/admin/dashboard/extensions')} tooltip="Gestionar Extensiones">
-                          <Blocks />
-                          <span>G. Extensiones</span>
+                        <Blocks />
+                        <span>G. Extensiones</span>
                       </SidebarMenuButton>
-                      </Link>
+                    </Link>
                   </SidebarMenuItem>
                 </>
               )}
@@ -359,93 +362,93 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
         <div className="flex-1 flex flex-col">
           <PendingInvitationBanner />
           <header className="flex h-20 items-center justify-between border-b bg-background px-4 lg:px-8">
-              <div className="text-xl font-semibold">
-                {getPageTitle()}
+            <div className="text-xl font-semibold">
+              {getPageTitle()}
+            </div>
+            <div className="flex-1 flex justify-end items-center gap-4">
+              <div className="relative w-full max-w-sm">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input placeholder="Buscar proyectos, facturas..." className="pl-10 bg-muted border-muted focus:bg-background" />
               </div>
-              <div className="flex-1 flex justify-end items-center gap-4">
-                  <div className="relative w-full max-w-sm">
-                      <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input placeholder="Buscar proyectos, facturas..." className="pl-10 bg-muted border-muted focus:bg-background" />
-                  </div>
-                  {user?.role === 'pro' && <Badge variant="outline" className='border-yellow-400 bg-yellow-400/10 text-yellow-500 dark:border-yellow-400 dark:text-yellow-400'>PRO</Badge>}
-                  {user?.role === 'empresa' && <Badge variant="outline" className={cn('border-purple-400 bg-purple-400/10 text-purple-500 dark:border-purple-400 dark:text-purple-400')}>EMPRESA</Badge>}
+              {user?.role === 'pro' && <Badge variant="outline" className='border-yellow-400 bg-yellow-400/10 text-yellow-500 dark:border-yellow-400 dark:text-yellow-400'>PRO</Badge>}
+              {user?.role === 'empresa' && <Badge variant="outline" className={cn('border-purple-400 bg-purple-400/10 text-purple-500 dark:border-purple-400 dark:text-purple-400')}>EMPRESA</Badge>}
 
-                  <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="relative">
-                              <Bell className="h-5 w-5"/>
-                              {unreadNotificationsCount > 0 && (
-                                  <span className="absolute top-0 right-0 block h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-background" />
-                              )}
-                          </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent className="w-80" align="end">
-                          <DropdownMenuLabel>Notificaciones</DropdownMenuLabel>
-                          <DropdownMenuSeparator />
-                          {notifications.length === 0 ? (
-                              <div className="px-2 py-1.5 text-sm text-muted-foreground">No tienes notificaciones</div>
-                          ) : (
-                              notifications.map(notif => (
-                                  <DropdownMenuItem key={notif.id} onSelect={() => handleNotificationClick(notif)} className={cn("flex items-start gap-3 cursor-pointer", !notif.isRead && "font-semibold")}>
-                                      {!notif.isRead && <span className="block h-2 w-2 mt-1.5 rounded-full bg-primary flex-shrink-0" />}
-                                      <div className={cn(notif.isRead && "pl-5")}>
-                                          <p>{notif.senderName} {notif.message}</p>
-                                          <p className="text-xs text-muted-foreground font-normal">{formatDistanceToNow(notif.createdAt, { addSuffix: true, locale: es })}</p>
-                                      </div>
-                                  </DropdownMenuItem>
-                              ))
-                          )}
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem className="justify-center text-xs text-muted-foreground">Marcar todas como leídas</DropdownMenuItem>
-                      </DropdownMenuContent>
-                  </DropdownMenu>
-
-                  <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <div id="tour-perfil" className='flex items-center gap-3 cursor-pointer'>
-                          {user && <UserAvatar user={user} />}
-                          <div className="hidden md:flex flex-col items-start">
-                            <span className="font-semibold text-sm">{user?.displayName || 'Usuario'}</span>
-                            <span className="text-xs text-muted-foreground">{getRoleDisplayName(user?.role)}</span>
-                          </div>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" className="relative">
+                    <Bell className="h-5 w-5" />
+                    {unreadNotificationsCount > 0 && (
+                      <span className="absolute top-0 right-0 block h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-background" />
+                    )}
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-80" align="end">
+                  <DropdownMenuLabel>Notificaciones</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  {notifications.length === 0 ? (
+                    <div className="px-2 py-1.5 text-sm text-muted-foreground">No tienes notificaciones</div>
+                  ) : (
+                    notifications.map(notif => (
+                      <DropdownMenuItem key={notif.id} onSelect={() => handleNotificationClick(notif)} className={cn("flex items-start gap-3 cursor-pointer", !notif.isRead && "font-semibold")}>
+                        {!notif.isRead && <span className="block h-2 w-2 mt-1.5 rounded-full bg-primary flex-shrink-0" />}
+                        <div className={cn(notif.isRead && "pl-5")}>
+                          <p>{notif.senderName} {notif.message}</p>
+                          <p className="text-xs text-muted-foreground font-normal">{formatDistanceToNow(notif.createdAt, { addSuffix: true, locale: es })}</p>
                         </div>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent className="w-56 mt-2" align="end" forceMount>
-                          <DropdownMenuLabel>Mi Cuenta</DropdownMenuLabel>
-                          <DropdownMenuSeparator />
-                          <Link href="/dashboard">
-                              <DropdownMenuItem>
-                              <Home className="mr-2 h-4 w-4" />
-                              <span>Escritorio</span>
-                              </DropdownMenuItem>
-                          </Link>
-                          <Link href="/dashboard/configuracion">
-                              <DropdownMenuItem>
-                              <Settings className="mr-2 h-4 w-4" />
-                              <span>Configuración</span>
-                              </DropdownMenuItem>
-                          </Link>
-                          {isAdmin && (
-                            <Link href="/admin/dashboard">
-                              <DropdownMenuItem>
-                                <UserCog className="mr-2 h-4 w-4" />
-                                <span>Admin</span>
-                              </DropdownMenuItem>
-                            </Link>
-                          )}
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem onClick={handleStartTour}>
-                              <BookOpen className="mr-2 h-4 w-4" />
-                              <span>Iniciar Tour</span>
-                          </DropdownMenuItem>
-                          <DropdownMenuSeparator />
-                          <DropdownMenuItem onClick={handleLogout}>
-                              <LogOut className="mr-2 h-4 w-4" />
-                              <span>Cerrar sesión</span>
-                          </DropdownMenuItem>
-                      </DropdownMenuContent>
-                  </DropdownMenu>
-              </div>
+                      </DropdownMenuItem>
+                    ))
+                  )}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem className="justify-center text-xs text-muted-foreground">Marcar todas como leídas</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <div id="tour-perfil" className='flex items-center gap-3 cursor-pointer'>
+                    {user && <UserAvatar user={user} />}
+                    <div className="hidden md:flex flex-col items-start">
+                      <span className="font-semibold text-sm">{user?.displayName || 'Usuario'}</span>
+                      <span className="text-xs text-muted-foreground">{getRoleDisplayName(user?.role)}</span>
+                    </div>
+                  </div>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-56 mt-2" align="end" forceMount>
+                  <DropdownMenuLabel>Mi Cuenta</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <Link href="/dashboard">
+                    <DropdownMenuItem>
+                      <Home className="mr-2 h-4 w-4" />
+                      <span>Escritorio</span>
+                    </DropdownMenuItem>
+                  </Link>
+                  <Link href="/dashboard/configuracion">
+                    <DropdownMenuItem>
+                      <Settings className="mr-2 h-4 w-4" />
+                      <span>Configuración</span>
+                    </DropdownMenuItem>
+                  </Link>
+                  {isAdmin && (
+                    <Link href="/admin/dashboard">
+                      <DropdownMenuItem>
+                        <UserCog className="mr-2 h-4 w-4" />
+                        <span>Admin</span>
+                      </DropdownMenuItem>
+                    </Link>
+                  )}
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={handleStartTour}>
+                    <BookOpen className="mr-2 h-4 w-4" />
+                    <span>Iniciar Tour</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={handleLogout}>
+                    <LogOut className="mr-2 h-4 w-4" />
+                    <span>Cerrar sesión</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </header>
           <main className="flex-1 p-4 sm:p-6 lg:p-8 bg-muted/50 overflow-y-auto">
             {children}

@@ -32,10 +32,10 @@ interface EditTaskFormProps {
 }
 
 const formatTimeTracked = (seconds?: number) => {
-    if (!seconds) return '0h 0m';
-    const hours = Math.floor(seconds / 3600);
-    const minutes = Math.floor((seconds % 3600) / 60);
-    return `${hours}h ${minutes}m`;
+  if (!seconds) return '0h 0m';
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return `${hours}h ${minutes}m`;
 }
 
 export function EditTaskForm({ onClose, task, projects, users }: EditTaskFormProps) {
@@ -70,7 +70,7 @@ export function EditTaskForm({ onClose, task, projects, users }: EditTaskFormPro
       toast({ variant: 'destructive', title: 'Error de validación', description: 'El título de la tarea es obligatorio.' });
       return;
     }
-    
+
     setIsLoading(true);
 
     const taskRef = doc(db, 'tasks', task.id);
@@ -84,11 +84,11 @@ export function EditTaskForm({ onClose, task, projects, users }: EditTaskFormPro
       dueDate,
       isCompleted: status === 'Completado',
     };
-    
+
     updateDoc(taskRef, updatedData)
       .then(() => {
-          toast({ title: 'Tarea Actualizada', description: `La tarea "${title}" ha sido actualizada.` });
-          onClose();
+        toast({ title: 'Tarea Actualizada', description: `La tarea "${title}" ha sido actualizada.` });
+        onClose();
       })
       .catch((serverError) => {
         const permissionError = new FirestorePermissionError({
@@ -114,7 +114,7 @@ export function EditTaskForm({ onClose, task, projects, users }: EditTaskFormPro
         <Textarea id="task-description" value={description} onChange={(e) => setDescription(e.target.value)} />
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-         <div className="space-y-2">
+        <div className="space-y-2">
           <Label htmlFor="task-project">Proyecto</Label>
           <Select value={projectId} onValueChange={setProjectId}>
             <SelectTrigger id="task-project">
@@ -142,27 +142,27 @@ export function EditTaskForm({ onClose, task, projects, users }: EditTaskFormPro
           </Select>
         </div>
       </div>
-       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label htmlFor="task-assignee">Responsable</Label>
-            <Select value={assigneeId} onValueChange={setAssigneeId}>
-                <SelectTrigger id="task-assignee">
-                    <SelectValue placeholder="Asignar a un usuario" />
-                </SelectTrigger>
-                <SelectContent>
-                {users.map(u => (
-                    <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
-                ))}
-                </SelectContent>
-            </Select>
+          <Select value={assigneeId} onValueChange={setAssigneeId}>
+            <SelectTrigger id="task-assignee">
+              <SelectValue placeholder="Asignar a un usuario" />
+            </SelectTrigger>
+            <SelectContent>
+              {users.map(u => (
+                <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
-         <div className="space-y-2">
+        <div className="space-y-2">
           <Label>Fecha de Entrega</Label>
           <Popover>
             <PopoverTrigger asChild>
               <Button variant={"outline"} className={cn("w-full justify-start text-left font-normal", !dueDate && "text-muted-foreground")}>
                 <CalendarIcon className="mr-2 h-4 w-4" />
-                {dueDate ? format(dueDate, "dd/MM/yyyy", {locale: es}) : <span>dd/mm/aaaa</span>}
+                {dueDate ? format(dueDate, "dd/MM/yyyy", { locale: es }) : <span>dd/mm/aaaa</span>}
               </Button>
             </PopoverTrigger>
             <PopoverContent className="w-auto p-0">
@@ -200,35 +200,35 @@ export function EditTaskForm({ onClose, task, projects, users }: EditTaskFormPro
           </Popover>
         </div>
       </div>
-       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-2">
-            <Label htmlFor="task-priority">Prioridad</Label>
-            <Select value={priority} onValueChange={(value) => setPriority(value as TaskPriority)}>
-                <SelectTrigger id="task-priority">
-                <SelectValue placeholder="Seleccionar prioridad" />
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectItem value="Baja">Baja</SelectItem>
-                    <SelectItem value="Media">Media</SelectItem>
-                    <SelectItem value="Alta">Alta</SelectItem>
-                </SelectContent>
-            </Select>
-            </div>
-            <div className="space-y-2">
-                <Label>Tiempo Registrado</Label>
-                <div className="flex items-center h-10 px-3 rounded-md border border-input bg-muted">
-                    <Clock className="h-4 w-4 mr-2 text-muted-foreground" />
-                    <span className="text-sm text-muted-foreground font-mono">{formatTimeTracked(task.timeTracked)}</span>
-                </div>
-            </div>
-       </div>
-       <div className="flex justify-end gap-2 pt-4">
-          <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>Cancelar</Button>
-          <Button type="submit" disabled={isLoading}>
-             {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-            Guardar Cambios
-          </Button>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label htmlFor="task-priority">Prioridad</Label>
+          <Select value={priority} onValueChange={(value) => setPriority(value as TaskPriority)}>
+            <SelectTrigger id="task-priority">
+              <SelectValue placeholder="Seleccionar prioridad" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="Baja">Baja</SelectItem>
+              <SelectItem value="Media">Media</SelectItem>
+              <SelectItem value="Alta">Alta</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
+        <div className="space-y-2">
+          <Label>Tiempo Registrado</Label>
+          <div className="flex items-center h-10 px-3 rounded-md border border-input bg-muted">
+            <Clock className="h-4 w-4 mr-2 text-muted-foreground" />
+            <span className="text-sm text-muted-foreground font-mono">{formatTimeTracked(task.timeTracked)}</span>
+          </div>
+        </div>
+      </div>
+      <div className="flex justify-end gap-2 pt-4">
+        <Button type="button" variant="outline" onClick={onClose} disabled={isLoading}>Cancelar</Button>
+        <Button type="submit" disabled={isLoading}>
+          {isLoading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          Guardar Cambios
+        </Button>
+      </div>
     </form>
   );
 }

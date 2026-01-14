@@ -9,9 +9,9 @@ import { createEmployeeSchema } from './schemas';
 
 
 type UserUpdateData = {
-    displayName: string;
-    email: string;
-    role: 'free' | 'pro' | 'admin' | 'empresa' | 'employee';
+  displayName: string;
+  email: string;
+  role: 'free' | 'pro' | 'admin' | 'empresa' | 'employee';
 }
 
 /**
@@ -20,14 +20,14 @@ type UserUpdateData = {
  * @param data - Los nuevos datos del usuario.
  */
 export async function updateUser(uid: string, data: UserUpdateData): Promise<void> {
-    if (!uid) {
-        throw new Error("Se requiere el ID del usuario.");
-    }
-    const userDocRef = adminDb.collection('users').doc(uid);
-    // This is not a real admin action, so we use updateDoc
-    // which respects security rules. In a real app, this would use
-    // the Admin SDK on a secure backend environment.
-    await userDocRef.update(data);
+  if (!uid) {
+    throw new Error("Se requiere el ID del usuario.");
+  }
+  const userDocRef = adminDb.collection('users').doc(uid);
+  // This is not a real admin action, so we use updateDoc
+  // which respects security rules. In a real app, this would use
+  // the Admin SDK on a secure backend environment.
+  await userDocRef.update(data);
 }
 
 
@@ -222,35 +222,35 @@ export async function createEmployeeUser(employeeData: {
 
 
 export async function updateEmployeeAction(employeeId: string, updatedData: any): Promise<{ success: boolean; error?: string }> {
-    try {
-        const employeeRef = adminDb.collection('employees').doc(employeeId);
-        const userRef = adminDb.collection('users').doc(employeeId);
+  try {
+    const employeeRef = adminDb.collection('employees').doc(employeeId);
+    const userRef = adminDb.collection('users').doc(employeeId);
 
-        const { name, email, ...employeeSpecificData } = updatedData;
+    const { name, email, ...employeeSpecificData } = updatedData;
 
-        const batch = adminDb.batch();
+    const batch = adminDb.batch();
 
-        batch.update(employeeRef, employeeSpecificData);
+    batch.update(employeeRef, employeeSpecificData);
 
-        if (name || email) {
-            const userUpdatePayload: { [key: string]: any } = {};
-            if (name) userUpdatePayload.displayName = name;
-            if (email) userUpdatePayload.email = email;
-            batch.update(userRef, userUpdatePayload);
-        }
-
-        await batch.commit();
-
-        // Updating Auth user properties (like email, displayName, password) from a server action
-        // without the Admin SDK is not directly possible. This would require a callable function
-        // or a more complex auth flow. For now, we only update Firestore.
-
-        return { success: true };
-
-    } catch (error: any) {
-        console.error("Error al actualizar empleado:", error);
-        return { success: false, error: 'No se pudo actualizar el empleado en el servidor.' };
+    if (name || email) {
+      const userUpdatePayload: { [key: string]: any } = {};
+      if (name) userUpdatePayload.displayName = name;
+      if (email) userUpdatePayload.email = email;
+      batch.update(userRef, userUpdatePayload);
     }
+
+    await batch.commit();
+
+    // Updating Auth user properties (like email, displayName, password) from a server action
+    // without the Admin SDK is not directly possible. This would require a callable function
+    // or a more complex auth flow. For now, we only update Firestore.
+
+    return { success: true };
+
+  } catch (error: any) {
+    console.error("Error al actualizar empleado:", error);
+    return { success: false, error: 'No se pudo actualizar el empleado en el servidor.' };
+  }
 }
 
 
@@ -267,15 +267,26 @@ export async function assignTemporaryPasswordToEmployee(employeeId: string): Pro
   // Generate a new temporary password
   const tempPassword = nanoid(12);
 
-  // In a real production environment, this would use Firebase Admin SDK to update the user's password
-  // For this implementation, we just return the temporary password for manual assignment
-  console.log(`Temporary password generated for employee ${employeeId}: ${tempPassword}`);
+  try {
+    // Actualizar la contraseña en Firebase Authentication usando el SDK de admin
+    await admin.auth().updateUser(employeeId, {
+      password: tempPassword,
+    });
 
-  return {
-    success: true,
-    tempPassword: tempPassword,
-    error: undefined
-  };
+    console.log(`Contraseña temporal actualizada exitosamente para el empleado ${employeeId}`);
+
+    return {
+      success: true,
+      tempPassword: tempPassword,
+      error: undefined
+    };
+  } catch (error: any) {
+    console.error("Error al asignar contraseña temporal:", error);
+    return {
+      success: false,
+      error: `No se pudo actualizar la contraseña: ${error.message}`
+    };
+  }
 }
 
 /**
