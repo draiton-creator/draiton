@@ -32,7 +32,7 @@ import { Switch } from '@/components/ui/switch';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Checkbox } from '@/components/ui/checkbox';
 import { provincias } from '@/lib/provincias';
-import type { Address } from '@/lib/firebase/user-settings-actions';
+import type { Address, InvoiceSeries } from '@/lib/firebase/user-settings-actions';
 import type { Contact } from '../contactos/page';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
@@ -97,6 +97,8 @@ export function CreateDocumentForm({ onClose, documentType, initialData, documen
   const [isVerifactu, setIsVerifactu] = useState(false);
   const [showVerifactuAlert, setShowVerifactuAlert] = useState(false);
   const [showVerifactuSubmitConfirm, setShowVerifactuSubmitConfirm] = useState(false);
+  const [selectedSeriesId, setSelectedSeriesId] = useState<string>('');
+  const [availableSeries, setAvailableSeries] = useState<any[]>([]);
 
 
   const companyData = user?.company;
@@ -127,39 +129,108 @@ export function CreateDocumentForm({ onClose, documentType, initialData, documen
   useEffect(() => {
     if (initialData) return;
 
-    const seriesConfig = user?.company?.invoiceSeries?.[docType];
-    const prefixMap = {
-      factura: "FACT",
-      presupuesto: "PRES",
-      "nota-credito": "NC",
-      recurrente: "RECU",
-    };
+    // Obtener todas las series para este tipo de documento
+    const allSeries = user?.company?.invoiceSeries?.[docType] || [];
 
-    const prefix = seriesConfig?.prefix || prefixMap[docType];
-    const useYear = seriesConfig?.useYear ?? true;
-    const nextNumberStart = seriesConfig?.nextNumber ?? 1;
-    const currentYear = new Date().getFullYear();
+    // Encontrar la serie por defecto o tomar la primera si existe
+    const defaultSeries = allSeries.find((series: any) => series.isDefault) || allSeries[0];
 
-    // Pattern to look for existing documents
-    const basePrefix = useYear ? `${prefix}-${currentYear}-` : `${prefix}-`;
+    // Si no hay series definidas, usar la lógica actual
+    if (!defaultSeries) {
+      const prefixMap = {
+        factura: "FACT",
+        presupuesto: "PRES",
+        "nota-credito": "NC",
+        recurrente: "RECU",
+      };
 
-    const relevantDocs = documents
-      .filter((doc) => doc.tipo === docType && doc.numero.startsWith(basePrefix))
-      .map((doc) => {
-        const parts = doc.numero.split("-");
-        const lastPart = parts[parts.length - 1];
-        return parseInt(lastPart, 10);
-      });
+      const prefix = prefixMap[docType];
+      const useYear = true;
+      const nextNumberStart = 1;
+      const currentYear = new Date().getFullYear();
 
-    const maxNumberInDB = relevantDocs.length > 0 ? Math.max(...relevantDocs) : 0;
+      const basePrefix = useYear ? `${prefix}-${currentYear}-` : `${prefix}-`;
 
-    // The next number is the MAX between (Max In DB + 1) AND (The configured next number)
-    const nextNumberFinal = Math.max(maxNumberInDB + 1, nextNumberStart);
+      const relevantDocs = documents
+        .filter((doc) => doc.tipo === docType && doc.numero.startsWith(basePrefix))
+        .map((doc) => {
+          const parts = doc.numero.split("-");
+          const lastPart = parts[parts.length - 1];
+          return parseInt(lastPart, 10);
+        });
 
-    const formattedNumber = nextNumberFinal.toString().padStart(3, "0");
-    setDocNumber(`${basePrefix}${formattedNumber}`);
+      const maxNumberInDB = relevantDocs.length > 0 ? Math.max(...relevantDocs) : 0;
+      const nextNumberFinal = Math.max(maxNumberInDB + 1, nextNumberStart);
+      const formattedNumber = nextNumberFinal.toString().padStart(3, "0");
+      setDocNumber(`${basePrefix}${formattedNumber}`);
+    } else {
+      // Usar la serie por defecto
+      const { prefix, useYear, nextNumber: nextNumberStart } = defaultSeries;
+      const currentYear = new Date().getFullYear();
+
+      const basePrefix = useYear ? `${prefix}-${currentYear}-` : `${prefix}-`;
+
+      const relevantDocs = documents
+        .filter((doc) => doc.tipo === docType && doc.numero.startsWith(basePrefix))
+        .map((doc) => {
+          const parts = doc.numero.split("-");
+          const lastPart = parts[parts.length - 1];
+          return parseInt(lastPart, 10);
+        });
+
+      const maxNumberInDB = relevantDocs.length > 0 ? Math.max(...relevantDocs) : 0;
+      const nextNumberFinal = Math.max(maxNumberInDB + 1, nextNumberStart);
+      const formattedNumber = nextNumberFinal.toString().padStart(3, "0");
+      setDocNumber(`${basePrefix}${formattedNumber}`);
+    }
   }, [docType, documents, initialData, user?.company?.invoiceSeries]);
 
+
+  // Añadir efecto para actualizar las series disponibles
+  useEffect(() => {
+    const allSeries = user?.company?.invoiceSeries?.[docType] || [];
+    setAvailableSeries(allSeries);
+
+    // Si solo hay una serie, usarla automáticamente sin mostrar selector
+    if (allSeries.length === 1) {
+      setSelectedSeriesId(allSeries[0].id);
+    } else {
+      // Si hay múltiples series, establecer la serie por defecto como seleccionada
+      const defaultSeries = allSeries.find((series: any) => series.isDefault) || allSeries[0];
+      if (defaultSeries) {
+        setSelectedSeriesId(defaultSeries.id);
+      }
+    }
+  }, [docType, user?.company?.invoiceSeries]);
+
+  // Añadir función para manejar el cambio de serie
+  const handleSeriesChange = (seriesId: string) => {
+    setSelectedSeriesId(seriesId);
+
+    // Actualizar el número de documento según la serie seleccionada
+    const allSeries = user?.company?.invoiceSeries?.[docType] || [];
+    const selectedSeries = allSeries.find((series: any) => series.id === seriesId);
+
+    if (selectedSeries) {
+      const { prefix, useYear, nextNumber: nextNumberStart } = selectedSeries;
+      const currentYear = new Date().getFullYear();
+
+      const basePrefix = useYear ? `${prefix}-${currentYear}-` : `${prefix}-`;
+
+      const relevantDocs = documents
+        .filter((doc) => doc.tipo === docType && doc.numero.startsWith(basePrefix))
+        .map((doc) => {
+          const parts = doc.numero.split("-");
+          const lastPart = parts[parts.length - 1];
+          return parseInt(lastPart, 10);
+        });
+
+      const maxNumberInDB = relevantDocs.length > 0 ? Math.max(...relevantDocs) : 0;
+      const nextNumberFinal = Math.max(maxNumberInDB + 1, nextNumberStart);
+      const formattedNumber = nextNumberFinal.toString().padStart(3, "0");
+      setDocNumber(`${basePrefix}${formattedNumber}`);
+    }
+  };
 
   useEffect(() => {
     if (initialData) {
@@ -565,6 +636,7 @@ export function CreateDocumentForm({ onClose, documentType, initialData, documen
                 <SelectItem value="recurrente">Factura Recurrente</SelectItem>
               </SelectContent>
             </Select>
+
             <div className="flex items-center justify-center gap-2">
               <Switch id="verifactu-switch" checked={isVerifactu} onCheckedChange={handleVerifactuToggle} />
               <Label htmlFor="verifactu-switch" className="flex items-center gap-1 font-medium">
@@ -574,6 +646,27 @@ export function CreateDocumentForm({ onClose, documentType, initialData, documen
             </div>
             <Input value={docNumber} onChange={e => setDocNumber(e.target.value)} className="font-mono text-right" />
           </div>
+
+          {/* Mostrar selector de serie solo si hay múltiples series configuradas */}
+          {availableSeries.length > 1 && (
+            <div className="grid grid-cols-1 gap-4">
+              <div>
+                <Label className="text-sm font-medium mb-1">Serie de Numeración</Label>
+                <Select value={selectedSeriesId} onValueChange={handleSeriesChange}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Seleccionar serie" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {availableSeries.map((series: any) => (
+                      <SelectItem key={series.id} value={series.id}>
+                        {series.name} ({series.prefix}{series.useYear ? `-${new Date().getFullYear()}-` : '-'}XX)
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <Card>

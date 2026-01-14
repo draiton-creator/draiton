@@ -23,16 +23,19 @@ export type Holiday = {
 };
 
 export type InvoiceSeries = {
-    prefix: string;
-    nextNumber: number;
-    useYear: boolean;
+  id: string;
+  name: string; // Nombre descriptivo para distinguir series (ej: "IVA 21%", "Formación 0%")
+  prefix: string;
+  nextNumber: number;
+  useYear: boolean;
+  isDefault: boolean; // Indica si es la serie por defecto para este tipo de documento
 };
 
 export type InvoiceSeriesSettings = {
-    factura?: InvoiceSeries;
-    presupuesto?: InvoiceSeries;
-    'nota-credito'?: InvoiceSeries;
-    recurrente?: InvoiceSeries;
+  factura?: InvoiceSeries[];
+  presupuesto?: InvoiceSeries[];
+  'nota-credito'?: InvoiceSeries[];
+  recurrente?: InvoiceSeries[];
 };
 
 export type CompanySettings = {
@@ -65,5 +68,20 @@ export async function updateUserProfile(userId: string, data: UserProfileData) {
 
     const userDocRef = doc(db, 'users', userId);
     await updateDoc(userDocRef, data);
+}
+
+// Nueva función para actualizar la configuración de series de facturación
+export async function updateUserInvoiceSeries(userId: string, invoiceSeries: InvoiceSeriesSettings) {
+  if (!db) {
+    throw new Error("La base de datos no está inicializada.");
+  }
+  if (!userId) {
+    throw new Error("Se requiere el ID de usuario.");
+  }
+
+  const userDocRef = doc(db, 'users', userId);
+  await updateDoc(userDocRef, {
+    'company.invoiceSeries': invoiceSeries
+  });
 }
 

@@ -8,15 +8,16 @@ import { EmployeeDayClocks } from './employee-day-clocks';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
-// import { DayContent } from 'react-day-picker'; // Removed v9 import
+import type { Holiday } from '@/lib/firebase/user-settings-actions';
 
 interface EmployeeClocksCalendarProps {
   employee: Employee;
   fichajes: Fichaje[];
   onViewFichaje: Dispatch<SetStateAction<Fichaje | null>>;
+  holidays?: Holiday[];
 }
 
-export function EmployeeClocksCalendar({ employee, fichajes, onViewFichaje }: EmployeeClocksCalendarProps) {
+export function EmployeeClocksCalendar({ employee, fichajes, onViewFichaje, holidays = [] }: EmployeeClocksCalendarProps) {
   const [selectedDay, setSelectedDay] = useState<Date | undefined>(new Date());
   const [currentMonth, setCurrentMonth] = useState<Date>(new Date());
 
@@ -39,6 +40,13 @@ export function EmployeeClocksCalendar({ employee, fichajes, onViewFichaje }: Em
     const hasBreak = dayFichajes.some((f: any) => f.type === 'Inicio Descanso');
     const hasPendingRequest = dayFichajes.some((f: any) => f.requestStatus === 'pending');
 
+    const holiday = holidays.find(h => {
+      const hDate = new Date(h.date);
+      return hDate.getDate() === date.getDate() &&
+        hDate.getMonth() === date.getMonth() &&
+        hDate.getFullYear() === date.getFullYear();
+    });
+
     return (
       <div className="relative flex flex-col items-center justify-center w-full h-full pb-1">
         <span>{date.getDate()}</span>
@@ -47,6 +55,7 @@ export function EmployeeClocksCalendar({ employee, fichajes, onViewFichaje }: Em
           {hasBreak && <div className="h-1 w-1 rounded-full bg-blue-500" />}
           {hasClockOut && <div className="h-1 w-1 rounded-full bg-red-500" />}
           {hasPendingRequest && <div className="h-1 w-1 rounded-full bg-orange-500" />}
+          {holiday && <div className="h-1 w-1 rounded-full bg-pink-500" />}
         </div>
       </div>
     );
@@ -75,6 +84,7 @@ export function EmployeeClocksCalendar({ employee, fichajes, onViewFichaje }: Em
           <div className="flex items-center gap-1"><div className="h-1.5 w-1.5 rounded-full bg-blue-500" /> Descanso</div>
           <div className="flex items-center gap-1"><div className="h-1.5 w-1.5 rounded-full bg-red-500" /> Salida</div>
           <div className="flex items-center gap-1"><div className="h-1.5 w-1.5 rounded-full bg-orange-500" /> Pendiente</div>
+          <div className="flex items-center gap-1"><div className="h-1.5 w-1.5 rounded-full bg-pink-500" /> Festivo</div>
         </div>
       </div>
 
