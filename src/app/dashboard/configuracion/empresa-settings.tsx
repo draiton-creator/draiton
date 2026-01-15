@@ -729,95 +729,124 @@ export function EmpresaSettings() {
                                         'nota-credito': 'Notas de Crédito',
                                         recurrente: 'Facturas Recurrentes'
                                     }) as [keyof typeof invoiceSeries, string][]).map(([key, label]) => {
-                                        const seriesArray = invoiceSeries[key] || [{ id: Date.now().toString(), name: 'Principal', prefix: getDefaultPrefix(key), nextNumber: 1, useYear: true, isDefault: true }];
+                                        // Obtener la serie y asegurar que sea un array
+                                        let seriesArray = invoiceSeries[key];
+
+                                        // Validación defensiva: Si no es un array o está vacío, crear uno por defecto
+                                        if (!Array.isArray(seriesArray)) {
+                                            // Si es un objeto, convertirlo a array
+                                            if (seriesArray && typeof seriesArray === 'object') {
+                                                seriesArray = [seriesArray];
+                                            } else {
+                                                // Si es undefined o null, crear array por defecto
+                                                seriesArray = [{
+                                                    id: Date.now().toString(),
+                                                    name: 'Principal',
+                                                    prefix: getDefaultPrefix(key),
+                                                    nextNumber: 1,
+                                                    useYear: true,
+                                                    isDefault: true
+                                                }];
+                                            }
+                                        } else if (seriesArray.length === 0) {
+                                            // Si es un array vacío, agregar una serie por defecto
+                                            seriesArray = [{
+                                                id: Date.now().toString(),
+                                                name: 'Principal',
+                                                prefix: getDefaultPrefix(key),
+                                                nextNumber: 1,
+                                                useYear: true,
+                                                isDefault: true
+                                            }];
+                                        }
 
                                         return (
-                                          <div key={key} className="space-y-4 p-4 border rounded-lg bg-card/50">
-                                            <div className="flex justify-between items-center">
-                                              <h4 className="font-medium">{label}</h4>
-                                            </div>
-
-                                            <div className="space-y-4">
-                                              {seriesArray.map((series: any, index: number) => (
-                                                <div key={series.id} className="grid grid-cols-1 sm:grid-cols-12 gap-4 p-4 border rounded-md bg-background">
-                                                  <div className="space-y-2 sm:col-span-3">
-                                                    <Label className="text-xs">Nombre de la Serie</Label>
-                                                    <Input
-                                                      value={series.name}
-                                                      onChange={e => updateSeriesProperty(key, index, 'name', e.target.value)}
-                                                      placeholder="Ej: IVA 21%, Formación 0%"
-                                                    />
-                                                  </div>
-                                                  <div className="space-y-2 sm:col-span-3">
-                                                    <Label className="text-xs">Prefijo</Label>
-                                                    <Input
-                                                      value={series.prefix}
-                                                      onChange={e => updateSeriesProperty(key, index, 'prefix', e.target.value.toUpperCase())}
-                                                      placeholder="EJ: FACT"
-                                                    />
-                                                  </div>
-                                                  <div className="space-y-2 sm:col-span-2">
-                                                    <Label className="text-xs">Próximo Número</Label>
-                                                    <Input
-                                                      type="number"
-                                                      value={series.nextNumber}
-                                                      onChange={e => updateSeriesProperty(key, index, 'nextNumber', parseInt(e.target.value) || 1)}
-                                                      min="1"
-                                                    />
-                                                  </div>
-                                                  <div className="space-y-2 flex flex-col justify-end sm:col-span-1">
-                                                    <div className="flex items-center space-x-2 pt-5">
-                                                      <Switch
-                                                        id={`use-year-${key}-${index}`}
-                                                        checked={series.useYear}
-                                                        onCheckedChange={checked => updateSeriesProperty(key, index, 'useYear', checked)}
-                                                      />
-                                                      <Label htmlFor={`use-year-${key}-${index}`} className="text-xs cursor-pointer">Año</Label>
-                                                    </div>
-                                                  </div>
-                                                  <div className="space-y-2 flex flex-col justify-end sm:col-span-1">
-                                                    <div className="flex items-center space-x-2 pt-5">
-                                                      <Switch
-                                                        id={`is-default-${key}-${index}`}
-                                                        checked={series.isDefault}
-                                                        onCheckedChange={checked => handleSetDefaultSeries(key, index)}
-                                                      />
-                                                      <Label htmlFor={`is-default-${key}-${index}`} className="text-xs cursor-pointer">Predet.</Label>
-                                                    </div>
-                                                  </div>
-                                                  <div className="space-y-2 flex flex-col justify-end sm:col-span-2">
-                                                    <div className="flex items-center space-x-2 pt-5">
-                                                      {seriesArray.length > 1 && (
-                                                        <Button
-                                                          type="button"
-                                                          variant="outline"
-                                                          size="icon"
-                                                          onClick={() => deleteSeries(key, index)}
-                                                          className="h-8 w-8"
-                                                        >
-                                                          <Trash2 className="h-4 w-4 text-destructive" />
-                                                        </Button>
-                                                      )}
-                                                    </div>
-                                                  </div>
+                                            <div key={key} className="space-y-4 p-4 border rounded-lg bg-card/50">
+                                                <div className="flex justify-between items-center">
+                                                    <h4 className="font-medium">{label}</h4>
                                                 </div>
-                                              ))}
 
-                                              <Button
-                                                type="button"
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() => addNewSeries(key)}
-                                                className="w-full"
-                                                disabled={!multiSeriesEnabled}
-                                              >
-                                                <Plus className="h-4 w-4 mr-2" />
-                                                Añadir Nueva Serie
-                                              </Button>
+                                                <div className="space-y-4">
+                                                    {seriesArray.map((series: any, index: number) => (
+                                                        <div key={series.id} className="grid grid-cols-1 sm:grid-cols-12 gap-4 p-4 border rounded-md bg-background">
+                                                            <div className="space-y-2 sm:col-span-3">
+                                                                <Label className="text-xs">Nombre de la Serie</Label>
+                                                                <Input
+                                                                    value={series.name}
+                                                                    onChange={e => updateSeriesProperty(key, index, 'name', e.target.value)}
+                                                                    placeholder="Ej: IVA 21%, Formación 0%"
+                                                                />
+                                                            </div>
+                                                            <div className="space-y-2 sm:col-span-3">
+                                                                <Label className="text-xs">Prefijo</Label>
+                                                                <Input
+                                                                    value={series.prefix}
+                                                                    onChange={e => updateSeriesProperty(key, index, 'prefix', e.target.value.toUpperCase())}
+                                                                    placeholder="EJ: FACT"
+                                                                />
+                                                            </div>
+                                                            <div className="space-y-2 sm:col-span-2">
+                                                                <Label className="text-xs">Próximo Número</Label>
+                                                                <Input
+                                                                    type="number"
+                                                                    value={series.nextNumber}
+                                                                    onChange={e => updateSeriesProperty(key, index, 'nextNumber', parseInt(e.target.value) || 1)}
+                                                                    min="1"
+                                                                />
+                                                            </div>
+                                                            <div className="space-y-2 flex flex-col justify-end sm:col-span-1">
+                                                                <div className="flex items-center space-x-2 pt-5">
+                                                                    <Switch
+                                                                        id={`use-year-${key}-${index}`}
+                                                                        checked={series.useYear}
+                                                                        onCheckedChange={checked => updateSeriesProperty(key, index, 'useYear', checked)}
+                                                                    />
+                                                                    <Label htmlFor={`use-year-${key}-${index}`} className="text-xs cursor-pointer">Año</Label>
+                                                                </div>
+                                                            </div>
+                                                            <div className="space-y-2 flex flex-col justify-end sm:col-span-1">
+                                                                <div className="flex items-center space-x-2 pt-5">
+                                                                    <Switch
+                                                                        id={`is-default-${key}-${index}`}
+                                                                        checked={series.isDefault}
+                                                                        onCheckedChange={checked => handleSetDefaultSeries(key, index)}
+                                                                    />
+                                                                    <Label htmlFor={`is-default-${key}-${index}`} className="text-xs cursor-pointer">Predet.</Label>
+                                                                </div>
+                                                            </div>
+                                                            <div className="space-y-2 flex flex-col justify-end sm:col-span-2">
+                                                                <div className="flex items-center space-x-2 pt-5">
+                                                                    {seriesArray.length > 1 && (
+                                                                        <Button
+                                                                            type="button"
+                                                                            variant="outline"
+                                                                            size="icon"
+                                                                            onClick={() => deleteSeries(key, index)}
+                                                                            className="h-8 w-8"
+                                                                        >
+                                                                            <Trash2 className="h-4 w-4 text-destructive" />
+                                                                        </Button>
+                                                                    )}
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    ))}
+
+                                                    <Button
+                                                        type="button"
+                                                        variant="outline"
+                                                        size="sm"
+                                                        onClick={() => addNewSeries(key)}
+                                                        className="w-full"
+                                                        disabled={!multiSeriesEnabled}
+                                                    >
+                                                        <Plus className="h-4 w-4 mr-2" />
+                                                        Añadir Nueva Serie
+                                                    </Button>
+                                                </div>
                                             </div>
-                                          </div>
                                         );
-                                      })}
+                                    })}
                                 </div>
                             </CollapsibleContent>
                         </Collapsible>

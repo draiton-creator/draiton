@@ -29,14 +29,18 @@ const initialContent = {
   ],
 };
 
-export function ContentTab() {
+interface ContentTabProps {
+  addNotification?: (title: string, message: string, type?: 'info' | 'success' | 'warning' | 'error') => void;
+}
+
+export function ContentTab({ addNotification }: ContentTabProps) {
   const { toast } = useToast();
 
   const handleSave = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
     const data = Object.fromEntries(formData.entries());
-    
+
     // In a real app, you'd send this data to a server action to update the database.
     console.log('Contenido a guardar:', data);
 
@@ -72,23 +76,23 @@ export function ContentTab() {
 
             {/* Features Section */}
             <div className="space-y-4 p-4 border rounded-lg">
-               <h3 className="text-lg font-medium">Sección de Características</h3>
-                <Accordion type="single" collapsible className="w-full">
-                  {initialContent.features.map((feature, index) => (
-                      <AccordionItem value={`item-${index}`} key={index}>
-                          <AccordionTrigger>{feature.title}</AccordionTrigger>
-                          <AccordionContent className="space-y-4">
-                               <div className="space-y-2">
-                                  <Label htmlFor={`featureTitle${index}`}>Título de la Característica</Label>
-                                  <Input id={`featureTitle${index}`} name={`featureTitle${index}`} defaultValue={feature.title} />
-                              </div>
-                              <div className="space-y-2">
-                                  <Label htmlFor={`featureDescription${index}`}>Descripción</Label>
-                                  <Textarea id={`featureDescription${index}`} name={`featureDescription${index}`} defaultValue={feature.description} rows={2} />
-                              </div>
-                          </AccordionContent>
-                      </AccordionItem>
-                  ))}
+              <h3 className="text-lg font-medium">Sección de Características</h3>
+              <Accordion type="single" collapsible className="w-full">
+                {initialContent.features.map((feature, index) => (
+                  <AccordionItem value={`item-${index}`} key={index}>
+                    <AccordionTrigger>{feature.title}</AccordionTrigger>
+                    <AccordionContent className="space-y-4">
+                      <div className="space-y-2">
+                        <Label htmlFor={`featureTitle${index}`}>Título de la Característica</Label>
+                        <Input id={`featureTitle${index}`} name={`featureTitle${index}`} defaultValue={feature.title} />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor={`featureDescription${index}`}>Descripción</Label>
+                        <Textarea id={`featureDescription${index}`} name={`featureDescription${index}`} defaultValue={feature.description} rows={2} />
+                      </div>
+                    </AccordionContent>
+                  </AccordionItem>
+                ))}
               </Accordion>
             </div>
 

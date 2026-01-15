@@ -1,26 +1,27 @@
-
 'use client';
 
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { type User } from "@/context/auth-context";
+import { type User, AuthContext } from "@/context/auth-context";
 import { getRoleBadgeClass } from "@/lib/utils";
 import { cn } from "@/lib/utils";
-import { Mail, Calendar, Building, Phone, MapPin, FileText, Banknote } from "lucide-react";
+import { Mail, Calendar, Building, Phone, MapPin, FileText, Banknote, UserX } from "lucide-react";
 import { format } from 'date-fns';
 import { es } from "date-fns/locale";
 import { InfoRow } from "./info-row";
 import { Separator } from "@/components/ui/separator";
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useContext } from 'react';
 import { collection, query, where, onSnapshot, getDocs, orderBy, doc, updateDoc } from 'firebase/firestore';
-import { db } from "@/lib/firebase/config";
+import { db, auth } from "@/lib/firebase/config";
 import { getStorage, ref, uploadBytes, getDownloadURL } from 'firebase/storage';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, LogIn, LogOut, Coffee } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { useRouter } from 'next/navigation';
+import { signInWithCustomToken } from "firebase/auth";
 
 const storage = getStorage();
 
@@ -30,6 +31,59 @@ const getInitials = (name: string) => {
 };
 
 export function UserDetailCard({ user }: { user: User }) {
+    const { toast } = useToast();
+    const router = useRouter();
+    const [isImpersonating, setIsImpersonating] = useState(false);
+    const { user: adminUser } = useContext(AuthContext);
+    
+    const handleImpersonate = async () => {
+        if (!adminUser) {
+            toast({ variant: "destructive", title: "Error", description: "No se pudo verificar al administrador para realizar esta acción." });
+            return;
+        }
+        if (!confirm(`ADVERTENCIA: Vas a iniciar sesión como ${user.displayName}. Tu sesión de administrador se cerrará y serás redirigido. ¿Estás seguro?`)) {
+            return;
+        }
+
+        setIsImpersonating(true);
+        try {
+            const idToken = await adminUser.getIdToken();
+            const response = await fetch('/api/admin/impersonate', {
+                method: 'POST',
+                headers: { 
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${idToken}`
+                },
+                body: JSON.stringify({ userId: user.uid }),
+            });
+
+            if (!response.ok) {
+                const err = await response.json();
+                throw new Error(err.error || 'No se pudo obtener el token de suplantación.');
+            }
+
+            const { customToken } = await response.json();
+
+            await signInWithCustomToken(auth, customToken);
+            
+            toast({
+                title: 'Suplantación Exitosa',
+                description: `Has iniciado sesión como ${user.displayName}. Serás redirigido al panel de control.`,
+            });
+
+            // Redirect to the user's dashboard in the same tab
+            router.push('/dashboard');
+
+        } catch (error: any) {
+            console.error("Impersonation failed:", error);
+            toast({
+                variant: 'destructive',
+                title: 'Error de Suplantación',
+                description: error.message,
+            });
+            setIsImpersonating(false);
+        }
+    };
     
     const company = user?.company;
 
@@ -50,6 +104,22 @@ export function UserDetailCard({ user }: { user: User }) {
                         </Badge>
                         <div className="mt-4 w-full">
                             <EditUserInformation user={user} />
+                        </div>
+                        <div className="mt-2 w-full border-t pt-4">
+                             <Button 
+                                variant="destructive" 
+                                size="sm" 
+                                onClick={handleImpersonate} 
+                                disabled={isImpersonating || !adminUser || adminUser.uid === user.uid}
+                                className="w-full"
+                            >
+                                {isImpersonating ? (
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                ) : (
+                                    <UserX className="mr-2 h-4 w-4" />
+                                )}
+                                Iniciar sesión como Usuario
+                            </Button>
                         </div>
                     </CardContent>
                 </Card>

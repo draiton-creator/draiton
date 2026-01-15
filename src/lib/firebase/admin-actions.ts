@@ -32,7 +32,7 @@ export async function updateUser(uid: string, data: UserUpdateData): Promise<voi
 
 
 /**
- * Actualiza el rol de un usuario en Firestore.
+ * Actualiza el rol de un usuario en Firestore y establece los custom claims correspondientes.
  * @param uid - El ID del usuario a actualizar.
  * @param newRole - El nuevo rol a asignar ('free', 'pro', 'admin', 'empresa', 'employee').
  */
@@ -41,9 +41,25 @@ export async function updateUserRole(uid: string, newRole: 'free' | 'pro' | 'adm
     throw new Error("Se requiere el ID del usuario.");
   }
   const userDocRef = adminDb.collection('users').doc(uid);
-  // This is not a real admin action. In a real app, this would use
-  // the Admin SDK on a secure backend environment.
   await userDocRef.update({ role: newRole });
+
+  // Establecer custom claim para admins
+  if (newRole === 'admin') {
+    await admin.auth().setCustomUserClaims(uid, { admin: true });
+    console.log(`Custom claim 'admin' establecido para usuario ${uid}`);
+  } else {
+    // Remover el claim si ya no es admin
+    try {
+      const currentUser = await admin.auth().getUser(uid);
+      const currentClaims = currentUser.customClaims || {};
+      if (currentClaims.admin) {
+        await admin.auth().setCustomUserClaims(uid, { admin: false });
+        console.log(`Custom claim 'admin' removido para usuario ${uid}`);
+      }
+    } catch (error) {
+      console.error(`Error al actualizar custom claims para ${uid}:`, error);
+    }
+  }
 }
 
 /**
@@ -287,6 +303,34 @@ export async function assignTemporaryPasswordToEmployee(employeeId: string): Pro
       error: `No se pudo actualizar la contraseña: ${error.message}`
     };
   }
+}
+
+/**
+ * Sincroniza los custom claims de todos los usuarios admin existentes.
+ * Esta función debe ejecutarse una vez para sincronizar usuarios admin que fueron creados
+ * antes de que se implementara el sistema de custom claims.
+ * @returns Objeto con el número de usuarios sincronizados y errores
+ */
+export async function syncAdminCustomClaims(): Promise<{ synced: number; errors: number }> {
+  const adminUsersSnapshot = await adminDb.collection('users')
+    .where('role', '==', 'admin')
+    .get();
+
+  let synced = 0;
+  let errors = 0;
+
+  for (const doc of adminUsersSnapshot.docs) {
+    try {
+      await admin.auth().setCustomUserClaims(doc.id, { admin: true });
+      console.log(`Custom claim sincronizado para admin: ${doc.id}`);
+      synced++;
+    } catch (error) {
+      console.error(`Error sincronizando claims para ${doc.id}:`, error);
+      errors++;
+    }
+  }
+
+  return { synced, errors };
 }
 
 /**
