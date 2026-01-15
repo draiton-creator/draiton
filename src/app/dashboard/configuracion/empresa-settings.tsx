@@ -285,16 +285,26 @@ export function EmpresaSettings() {
             isDefault: false
         };
 
-        setInvoiceSeries(prev => ({
-            ...prev,
-            [type]: [...(prev[type] as any[] || []), newSeries]
-        }));
+        setInvoiceSeries(prev => {
+            // Asegurar que prev[type] sea un array antes de hacer spread
+            const currentSeries = prev[type];
+            const seriesArray = Array.isArray(currentSeries) ? currentSeries : (currentSeries ? [currentSeries] : []);
+
+            return {
+                ...prev,
+                [type]: [...seriesArray, newSeries]
+            };
+        });
     };
 
     // Función para actualizar una propiedad específica de una serie
     const updateSeriesProperty = (type: keyof typeof invoiceSeries, index: number, property: keyof InvoiceSeries, value: any) => {
         setInvoiceSeries(prev => {
-            const updatedSeries = [...(prev[type] as any[] || [])];
+            // Asegurar que prev[type] sea un array antes de hacer spread
+            const currentSeries = prev[type];
+            const seriesArray = Array.isArray(currentSeries) ? currentSeries : (currentSeries ? [currentSeries] : []);
+            const updatedSeries = [...seriesArray];
+
             updatedSeries[index] = {
                 ...updatedSeries[index],
                 [property]: value
@@ -309,7 +319,11 @@ export function EmpresaSettings() {
     // Función para establecer una serie como predeterminada
     const handleSetDefaultSeries = (type: keyof typeof invoiceSeries, index: number) => {
         setInvoiceSeries(prev => {
-            const updatedSeries = [...(prev[type] as any[] || [])];
+            // Asegurar que prev[type] sea un array antes de hacer spread
+            const currentSeries = prev[type];
+            const seriesArray = Array.isArray(currentSeries) ? currentSeries : (currentSeries ? [currentSeries] : []);
+            const updatedSeries = [...seriesArray];
+
             // Desmarcar todas como predeterminadas
             updatedSeries.forEach(s => s.isDefault = false);
             // Marcar la seleccionada como predeterminada
@@ -324,7 +338,10 @@ export function EmpresaSettings() {
     // Función para eliminar una serie
     const deleteSeries = (type: keyof typeof invoiceSeries, index: number) => {
         setInvoiceSeries(prev => {
-            const updatedSeries = [...(prev[type] as any[] || [])];
+            // Asegurar que prev[type] sea un array antes de hacer spread
+            const currentSeries = prev[type];
+            const seriesArray = Array.isArray(currentSeries) ? currentSeries : (currentSeries ? [currentSeries] : []);
+            const updatedSeries = [...seriesArray];
 
             // No permitir eliminar la última serie
             if (updatedSeries.length <= 1) {
@@ -768,7 +785,7 @@ export function EmpresaSettings() {
 
                                                 <div className="space-y-4">
                                                     {seriesArray.map((series: any, index: number) => (
-                                                        <div key={series.id} className="grid grid-cols-1 sm:grid-cols-12 gap-4 p-4 border rounded-md bg-background">
+                                                        <div key={`${key}-${series.id}`} className="grid grid-cols-1 sm:grid-cols-12 gap-4 p-4 border rounded-md bg-background">
                                                             <div className="space-y-2 sm:col-span-3">
                                                                 <Label className="text-xs">Nombre de la Serie</Label>
                                                                 <Input
