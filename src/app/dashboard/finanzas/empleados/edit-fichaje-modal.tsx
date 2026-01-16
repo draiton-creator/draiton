@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { format } from 'date-fns';
-import { doc, updateDoc, Timestamp, serverTimestamp, arrayUnion } from 'firebase/firestore';
+import { doc, updateDoc, getDoc, Timestamp, serverTimestamp, arrayUnion } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { useToast } from '@/hooks/use-toast';
 import { AuthContext } from '@/context/auth-context';
@@ -46,8 +46,12 @@ export function EditFichajeModal({ isOpen, onClose, fichaje }: EditFichajeModalP
             const newDateTime = new Date(`${date}T${time}`);
             const fichajeRef = doc(db, 'fichajes', fichaje.id);
 
-            const changeLogEntry: Omit<FichajeChangeLogEntry, 'changedAt'> & { changedAt: ReturnType<typeof serverTimestamp> } = {
-                changedAt: serverTimestamp() as any,
+            // Primero obtenemos el documento actual para tener el historial completo
+            const fichajeDoc = await getDoc(fichajeRef);
+            const currentHistory = fichajeDoc.data()?.changeHistory || [];
+
+            const newChangeLogEntry: Omit<FichajeChangeLogEntry, 'changedAt'> & { changedAt: Date } = {
+                changedAt: new Date(),
                 changedBy: user.uid,
                 changedByName: user.displayName || 'Usuario',
                 reason: reason.trim(),
@@ -68,7 +72,7 @@ export function EditFichajeModal({ isOpen, onClose, fichaje }: EditFichajeModalP
                 updatedByName: user.displayName || 'Usuario',
                 updateReason: reason,
                 updatedAt: serverTimestamp(),
-                changeHistory: arrayUnion(changeLogEntry)
+                changeHistory: [...currentHistory, newChangeLogEntry]
             });
 
             toast({ title: 'Fichaje actualizado', description: 'El registro ha sido modificado correctamente.' });
