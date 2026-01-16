@@ -246,77 +246,79 @@ export function WeeklyFichajesModal({
                             </table>
                         </div>
 
-                        {/* Detalle completo de fichajes */}
+                        {/* Detalle completo de fichajes con scroll independiente */}
                         <div>
                             <h3 className="text-lg font-semibold mb-3 flex items-center gap-2">
                                 <Calendar className="h-5 w-5" />
                                 Detalle Completo de Fichajes
                             </h3>
-                            
-                            <div className="space-y-4">
-                                {weekDays.map(day => {
-                                    const dayKey = format(day, 'yyyy-MM-dd');
-                                    const dayFichajes = fichajesByDay[dayKey] || [];
-                                    const sortedDayFichajes = [...dayFichajes].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
-                                    
-                                    return (
-                                        <div key={dayKey} className="border rounded-lg p-4">
-                                            <h4 className="font-bold text-gray-700 mb-2">
-                                                {format(day, 'EEEE dd/MM/yyyy', { locale: es })}
-                                            </h4>
-                                            
-                                            {sortedDayFichajes.length > 0 ? (
-                                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
-                                                    {sortedDayFichajes.map((fichaje, idx) => {
-                                                        let icon, bgColor, textColor;
-                                                        
-                                                        switch (fichaje.type) {
-                                                            case 'Entrada':
-                                                                icon = <LogIn className="h-4 w-4" />;
-                                                                bgColor = 'bg-green-50';
-                                                                textColor = 'text-green-700';
-                                                                break;
-                                                            case 'Salida':
-                                                                icon = <LogOut className="h-4 w-4" />;
-                                                                bgColor = 'bg-red-50';
-                                                                textColor = 'text-red-700';
-                                                                break;
-                                                            case 'Inicio Descanso':
-                                                                icon = <Coffee className="h-4 w-4" />;
-                                                                bgColor = 'bg-blue-50';
-                                                                textColor = 'text-blue-700';
-                                                                break;
-                                                            case 'Fin Descanso':
-                                                                icon = <Coffee className="h-4 w-4" />;
-                                                                bgColor = 'bg-blue-100';
-                                                                textColor = 'text-blue-800';
-                                                                break;
-                                                            default:
-                                                                icon = <Clock className="h-4 w-4" />;
-                                                                bgColor = 'bg-gray-50';
-                                                                textColor = 'text-gray-700';
-                                                        }
-                                                        
-                                                        return (
-                                                            <div 
-                                                                key={`${fichaje.id}-${idx}`} 
-                                                                className={`p-2 rounded-md ${bgColor} flex items-center justify-between`}
-                                                            >
-                                                                <div className="flex items-center gap-2">
-                                                                    <span className={textColor}>{icon}</span>
-                                                                    <span className={`font-medium ${textColor}`}>{fichaje.type}</span>
+
+                            <div className="max-h-96 overflow-y-auto border rounded-lg p-2">
+                                <div className="space-y-4">
+                                    {weekDays.map(day => {
+                                        const dayKey = format(day, 'yyyy-MM-dd');
+                                        const dayFichajes = fichajesByDay[dayKey] || [];
+                                        const sortedDayFichajes = [...dayFichajes].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+
+                                        return (
+                                            <div key={dayKey} className="border rounded-lg p-4 bg-white">
+                                                <h4 className="font-bold text-gray-700 mb-2">
+                                                    {format(day, 'EEEE dd/MM/yyyy', { locale: es })}
+                                                </h4>
+
+                                                {sortedDayFichajes.length > 0 ? (
+                                                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2 max-h-60 overflow-y-auto p-1">
+                                                        {sortedDayFichajes.map((fichaje, idx) => {
+                                                            let icon, bgColor, textColor;
+
+                                                            switch (fichaje.type) {
+                                                                case 'Entrada':
+                                                                    icon = <LogIn className="h-4 w-4" />;
+                                                                    bgColor = 'bg-green-50';
+                                                                    textColor = 'text-green-700';
+                                                                    break;
+                                                                case 'Salida':
+                                                                    icon = <LogOut className="h-4 w-4" />;
+                                                                    bgColor = 'bg-red-50';
+                                                                    textColor = 'text-red-700';
+                                                                    break;
+                                                                case 'Inicio Descanso':
+                                                                    icon = <Coffee className="h-4 w-4" />;
+                                                                    bgColor = 'bg-blue-50';
+                                                                    textColor = 'text-blue-700';
+                                                                    break;
+                                                                case 'Fin Descanso':
+                                                                    icon = <Coffee className="h-4 w-4" />;
+                                                                    bgColor = 'bg-blue-100';
+                                                                    textColor = 'text-blue-800';
+                                                                    break;
+                                                                default:
+                                                                    icon = <Clock className="h-4 w-4" />;
+                                                                    bgColor = 'bg-gray-50';
+                                                                    textColor = 'text-gray-700';
+                                                            }
+
+                                                            return (
+                                                                <div
+                                                                    key={`${fichaje.id}-${idx}`}
+                                                                    className={`p-2 rounded-md ${bgColor} flex items-center justify-between`}
+                                                                >
+                                                                    <div className="flex items-center gap-2">
+                                                                        <span className={textColor}>{icon}</span>
+                                                                        <span className={`font-medium ${textColor}`}>{fichaje.type}</span>
+                                                                    </div>
+                                                                    <span className="text-sm">{format(fichaje.timestamp, 'HH:mm:ss')}</span>
                                                                 </div>
-                                                                <span className="text-sm">{format(fichaje.timestamp, 'HH:mm:ss')}</span>
-                                                            </div>
-                                                        );
-                                                    })}
-                                                </div>
-                                            ) : (
-                                                <p className="text-gray-500 italic">No hay fichajes registrados para este día.</p>
-                                            )}
-                                        </div>
-                                    );
-                                })}
+                                                            );
+                                                        })}
+                                                    </div>
+                                                ) : (
+                                                    <p className="text-gray-500 italic">No hay fichajes registrados para este día.</p>
+                                                )}
+                                            </div>
+                                        );
+                                    })}
+                                </div>
                             </div>
                         </div>
                     </div>
