@@ -221,7 +221,20 @@ export function FichajeEmpleadoTab() {
             let sessionBreakTotal = 0;
 
             for (const event of allEvents) {
-                if (event.eventType === 'entry' && !currentSessionStart) {
+                if (event.eventType === 'entry') {
+                    // Si ya hay una sesión en curso, terminarla antes de iniciar una nueva
+                    if (currentSessionStart) {
+                        const sessionDuration = (event.timestamp.getTime() - currentSessionStart.timestamp.getTime()) / (1000 * 60);
+                        // En este caso, solo tomamos el tiempo hasta el nuevo evento de entrada
+                        const netSessionDuration = Math.max(0, sessionDuration - sessionBreakTotal);
+                        totalMinutes += netSessionDuration;
+
+                        // Reiniciar variables para nueva sesión
+                        currentSessionStart = null;
+                        currentBreakStart = null;
+                        sessionBreakTotal = 0;
+                    }
+
                     // Iniciar nueva sesión
                     currentSessionStart = event;
                     sessionBreakTotal = 0; // Reiniciar contador de pausas para esta sesión
@@ -247,6 +260,9 @@ export function FichajeEmpleadoTab() {
                     currentBreakStart = null;
                 }
             }
+
+            // Si hay una sesión en curso al finalizar la lista de eventos, no se contabiliza
+            // ya que no tiene salida correspondiente
 
             const hours = Math.floor(totalMinutes / 60);
             const minutes = Math.floor(totalMinutes % 60);
