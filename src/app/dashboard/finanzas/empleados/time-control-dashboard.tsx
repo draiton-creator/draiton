@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, Fragment } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -26,6 +26,7 @@ import { type Employee, type Fichaje, type Absence } from './types';
 import type { Holiday } from '@/lib/firebase/user-settings-actions';
 import { format, isSameDay, startOfDay, endOfDay, isWithinInterval } from 'date-fns';
 import { es } from 'date-fns/locale';
+import { WeeklyFichajesModal } from './weekly-fichajes-modal';
 
 interface TimeControlDashboardProps {
     employees: Employee[];
@@ -47,6 +48,8 @@ interface EmployeeWithStatus extends Employee {
 export function TimeControlDashboard({ employees, fichajes, absences, holidays }: TimeControlDashboardProps) {
     const [searchTerm, setSearchTerm] = useState('');
     const [filterStatus, setFilterStatus] = useState<EmployeeStatus | 'all'>('all');
+    const [weeklyModalOpen, setWeeklyModalOpen] = useState(false);
+    const [selectedEmployeeForModal, setSelectedEmployeeForModal] = useState<Employee | null>(null);
 
     const now = new Date();
     const todayStart = startOfDay(now);
@@ -135,6 +138,7 @@ export function TimeControlDashboard({ employees, fichajes, absences, holidays }
     };
 
     return (
+        <Fragment>
         <div className="space-y-6 py-6">
             {/* Resumen de Métricas */}
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">
@@ -204,7 +208,15 @@ export function TimeControlDashboard({ employees, fichajes, absences, holidays }
                 <CardContent>
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                         {filteredEmployees.length > 0 ? filteredEmployees.map(emp => (
-                            <EmployeeStatusCard key={emp.id} employee={emp} getStatusBadge={getStatusBadge} />
+                            <EmployeeStatusCard
+                                key={emp.id}
+                                employee={emp}
+                                getStatusBadge={getStatusBadge}
+                                onCardClick={() => {
+                                    setSelectedEmployeeForModal(emp);
+                                    setWeeklyModalOpen(true);
+                                }}
+                            />
                         )) : (
                             <div className="col-span-full py-12 text-center text-muted-foreground bg-gray-50 rounded-xl border-2 border-dashed">
                                 <Users className="h-12 w-12 mx-auto mb-4 opacity-20" />
@@ -262,6 +274,17 @@ export function TimeControlDashboard({ employees, fichajes, absences, holidays }
                 </Card>
             </div>
         </div>
+
+        {/* Modal para ver fichajes semanales */}
+        {weeklyModalOpen && selectedEmployeeForModal && (
+            <WeeklyFichajesModal
+                isOpen={weeklyModalOpen}
+                onClose={() => setWeeklyModalOpen(false)}
+                employee={selectedEmployeeForModal}
+                fichajes={fichajes.filter(f => f.employeeId === selectedEmployeeForModal.id)}
+            />
+        )}
+        </Fragment>
     );
 }
 
@@ -298,7 +321,7 @@ function StatusFilterButton({ children, active, onClick, color = 'bg-primary' }:
     );
 }
 
-function EmployeeStatusCard({ employee, getStatusBadge }: { employee: EmployeeWithStatus, getStatusBadge: any }) {
+function EmployeeStatusCard({ employee, getStatusBadge, onCardClick }: { employee: EmployeeWithStatus, getStatusBadge: any, onCardClick: () => void }) {
     const [currentTime, setCurrentTime] = useState(new Date());
 
     // Update counter if working
@@ -320,10 +343,13 @@ function EmployeeStatusCard({ employee, getStatusBadge }: { employee: EmployeeWi
     }, [employee.startTime, employee.currentStatus, currentTime]);
 
     return (
-        <div className={cn(
-            "group relative p-4 rounded-2xl border bg-white transition-all duration-300 hover:shadow-lg hover:scale-[1.02]",
-            employee.currentStatus === 'working' ? "border-emerald-100 shadow-sm" : "border-gray-100"
-        )}>
+        <div
+            className={cn(
+                "group relative p-4 rounded-2xl border bg-white transition-all duration-300 hover:shadow-lg hover:scale-[1.02] cursor-pointer",
+                employee.currentStatus === 'working' ? "border-emerald-100 shadow-sm" : "border-gray-100"
+            )}
+            onClick={onCardClick}
+        >
             {/* Indicador de estado flotante */}
             <div className="absolute top-4 right-4">
                 {getStatusBadge(employee.currentStatus, employee.absenceType)}

@@ -15,6 +15,9 @@ import { cn } from '@/lib/utils';
 import type { DateRange } from 'react-day-picker';
 import { RequestChangeModal } from '../../proyectos/request-change-modal';
 import { ViewFichajeModal } from '../../proyectos/view-fichaje-modal';
+import { EditFichajeModal } from './edit-fichaje-modal';
+import { useContext } from 'react';
+import { AuthContext } from '@/context/auth-context';
 
 
 interface FichajeHistoryProps {
@@ -34,9 +37,11 @@ const getTypeClass = (type: Fichaje['type']) => {
 }
 
 export function FichajeHistory({ allFichajes }: FichajeHistoryProps) {
+  const { isEmpresa, isAdmin } = useContext(AuthContext); // Check permissions
   const [period, setPeriod] = useState<Period>('semana');
   const [customDateRange, setCustomDateRange] = useState<DateRange | undefined>(undefined);
   const [fichajeToChange, setFichajeToChange] = useState<Fichaje | null>(null);
+  const [fichajeToEditAdmin, setFichajeToEditAdmin] = useState<Fichaje | null>(null); // New state for admin edit
   const [fichajeToView, setFichajeToView] = useState<Fichaje | null>(null);
 
 
@@ -137,11 +142,18 @@ export function FichajeHistory({ allFichajes }: FichajeHistoryProps) {
           fichaje={fichajeToView}
         />
       )}
+      {fichajeToEditAdmin && (
+        <EditFichajeModal
+          isOpen={!!fichajeToEditAdmin}
+          onClose={() => setFichajeToEditAdmin(null)}
+          fichaje={fichajeToEditAdmin}
+        />
+      )}
       <Card>
         <CardHeader className="flex flex-col md:flex-row md:items-center justify-between">
           <div>
-            <CardTitle>Mi Historial de Fichajes</CardTitle>
-            <CardDescription>Consulta tus registros de entrada y salida.</CardDescription>
+            <CardTitle>Historial de Fichajes</CardTitle>
+            <CardDescription>Consulta y gestiona los registros de entrada y salida.</CardDescription>
           </div>
           <div className="flex flex-col sm:flex-row items-center gap-2">
             <Select value={period} onValueChange={(v) => setPeriod(v as Period)}>
@@ -199,7 +211,18 @@ export function FichajeHistory({ allFichajes }: FichajeHistoryProps) {
                       <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setFichajeToView(fichaje)}>
                         <Eye className="h-4 w-4" />
                       </Button>
-                      <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => setFichajeToChange(fichaje)}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="h-8 w-8"
+                        onClick={() => {
+                          if (isEmpresa || isAdmin) {
+                            setFichajeToEditAdmin(fichaje);
+                          } else {
+                            setFichajeToChange(fichaje);
+                          }
+                        }}
+                      >
                         <Edit className="h-4 w-4" />
                       </Button>
                     </TableCell>

@@ -29,6 +29,7 @@ import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import type { Fichaje } from './types';
 import { AuthContext } from '@/context/auth-context';
+import { useNotifications } from '@/context/notifications-context';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
@@ -44,6 +45,7 @@ interface RequestChangeModalProps {
 export function RequestChangeModal({ isOpen, onClose, fichaje, mode = 'edit', initialType }: RequestChangeModalProps) {
   const { toast } = useToast();
   const { user } = useContext(AuthContext);
+  const { sendNotification } = useNotifications();
   const [isLoading, setIsLoading] = useState(false);
   const [reason, setReason] = useState('');
 
@@ -87,9 +89,18 @@ export function RequestChangeModal({ isOpen, onClose, fichaje, mode = 'edit', in
         });
       } else {
         // Modo ADICIÓN
+        const isCompanyUser = (user as any).role === 'empresa' || (user as any).role === 'admin';
+        const ownerId = isCompanyUser ? user.uid : (user as any).companyOwnerId;
+
+        if (!ownerId) {
+          toast({ variant: 'destructive', title: 'Error', description: 'No se pudo determinar el propietario de la empresa.' });
+          setIsLoading(false);
+          return;
+        }
+
         await addDoc(collection(db, 'fichajes'), {
           employeeId: user.uid,
-          ownerId: (user as any).companyOwnerId,
+          ownerId: ownerId,
           employeeName: user.displayName,
           type: selectedType, // El tipo que el usuario elige
           timestamp: newTimestamp, // La hora que el usuario elige
@@ -102,17 +113,17 @@ export function RequestChangeModal({ isOpen, onClose, fichaje, mode = 'edit', in
         });
       }
 
-      // Notificación para la empresa
-      await addDoc(collection(db, 'notifications'), {
-        recipientId: (user as any).companyOwnerId,
-        senderId: user.uid,
-        senderName: user.displayName,
-        type: 'FICHAGE_CHANGE_REQUEST',
-        message: mode === 'edit' ? 'ha solicitado corregir un fichaje.' : 'ha solicitado añadir un fichaje olvidado.',
-        link: `/dashboard/finanzas?tab=empleados&subtab=fichajes`, // Link general ya que si es nuevo no tenemos ID aún fácilmente para el modal directo
-        isRead: false,
-        createdAt: serverTimestamp(),
-      });
+      // Notificación para la empresa usando el contexto
+      if (sendNotification) {
+        await sendNotification(
+          (user as any).companyOwnerId,
+          'Solicitud de Cambio de Fichaje',
+          `${user.displayName} ${mode === 'edit' ? 'solicita corregir un fichaje' : 'solicita añadir un fichaje manual'}.`,
+          'info',
+          'fichaje',
+          '/dashboard/finanzas?tab=empleados&subtab=fichajes'
+        );
+      }
 
 
       toast({

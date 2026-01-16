@@ -77,6 +77,21 @@ export type BreakDetails = {
     isJustified?: boolean;
 }
 
+export type FichajeChangeLogEntry = {
+    changedAt: Date;
+    changedBy: string;
+    changedByName: string;
+    reason: string;
+    previousValues: {
+        timestamp?: Date;
+        type?: 'Entrada' | 'Salida' | 'Inicio Descanso' | 'Fin Descanso';
+    };
+    newValues: {
+        timestamp?: Date;
+        type?: 'Entrada' | 'Salida' | 'Inicio Descanso' | 'Fin Descanso';
+    };
+};
+
 export type Fichaje = {
     id: string;
     employeeId: string;
@@ -92,6 +107,7 @@ export type Fichaje = {
     requesterName?: string;
     breakDetails?: BreakDetails;
     workModality?: 'Presencial' | 'Teletrabajo';
+    changeHistory?: FichajeChangeLogEntry[];
 }
 
 export type AbsenceType = 'Vacaciones' | 'Baja por enfermedad' | 'Paternidad/Maternidad' | 'Día propio' | 'Festivo' | 'Otro';

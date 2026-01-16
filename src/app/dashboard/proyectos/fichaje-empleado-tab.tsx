@@ -3,11 +3,11 @@
 import { useState, useContext, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { LogIn, LogOut, Loader2, Power, Coffee, AlertTriangle, AlertCircle } from 'lucide-react';
+import { LogIn, LogOut, Loader2, Power, Coffee, AlertTriangle, AlertCircle, Timer } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { collection, addDoc, serverTimestamp, query, where, onSnapshot, Timestamp, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import { format, isWithinInterval, addMinutes, subMinutes, set, isWithinInterval as isWithinDateInterval } from 'date-fns';
+import { format, isWithinInterval, addMinutes, subMinutes, set, isWithinInterval as isWithinDateInterval, startOfWeek, endOfWeek, eachDayOfInterval, differenceInHours } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { FichajeHistory } from './fichaje-history';
 import type { Employee, Fichaje, BreakDetails, WorkDay, WorkSchedule, Absence } from './types';
@@ -18,6 +18,7 @@ import { TimeProgressCards } from '@/app/dashboard/finanzas/empleados/time-contr
 import { WeeklyTimesheet } from '@/app/dashboard/finanzas/empleados/time-control/weekly-timesheet';
 import { processFichajes, getDailySeconds, getWeeklySeconds } from '@/lib/time-tracking'; // Importing new utility
 import { RequestChangeModal } from './request-change-modal'; // Local import for Proyectos
+import { WeeklyFichajesModal } from '@/app/dashboard/finanzas/empleados/weekly-fichajes-modal';
 
 type FichajeStatus = 'out' | 'in';
 type BreakStatus = 'working' | 'on_break';
@@ -71,6 +72,9 @@ export function FichajeEmpleadoTab() {
     const [fichajeToCorrection, setFichajeToCorrection] = useState<Fichaje | null>(null);
     const [isAddingForgotten, setIsAddingForgotten] = useState(false);
     const [forgottenInitialType, setForgottenInitialType] = useState<Fichaje['type'] | undefined>();
+
+    // Weekly Modal State
+    const [weeklyModalOpen, setWeeklyModalOpen] = useState(false);
 
     // Effect to update current time every second
     useEffect(() => {
@@ -165,18 +169,112 @@ export function FichajeEmpleadoTab() {
         return () => unsubscribe();
     }, [user?.uid]);
 
-    // Use the New Utility for logic
+    // Use the New Utility for logic - Updated to match modal calculation
     const { dailyWorkedMinutes, weeklyWorkedMinutes, weeklyWorkedSeconds, isStale } = useMemo(() => {
-        const processed = processFichajes(allFichajes, currentTime);
+        // Agrupar fichajes por día
+        const fichajesByDay = allFichajes.reduce((acc, fichaje) => {
+            const dayKey = format(fichaje.timestamp, 'yyyy-MM-dd');
+            if (!acc[dayKey]) {
+                acc[dayKey] = [];
+            }
+            acc[dayKey].push(fichaje);
+            return acc;
+        }, {} as Record<string, Fichaje[]>);
 
-        const dailySeconds = getDailySeconds(processed.dailyStats, currentTime);
-        const weeklySeconds = getWeeklySeconds(processed.dailyStats, currentTime);
+        // Calcular horas trabajadas para el día actual
+        const todayKey = format(currentTime, 'yyyy-MM-dd');
+        const todayFichajes = fichajesByDay[todayKey] || [];
+
+        // Calcular horas trabajadas para la semana actual
+        const weekStart = startOfWeek(currentTime, { weekStartsOn: 1 }); // Lunes
+        const weekEnd = endOfWeek(currentTime, { weekStartsOn: 1 }); // Domingo
+
+        const weekDays = eachDayOfInterval({ start: weekStart, end: weekEnd });
+        let weeklyTotal = 0;
+
+        // Calcular horas trabajadas por día
+        const calculateDailyHours = (dayFichajes: Fichaje[]) => {
+            if (!dayFichajes || dayFichajes.length === 0) return { hours: 0, minutes: 0, seconds: 0 };
+
+            // Ordenar fichajes por hora
+            const sortedFichajes = [...dayFichajes].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+
+            const entries = sortedFichajes.filter(f => f.type === 'Entrada');
+            const exits = sortedFichajes.filter(f => f.type === 'Salida');
+
+            // Separar pausas
+            const breaks = sortedFichajes.filter(f => f.type === 'Inicio Descanso' || f.type === 'Fin Descanso');
+
+            // Calcular horas trabajadas considerando posibles múltiples sesiones
+            let totalMinutes = 0;
+
+            // Agrupar entradas y salidas en sesiones
+            for (let i = 0; i < entries.length; i++) {
+                const entry = entries[i];
+
+                // Encontrar la siguiente salida después de esta entrada
+                const nextExits = exits.filter(exit => exit.timestamp >= entry.timestamp);
+                if (nextExits.length > 0) {
+                    const exit = nextExits[0]; // Tomamos la primera salida después de la entrada
+
+                    // Calcular minutos trabajados en esta sesión
+                    let sessionMinutes = (exit.timestamp.getTime() - entry.timestamp.getTime()) / (1000 * 60);
+
+                    // Restar pausas que ocurrieron durante esta sesión
+                    const sessionBreaks = breaks.filter(breakEvent =>
+                        breakEvent.timestamp > entry.timestamp && breakEvent.timestamp < exit.timestamp
+                    );
+
+                    // Agrupar pausas por inicio-fin
+                    for (let j = 0; j < sessionBreaks.length; j++) {
+                        if (sessionBreaks[j].type === 'Inicio Descanso') {
+                            const nextBreak = sessionBreaks[j + 1];
+                            if (nextBreak && nextBreak.type === 'Fin Descanso') {
+                                const breakMinutes = (nextBreak.timestamp.getTime() - sessionBreaks[j].timestamp.getTime()) / (1000 * 60);
+                                sessionMinutes -= breakMinutes;
+                                j++; // Saltar el Fin Descanso ya procesado
+                            }
+                        }
+                    }
+
+                    totalMinutes += Math.max(0, sessionMinutes); // Asegurar que no sea negativo
+                }
+            }
+
+            const hours = Math.floor(totalMinutes / 60);
+            const minutes = Math.floor(totalMinutes % 60);
+            const seconds = Math.floor((totalMinutes % 1) * 60);
+
+            return {
+                hours,
+                minutes,
+                seconds
+            };
+        };
+
+        // Calcular horas para el día actual
+        const dailyHours = calculateDailyHours(todayFichajes);
+        const dailyWorkedMinutes = dailyHours.hours * 60 + dailyHours.minutes;
+
+        // Calcular horas totales de la semana
+        weekDays.forEach(day => {
+            const dayKey = format(day, 'yyyy-MM-dd');
+            const dayFichajes = fichajesByDay[dayKey] || [];
+            const dailyHours = calculateDailyHours(dayFichajes);
+            weeklyTotal += dailyHours.hours * 60 + dailyHours.minutes;
+        });
+
+        // Determinar si hay sesión obsoleta (stale)
+        const lastFichaje = allFichajes.length > 0 ? allFichajes[0] : null;
+        const isStale = lastFichaje &&
+                       lastFichaje.type === 'Entrada' &&
+                       differenceInHours(currentTime, lastFichaje.timestamp) > 16;
 
         return {
-            dailyWorkedMinutes: Math.floor(dailySeconds / 60),
-            weeklyWorkedMinutes: Math.floor(weeklySeconds / 60),
-            weeklyWorkedSeconds: weeklySeconds,
-            isStale: processed.isStale
+            dailyWorkedMinutes: dailyWorkedMinutes,
+            weeklyWorkedMinutes: weeklyTotal,
+            weeklyWorkedSeconds: weeklyTotal * 60,
+            isStale: isStale
         };
     }, [allFichajes, currentTime]);
 
@@ -346,6 +444,32 @@ export function FichajeEmpleadoTab() {
             )}
 
             <div className="space-y-6">
+                {/* Botón para abrir el modal de fichajes semanales con cálculos detallados */}
+                <div className="w-full max-w-md mx-auto">
+                    <Button
+                        variant="outline"
+                        className="w-full"
+                        onClick={() => {
+                            if (currentEmployee) {
+                                setWeeklyModalOpen(true);
+                            } else {
+                                toast({
+                                    variant: 'destructive',
+                                    title: 'Error',
+                                    description: 'No se ha cargado la información del empleado.'
+                                });
+                            }
+                        }}
+                        disabled={!currentEmployee}
+                    >
+                        <Timer className="mr-2 h-4 w-4" />
+                        Ver Cálculo Detallado de Horas
+                    </Button>
+                    <p className="text-xs text-muted-foreground text-center mt-2">
+                        Consulta aquí tus horas trabajadas con cálculo preciso de entradas, salidas y descansos
+                    </p>
+                </div>
+
                 <Card className="w-full max-w-md mx-auto">
                     <CardHeader className="text-center">
                         <CardTitle className="text-2xl">Control de Jornada</CardTitle>
@@ -464,6 +588,16 @@ export function FichajeEmpleadoTab() {
 
                 <FichajeHistory allFichajes={allFichajes} />
             </div>
+
+            {/* Modal para ver fichajes semanales */}
+            {currentEmployee && (
+                <WeeklyFichajesModal
+                    isOpen={weeklyModalOpen}
+                    onClose={() => setWeeklyModalOpen(false)}
+                    employee={currentEmployee}
+                    fichajes={allFichajes}
+                />
+            )}
         </>
     );
 }

@@ -19,6 +19,8 @@ import { useToast } from '@/hooks/use-toast';
 import { FichajesHistoryTable } from './fichajes-history-table';
 import { TimeControlDashboard } from './time-control-dashboard';
 import type { Absence } from './types';
+import { PendingApprovalsWidget } from './pending-approvals-widget';
+import { PendingRequestsList } from './pending-requests-list';
 
 const getInitials = (name: string) => {
     if (!name) return 'U';
@@ -36,6 +38,32 @@ export function FichajesTab() {
     const [fichajeToView, setFichajeToView] = useState<Fichaje | null>(null);
     const [companyHolidays, setCompanyHolidays] = useState<Holiday[]>([]);
     const [absences, setAbsences] = useState<Absence[]>([]);
+    const [filterByPending, setFilterByPending] = useState(false); // New state to trigger pending filter in table
+
+    // Handle deep linking for 'subtab'
+    useEffect(() => {
+        if (typeof window !== 'undefined') {
+            const params = new URLSearchParams(window.location.search);
+            const subtab = params.get('subtab');
+            if (subtab === 'ausencias') {
+                // Determine where Absences are shown. 
+                // Currently, Absences are part of TimeControlDashboard or potentially a future separate view.
+                // For now, let's scroll to TimeControlDashboard which has "Ausencias HOY" or similar.
+                // OR if the user expects a full absences list, we might need to add that view.
+                // Given the user said "la sección de ausencias", we should probably ensure it's visible.
+                // Assuming it's in TimeControlDashboard for now, or we can add a specific anchor.
+                const element = document.getElementById('time-control-dashboard');
+                if (element) {
+                    element.scrollIntoView({ behavior: 'smooth' });
+                    // Maybe highlight it?
+                }
+            } else if (subtab === 'fichajes') {
+                // Scroll to fichajes table
+                const element = document.getElementById('history-table');
+                if (element) element.scrollIntoView({ behavior: 'smooth' });
+            }
+        }
+    }, [loading]); // Run when loading finishes or on mount
 
     useEffect(() => {
         if (!user) {
@@ -141,6 +169,12 @@ export function FichajesTab() {
                 />
             )}
             <div className="space-y-6">
+                <PendingApprovalsWidget onReviewClick={() => {
+                    setFilterByPending(true);
+                    // Scroll to table
+                    const tableElement = document.getElementById('history-table');
+                    if (tableElement) tableElement.scrollIntoView({ behavior: 'smooth' });
+                }} />
                 <Card className="border-none shadow-xl bg-white overflow-hidden">
                     <CardContent className="p-0 grid grid-cols-1 lg:grid-cols-12">
                         {/* Sidebar de Empleados */}
@@ -276,14 +310,22 @@ export function FichajesTab() {
                     </CardContent>
                 </Card>
 
-                <TimeControlDashboard
-                    employees={employees}
-                    fichajes={allFichajes}
-                    absences={absences}
-                    holidays={companyHolidays}
-                />
+                <div id="time-control-dashboard">
+                    <TimeControlDashboard
+                        employees={employees}
+                        fichajes={allFichajes}
+                        absences={absences}
+                        holidays={companyHolidays}
+                    />
+                </div>
 
-                <FichajesHistoryTable allFichajes={allFichajes} employees={employees} />
+                <div id="history-table">
+                    <FichajesHistoryTable
+                        allFichajes={allFichajes}
+                        employees={employees}
+                        initialStatusFilter={filterByPending ? 'pending' : undefined}
+                    />
+                </div>
             </div>
         </>
     );

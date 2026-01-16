@@ -3,11 +3,11 @@
 import { useState, useContext, useEffect, useMemo } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { LogIn, LogOut, Loader2, Power, Coffee, AlertTriangle, AlertCircle } from 'lucide-react';
+import { LogIn, LogOut, Loader2, Power, Coffee, AlertTriangle, AlertCircle, Timer } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { collection, addDoc, serverTimestamp, query, where, onSnapshot, Timestamp, doc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import { format, isWithinInterval, addMinutes, subMinutes, set, isWithinInterval as isWithinDateInterval } from 'date-fns';
+import { format, isWithinInterval, addMinutes, subMinutes, set, isWithinInterval as isWithinDateInterval, startOfDay, endOfDay, startOfWeek, endOfWeek, addDays } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { FichajeHistory } from './fichaje-history';
 import type { Employee, Fichaje, BreakDetails, WorkDay, WorkSchedule, Absence } from './types';
@@ -17,8 +17,9 @@ import { SelectWorkModalityModal } from './select-work-modality-modal';
 import { AuthContext } from '@/context/auth-context';
 import { TimeProgressCards } from './time-control/progress-cards';
 import { WeeklyTimesheet } from './time-control/weekly-timesheet';
-import { processFichajes, getDailySeconds, getWeeklySeconds } from '@/lib/time-tracking'; // Importing new utility
+import { processFichajes, getDailySeconds, getWeeklySeconds } from '@/lib/time-tracking';
 import { RequestChangeModal } from '../../proyectos/request-change-modal'; // Assuming available
+import { WeeklyFichajesModal } from './weekly-fichajes-modal';
 
 type FichajeStatus = 'out' | 'in';
 type BreakStatus = 'working' | 'on_break';
@@ -71,6 +72,9 @@ export function FichajeEmpleadoTab() {
     // Stale Session State
     const [isStaleSession, setIsStaleSession] = useState(false);
     const [fichajeToCorrection, setFichajeToCorrection] = useState<Fichaje | null>(null);
+
+    // Weekly Modal State
+    const [weeklyModalOpen, setWeeklyModalOpen] = useState(false);
 
     // Effect to update current time every second
     useEffect(() => {
@@ -187,8 +191,28 @@ export function FichajeEmpleadoTab() {
     const { dailyWorkedMinutes, weeklyWorkedMinutes, weeklyWorkedSeconds, isStale } = useMemo(() => {
         const processed = processFichajes(allFichajes, currentTime);
 
-        const dailySeconds = getDailySeconds(processed.dailyStats, currentTime);
-        const weeklySeconds = getWeeklySeconds(processed.dailyStats, currentTime);
+        // Calcular segundos trabajados solo para la semana actual
+        const weekStart = startOfWeek(currentTime, { weekStartsOn: 1 });
+        const weekEnd = endOfWeek(currentTime, { weekStartsOn: 1 });
+
+        // Generar las claves de días para la semana actual para comparar con processed.dailyStats
+        const weekDates = [];
+        let current = weekStart;
+        while (current <= weekEnd) {
+            weekDates.push(startOfDay(current).toISOString());
+            current = addDays(current, 1);
+        }
+
+        let weeklySeconds = 0;
+        weekDates.forEach(dateKey => {
+            if (processed.dailyStats[dateKey]) {
+                weeklySeconds += processed.dailyStats[dateKey];
+            }
+        });
+
+        // Calcular segundos trabajados solo para el día actual
+        const todayKey = startOfDay(currentTime).toISOString();
+        const dailySeconds = processed.dailyStats[todayKey] || 0;
 
         return {
             dailyWorkedMinutes: Math.floor(dailySeconds / 60),
@@ -359,6 +383,21 @@ export function FichajeEmpleadoTab() {
             )}
 
             <div className="space-y-6">
+                {/* Botón para abrir el modal de fichajes semanales con cálculos detallados */}
+                <div className="w-full max-w-md mx-auto">
+                    <Button
+                        variant="outline"
+                        className="w-full"
+                        onClick={() => setWeeklyModalOpen(true)}
+                    >
+                        <Timer className="mr-2 h-4 w-4" />
+                        Ver Cálculo Detallado de Horas
+                    </Button>
+                    <p className="text-xs text-muted-foreground text-center mt-2">
+                        Consulta aquí tus horas trabajadas con cálculo preciso de entradas, salidas y descansos
+                    </p>
+                </div>
+
                 <Card className="w-full max-w-md mx-auto">
                     <CardHeader className="text-center">
                         <CardTitle className="text-2xl">Control de Jornada</CardTitle>
@@ -465,6 +504,14 @@ export function FichajeEmpleadoTab() {
 
                 <FichajeHistory allFichajes={allFichajes} />
             </div>
+
+            {/* Modal de fichajes semanales */}
+            <WeeklyFichajesModal
+                isOpen={weeklyModalOpen}
+                onClose={() => setWeeklyModalOpen(false)}
+                employee={currentEmployee!}
+                fichajes={allFichajes}
+            />
         </>
     );
 }

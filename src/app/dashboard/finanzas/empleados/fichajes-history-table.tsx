@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -30,25 +30,43 @@ import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
 import type { DateRange } from 'react-day-picker';
 import { ViewFichajeModal } from '../../proyectos/view-fichaje-modal';
+import { EditFichajeModal } from './edit-fichaje-modal';
+import { Edit } from 'lucide-react'; // Ensure Edit icon is imported if not already
 
 interface FichajesHistoryTableProps {
   allFichajes: Fichaje[];
   employees: Employee[];
+  initialStatusFilter?: 'pending';
 }
 
 type Period = 'semana' | 'mes' | 'personalizado';
 
-export function FichajesHistoryTable({ allFichajes, employees }: FichajesHistoryTableProps) {
+export function FichajesHistoryTable({ allFichajes, employees, initialStatusFilter }: FichajesHistoryTableProps) {
   const [period, setPeriod] = useState<Period>('semana');
   const [customDateRange, setCustomDateRange] = useState<DateRange | undefined>(undefined);
   const [fichajeToView, setFichajeToView] = useState<Fichaje | null>(null);
+  const [fichajeToEdit, setFichajeToEdit] = useState<Fichaje | null>(null);
   const [filtroEmpleado, setFiltroEmpleado] = useState('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'pending'>('all'); // New internal state
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(10);
+
+  // Effect to react to prop change
+  useEffect(() => {
+    if (initialStatusFilter === 'pending') {
+      setStatusFilter('pending');
+      setPeriod('personalizado'); // Disable standard period constraints when reviewing pending
+      setCustomDateRange(undefined); // Clear date range to show ALL pending
+    }
+  }, [initialStatusFilter]);
 
   const employeeMap = useMemo(() => new Map(employees.map(e => [e.id, e])), [employees]);
 
   const filteredFichajes = useMemo(() => {
+    if (statusFilter === 'pending') {
+      return allFichajes.filter(f => f.requestStatus === 'pending');
+    }
+
     const now = new Date();
     let startDate: Date | undefined;
     let endDate: Date | undefined;
@@ -71,11 +89,12 @@ export function FichajesHistoryTable({ allFichajes, employees }: FichajesHistory
 
     return allFichajes.filter(f => {
       const byEmployee = filtroEmpleado === 'all' || f.employeeId === filtroEmpleado;
-      const byDate = !startDate || (f.timestamp >= startDate! && (endDate ? f.timestamp <= endDate : true));
+      // If filtering by specific period, check dates. If period is customized but empty (viewing all), skip date check
+      const byDate = (!startDate && period === 'personalizado' && !customDateRange) ? true : (!startDate || (f.timestamp >= startDate! && (endDate ? f.timestamp <= endDate : true)));
       return byEmployee && byDate;
     });
 
-  }, [allFichajes, period, customDateRange, filtroEmpleado]);
+  }, [allFichajes, period, customDateRange, filtroEmpleado, statusFilter]);
 
   const totalPages = Math.ceil(filteredFichajes.length / itemsPerPage);
   const paginatedFichajes = useMemo(() => {
@@ -87,6 +106,7 @@ export function FichajesHistoryTable({ allFichajes, employees }: FichajesHistory
     setFiltroEmpleado('all');
     setPeriod('semana');
     setCustomDateRange(undefined);
+    setStatusFilter('all'); // Clear status filter
     setCurrentPage(1);
   };
 
@@ -169,6 +189,13 @@ export function FichajesHistoryTable({ allFichajes, employees }: FichajesHistory
           isOpen={!!fichajeToView}
           onClose={() => setFichajeToView(null)}
           fichaje={fichajeToView}
+        />
+      )}
+      {fichajeToEdit && (
+        <EditFichajeModal
+          isOpen={!!fichajeToEdit}
+          onClose={() => setFichajeToEdit(null)}
+          fichaje={fichajeToEdit}
         />
       )}
       <Card className="border-none shadow-xl bg-white overflow-hidden">
@@ -360,6 +387,14 @@ export function FichajesHistoryTable({ allFichajes, employees }: FichajesHistory
                             onClick={() => setFichajeToView(fichaje)}
                           >
                             <Eye className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 rounded-xl opacity-0 group-hover:opacity-100 hover:bg-primary/10 hover:text-primary transition-all ml-1"
+                            onClick={() => setFichajeToEdit(fichaje)}
+                          >
+                            <Edit className="h-4 w-4" />
                           </Button>
                         </TableCell>
                       </TableRow>

@@ -18,20 +18,44 @@ interface EmployeeDayClocksProps {
 export function EmployeeDayClocks({ date, fichajes, onViewFichaje }: EmployeeDayClocksProps) {
     const sortedFichajes = fichajes.sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
 
-    const clockIns = sortedFichajes.filter(f => f.type === 'Entrada');
-    const clockOuts = sortedFichajes.filter(f => f.type === 'Salida');
-
+    // Calcular horas trabajadas considerando posibles múltiples sesiones
     let totalMinutes = 0;
-    if (clockIns.length > 0 && clockOuts.length > 0) {
-        const firstIn = clockIns[0].timestamp;
-        const lastOut = clockOuts[clockOuts.length - 1].timestamp;
-        totalMinutes = differenceInMinutes(lastOut, firstIn);
 
-        // Restar descansos
-        for (let i = 0; i < sortedFichajes.length - 1; i++) {
-            if (sortedFichajes[i].type === 'Inicio Descanso' && sortedFichajes[i + 1]?.type === 'Fin Descanso') {
-                totalMinutes -= differenceInMinutes(sortedFichajes[i + 1].timestamp, sortedFichajes[i].timestamp);
+    // Agrupar entradas y salidas en sesiones
+    const entries = sortedFichajes.filter(f => f.type === 'Entrada');
+    const exits = sortedFichajes.filter(f => f.type === 'Salida');
+    const breaks = sortedFichajes.filter(f => f.type === 'Inicio Descanso' || f.type === 'Fin Descanso');
+
+    // Calcular horas trabajadas por cada sesión (entrada -> salida)
+    for (let i = 0; i < entries.length; i++) {
+        const entry = entries[i];
+
+        // Encontrar la siguiente salida después de esta entrada
+        const nextExits = exits.filter(exit => exit.timestamp >= entry.timestamp);
+        if (nextExits.length > 0) {
+            const exit = nextExits[0]; // Tomamos la primera salida después de la entrada
+
+            // Calcular minutos trabajados en esta sesión
+            let sessionMinutes = (exit.timestamp.getTime() - entry.timestamp.getTime()) / (1000 * 60);
+
+            // Restar pausas que ocurrieron durante esta sesión
+            const sessionBreaks = breaks.filter(breakEvent =>
+                breakEvent.timestamp > entry.timestamp && breakEvent.timestamp < exit.timestamp
+            );
+
+            // Agrupar pausas por inicio-fin
+            for (let j = 0; j < sessionBreaks.length; j++) {
+                if (sessionBreaks[j].type === 'Inicio Descanso') {
+                    const nextBreak = sessionBreaks[j + 1];
+                    if (nextBreak && nextBreak.type === 'Fin Descanso') {
+                        const breakMinutes = (nextBreak.timestamp.getTime() - sessionBreaks[j].timestamp.getTime()) / (1000 * 60);
+                        sessionMinutes -= breakMinutes;
+                        j++; // Saltar el Fin Descanso ya procesado
+                    }
+                }
             }
+
+            totalMinutes += Math.max(0, sessionMinutes); // Asegurar que no sea negativo
         }
     }
 

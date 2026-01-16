@@ -65,6 +65,8 @@ import { es } from 'date-fns/locale';
 import Script from 'next/script';
 import { PendingInvitationBanner } from '@/components/ui/pending-invitation-banner';
 import Head from 'next/head';
+import { NotificationsProvider } from '@/context/notifications-context';
+import { NotificationsBell } from '@/components/layout/notifications-bell';
 
 
 type Notification = {
@@ -82,29 +84,8 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const isMobile = useIsMobile();
   const { startTour } = useTour();
-  const [notifications, setNotifications] = useState<Notification[]>([]);
   const [ticketUpdates, setTicketUpdates] = useState<number>(0);
 
-  useEffect(() => {
-    if (!user) return;
-
-    const q = query(
-      collection(db, 'notifications'),
-      where('recipientId', '==', user.uid),
-      orderBy('createdAt', 'desc')
-    );
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const notifs = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data(),
-        createdAt: (doc.data().createdAt as Timestamp).toDate()
-      } as Notification));
-      setNotifications(notifs);
-    });
-
-    return () => unsubscribe();
-  }, [user]);
 
   // Track support ticket updates
   useEffect(() => {
@@ -145,7 +126,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     return () => unsubscribe();
   }, [user]);
 
-  const unreadNotificationsCount = notifications.filter(n => !n.isRead).length;
+
 
   const { logout } = useContext(AuthContext);
 
@@ -165,16 +146,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     startTour(steps);
   };
 
-  const handleNotificationClick = async (notification: Notification) => {
-    if (!notification.isRead) {
-      const notifRef = doc(db, 'notifications', notification.id);
-      await updateDoc(notifRef, { isRead: true });
-    }
 
-    // Para notificaciones de cambio de fichaje, navegar a la URL específica
-    // que abrirá el modal correspondiente
-    router.push(notification.link);
-  };
 
   const isActive = (href: string) => {
     return pathname === href || (href !== '/dashboard' && pathname.startsWith(href));
@@ -373,35 +345,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
               {user?.role === 'pro' && <Badge variant="outline" className='border-yellow-400 bg-yellow-400/10 text-yellow-500 dark:border-yellow-400 dark:text-yellow-400'>PRO</Badge>}
               {user?.role === 'empresa' && <Badge variant="outline" className={cn('border-purple-400 bg-purple-400/10 text-purple-500 dark:border-purple-400 dark:text-purple-400')}>EMPRESA</Badge>}
 
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="relative">
-                    <Bell className="h-5 w-5" />
-                    {unreadNotificationsCount > 0 && (
-                      <span className="absolute top-0 right-0 block h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-background" />
-                    )}
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent className="w-80" align="end">
-                  <DropdownMenuLabel>Notificaciones</DropdownMenuLabel>
-                  <DropdownMenuSeparator />
-                  {notifications.length === 0 ? (
-                    <div className="px-2 py-1.5 text-sm text-muted-foreground">No tienes notificaciones</div>
-                  ) : (
-                    notifications.map(notif => (
-                      <DropdownMenuItem key={notif.id} onSelect={() => handleNotificationClick(notif)} className={cn("flex items-start gap-3 cursor-pointer", !notif.isRead && "font-semibold")}>
-                        {!notif.isRead && <span className="block h-2 w-2 mt-1.5 rounded-full bg-primary flex-shrink-0" />}
-                        <div className={cn(notif.isRead && "pl-5")}>
-                          <p>{notif.senderName} {notif.message}</p>
-                          <p className="text-xs text-muted-foreground font-normal">{formatDistanceToNow(notif.createdAt, { addSuffix: true, locale: es })}</p>
-                        </div>
-                      </DropdownMenuItem>
-                    ))
-                  )}
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem className="justify-center text-xs text-muted-foreground">Marcar todas como leídas</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+              <NotificationsBell />
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -467,7 +411,9 @@ export default function DashboardLayout({
 }) {
   return (
     <TourProvider>
-      <DashboardLayoutContent>{children}</DashboardLayoutContent>
+      <NotificationsProvider>
+        <DashboardLayoutContent>{children}</DashboardLayoutContent>
+      </NotificationsProvider>
     </TourProvider>
   )
 }

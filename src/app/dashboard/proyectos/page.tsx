@@ -81,6 +81,8 @@ export interface ProjectPhase {
   order: number;
 }
 
+import { Milestone, ProjectPhase, ProjectTimeline } from './types'; // Importing types if they exist or keeping interfaces
+
 export interface Milestone {
   name: string;
   description: string;
@@ -389,6 +391,8 @@ export default function OperacionesPage() {
             )}
           </div>
         </div>
+
+
 
         <Tabs value={activeTab} onValueChange={handleTabChange} className="w-full">
           <div className="bg-muted/30 p-1.5 rounded-xl inline-block mb-6 shadow-inner">
