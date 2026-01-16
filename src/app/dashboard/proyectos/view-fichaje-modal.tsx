@@ -13,15 +13,23 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { format } from 'date-fns';
+import { Input } from '@/components/ui/input';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Fichaje } from './types';
-import { Clock, Building, Briefcase, Info, AlertCircle, Calendar, Coffee, History, ArrowRight } from 'lucide-react';
+import { Clock, Building, Briefcase, Info, AlertCircle, Calendar, Coffee, History, ArrowRight, Save, Edit3 } from 'lucide-react';
+import { useState, useContext } from 'react';
+import { doc, updateDoc, getDoc, Timestamp, serverTimestamp } from 'firebase/firestore';
+import { db } from '@/lib/firebase/config';
+import { useToast } from '@/hooks/use-toast';
+import { AuthContext } from '@/context/auth-context';
 
 interface ViewFichajeModalProps {
     isOpen: boolean;
     onClose: () => void;
     fichaje: Fichaje;
+    onFichajeUpdated?: (updatedFichaje: Fichaje) => void; // Callback opcional para actualizar el fichaje después de editar
 }
 
 const DetailRow = ({ icon, label, value }: { icon: React.ReactNode, label: string, value: React.ReactNode }) => (
@@ -34,7 +42,9 @@ const DetailRow = ({ icon, label, value }: { icon: React.ReactNode, label: strin
     </div>
 );
 
-export function ViewFichajeModal({ isOpen, onClose, fichaje }: ViewFichajeModalProps) {
+export function ViewFichajeModal({ isOpen, onClose, fichaje, onFichajeUpdated }: ViewFichajeModalProps) {
+    const { user } = useContext(AuthContext);
+    const { toast } = useToast();
 
     const { breakDetails, workModality, requestStatus, changeHistory } = fichaje;
 
@@ -48,10 +58,79 @@ export function ViewFichajeModal({ isOpen, onClose, fichaje }: ViewFichajeModalP
     };
 
     const timestampDate = safeDate(fichaje.timestamp);
+    const requestedTimestampDate = safeDate(fichaje.requestedTimestamp);
 
     if (!timestampDate) return null;
 
     const hasChangeHistory = changeHistory && changeHistory.length > 0;
+
+    // Estados para edición
+    const [isEditing, setIsEditing] = useState(false);
+    const [editedTime, setEditedTime] = useState(format(timestampDate, 'HH:mm'));
+    const [editedType, setEditedType] = useState(fichaje.type);
+    const [loading, setLoading] = useState(false);
+
+    const handleSaveEdit = async () => {
+        if (!user) {
+            toast({ variant: 'destructive', title: 'Error', description: 'No se pudo identificar al usuario.' });
+            return;
+        }
+
+        setLoading(true);
+        try {
+            const newDateTime = new Date(`${format(timestampDate, 'yyyy-MM-dd')}T${editedTime}`);
+            const fichajeRef = doc(db, 'fichajes', fichaje.id);
+
+            // Obtener el historial actual
+            const fichajeDoc = await getDoc(fichajeRef);
+            const currentHistory = fichajeDoc.data()?.changeHistory || [];
+
+            const newChangeLogEntry = {
+                changedAt: new Date(),
+                changedBy: user.uid,
+                changedByName: user.displayName || 'Usuario',
+                reason: 'Edición manual por administrador',
+                previousValues: {
+                    timestamp: timestampDate,
+                    type: fichaje.type,
+                },
+                newValues: {
+                    timestamp: newDateTime,
+                    type: editedType,
+                },
+            };
+
+            await updateDoc(fichajeRef, {
+                timestamp: Timestamp.fromDate(newDateTime),
+                type: editedType,
+                updatedBy: user.uid,
+                updatedByName: user.displayName || 'Usuario',
+                updatedAt: serverTimestamp(),
+                changeHistory: [...currentHistory, newChangeLogEntry]
+            });
+
+            toast({ title: 'Fichaje actualizado', description: 'El registro ha sido modificado correctamente.' });
+
+            // Actualizar el fichaje en el estado padre si se proporciona el callback
+            if (onFichajeUpdated) {
+                const updatedFichaje = {
+                    ...fichaje,
+                    timestamp: newDateTime,
+                    type: editedType,
+                    changeHistory: [...currentHistory, newChangeLogEntry]
+                };
+                onFichajeUpdated(updatedFichaje);
+            }
+
+            setIsEditing(false);
+            onClose();
+        } catch (error) {
+            console.error("Error updating fichaje:", error);
+            toast({ variant: 'destructive', title: 'Error', description: 'No se pudo actualizar el fichaje.' });
+        } finally {
+            setLoading(false);
+        }
+    };
 
     return (
         <Dialog open={isOpen} onOpenChange={onClose}>
@@ -65,17 +144,57 @@ export function ViewFichajeModal({ isOpen, onClose, fichaje }: ViewFichajeModalP
                 <ScrollArea className="max-h-[60vh]">
                     <div className="py-4 space-y-4">
 
-                        <DetailRow
-                            icon={<Clock className="h-5 w-5" />}
-                            label="Registro"
-                            value={<><span className="font-bold">{fichaje.type}</span> a las {format(timestampDate, 'HH:mm:ss')}</>}
-                        />
+                        {/* Registro editable */}
+                        <div className="flex items-start gap-4">
+                            <div className="text-muted-foreground"><Clock className="h-5 w-5" /></div>
+                            <div className="flex-1">
+                                <p className="font-semibold text-sm">Registro</p>
+                                {isEditing ? (
+                                    <div className="flex gap-2 mt-1">
+                                        <Input
+                                            type="time"
+                                            value={editedTime}
+                                            onChange={(e) => setEditedTime(e.target.value)}
+                                            className="w-32"
+                                        />
+                                        <Select value={editedType} onValueChange={(v) => setEditedType(v as any)}>
+                                            <SelectTrigger className="w-32">
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="Entrada">Entrada</SelectItem>
+                                                <SelectItem value="Salida">Salida</SelectItem>
+                                                <SelectItem value="Inicio Descanso">Inicio Descanso</SelectItem>
+                                                <SelectItem value="Fin Descanso">Fin Descanso</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                ) : (
+                                    <div className="flex items-center justify-between">
+                                        <div className="text-sm text-muted-foreground">
+                                            <span className="font-bold">{fichaje.type}</span> a las {format(timestampDate, 'HH:mm:ss')}
+                                        </div>
+                                        <Button
+                                            size="sm"
+                                            variant="ghost"
+                                            onClick={() => setIsEditing(true)}
+                                            disabled={loading}
+                                        >
+                                            <Edit3 className="h-4 w-4" />
+                                        </Button>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* Fecha */}
                         <DetailRow
                             icon={<Calendar className="h-5 w-5" />}
                             label="Fecha"
                             value={format(timestampDate, 'PPP', { locale: es })}
                         />
 
+                        {/* Modalidad de trabajo */}
                         {workModality && (
                             <DetailRow
                                 icon={workModality === 'Presencial' ? <Building className="h-5 w-5" /> : <Briefcase className="h-5 w-5" />}
@@ -84,6 +203,7 @@ export function ViewFichajeModal({ isOpen, onClose, fichaje }: ViewFichajeModalP
                             />
                         )}
 
+                        {/* Detalles de la pausa */}
                         {breakDetails && (
                             <>
                                 <Separator />
@@ -110,6 +230,7 @@ export function ViewFichajeModal({ isOpen, onClose, fichaje }: ViewFichajeModalP
                             </>
                         )}
 
+                        {/* Solicitud de cambio - Mostrar con opacidad si está pendiente */}
                         {requestStatus && (
                             <>
                                 <Separator />
@@ -121,14 +242,33 @@ export function ViewFichajeModal({ isOpen, onClose, fichaje }: ViewFichajeModalP
                                             <Badge variant={requestStatus === 'approved' ? 'default' : requestStatus === 'rejected' ? 'destructive' : 'secondary'}>
                                                 {requestStatus.charAt(0).toUpperCase() + requestStatus.slice(1)}
                                             </Badge>
-                                            <p>Hora solicitada: {fichaje.requestedTimestamp ? format(safeDate(fichaje.requestedTimestamp) || new Date(), 'HH:mm') : '-'}</p>
-                                            {fichaje.requestChangeReason && <p className="italic">Motivo: "{fichaje.requestChangeReason}"</p>}
+                                            <p className={requestStatus === 'pending' ? 'opacity-60' : ''}>
+                                                Hora solicitada: {requestedTimestampDate ? format(requestedTimestampDate, 'HH:mm') : '-'}
+                                            </p>
+                                            {fichaje.requestChangeReason && (
+                                                <p className={`italic ${requestStatus === 'pending' ? 'opacity-60' : ''}`}>
+                                                    Motivo: "{fichaje.requestChangeReason}"
+                                                </p>
+                                            )}
                                         </div>
                                     }
                                 />
+
+                                {/* Mostrar la hora solicitada como semi-transparente si está pendiente */}
+                                {requestStatus === 'pending' && requestedTimestampDate && (
+                                    <div className="flex items-start gap-4 ml-8">
+                                        <div className="text-muted-foreground opacity-60">
+                                            <Clock className="h-4 w-4" />
+                                        </div>
+                                        <div className="text-sm text-muted-foreground opacity-60">
+                                            <span className="font-bold">Hora solicitada:</span> {format(requestedTimestampDate, 'HH:mm:ss')}
+                                        </div>
+                                    </div>
+                                )}
                             </>
                         )}
 
+                        {/* Historial de cambios */}
                         {hasChangeHistory && (
                             <>
                                 <Separator />
@@ -188,8 +328,27 @@ export function ViewFichajeModal({ isOpen, onClose, fichaje }: ViewFichajeModalP
                         )}
                     </div>
                 </ScrollArea>
-                <DialogFooter>
-                    <Button variant="outline" onClick={onClose}>Cerrar</Button>
+                <DialogFooter className="flex gap-2">
+                    {isEditing && (
+                        <>
+                            <Button
+                                variant="outline"
+                                onClick={() => setIsEditing(false)}
+                                disabled={loading}
+                            >
+                                Cancelar
+                            </Button>
+                            <Button
+                                onClick={handleSaveEdit}
+                                disabled={loading}
+                            >
+                                {loading ? 'Guardando...' : <><Save className="h-4 w-4 mr-2" /> Guardar</>}
+                            </Button>
+                        </>
+                    )}
+                    {!isEditing && (
+                        <Button variant="outline" onClick={onClose}>Cerrar</Button>
+                    )}
                 </DialogFooter>
             </DialogContent>
         </Dialog>
