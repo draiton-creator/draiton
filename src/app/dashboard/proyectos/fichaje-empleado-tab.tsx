@@ -208,36 +208,43 @@ export function FichajeEmpleadoTab() {
             // Calcular horas trabajadas considerando posibles múltiples sesiones
             let totalMinutes = 0;
 
-            // Agrupar entradas y salidas en sesiones
-            for (let i = 0; i < entries.length; i++) {
-                const entry = entries[i];
+            // Crear una lista combinada y ordenada cronológicamente
+            const allEvents = [
+                ...entries.map(e => ({ ...e, eventType: 'entry' })),
+                ...exits.map(e => ({ ...e, eventType: 'exit' })),
+                ...breaks.map(b => ({ ...b, eventType: b.type === 'Inicio Descanso' ? 'break_start' : 'break_end' }))
+            ].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
 
-                // Encontrar la siguiente salida después de esta entrada
-                const nextExits = exits.filter(exit => exit.timestamp >= entry.timestamp);
-                if (nextExits.length > 0) {
-                    const exit = nextExits[0]; // Tomamos la primera salida después de la entrada
+            // Procesar eventos secuencialmente para emparejar entradas y salidas correctamente
+            let currentSessionStart: Fichaje | null = null;
+            let currentBreakStart: Fichaje | null = null;
+            let sessionBreakTotal = 0;
 
-                    // Calcular minutos trabajados en esta sesión
-                    let sessionMinutes = (exit.timestamp.getTime() - entry.timestamp.getTime()) / (1000 * 60);
+            for (const event of allEvents) {
+                if (event.eventType === 'entry' && !currentSessionStart) {
+                    // Iniciar nueva sesión
+                    currentSessionStart = event;
+                    sessionBreakTotal = 0; // Reiniciar contador de pausas para esta sesión
+                } else if (event.eventType === 'exit' && currentSessionStart) {
+                    // Finalizar sesión actual
+                    const sessionDuration = (event.timestamp.getTime() - currentSessionStart.timestamp.getTime()) / (1000 * 60);
+                    const netSessionDuration = Math.max(0, sessionDuration - sessionBreakTotal);
+                    totalMinutes += netSessionDuration;
 
-                    // Restar pausas que ocurrieron durante esta sesión
-                    const sessionBreaks = breaks.filter(breakEvent =>
-                        breakEvent.timestamp > entry.timestamp && breakEvent.timestamp < exit.timestamp
-                    );
+                    // Reiniciar variables para próxima sesión
+                    currentSessionStart = null;
+                    currentBreakStart = null;
+                    sessionBreakTotal = 0;
+                } else if (event.eventType === 'break_start' && currentSessionStart && !currentBreakStart) {
+                    // Iniciar pausa dentro de una sesión activa
+                    currentBreakStart = event;
+                } else if (event.eventType === 'break_end' && currentSessionStart && currentBreakStart) {
+                    // Finalizar pausa y sumar al total de pausas de la sesión actual
+                    const breakDuration = (event.timestamp.getTime() - currentBreakStart.timestamp.getTime()) / (1000 * 60);
+                    sessionBreakTotal += breakDuration;
 
-                    // Agrupar pausas por inicio-fin
-                    for (let j = 0; j < sessionBreaks.length; j++) {
-                        if (sessionBreaks[j].type === 'Inicio Descanso') {
-                            const nextBreak = sessionBreaks[j + 1];
-                            if (nextBreak && nextBreak.type === 'Fin Descanso') {
-                                const breakMinutes = (nextBreak.timestamp.getTime() - sessionBreaks[j].timestamp.getTime()) / (1000 * 60);
-                                sessionMinutes -= breakMinutes;
-                                j++; // Saltar el Fin Descanso ya procesado
-                            }
-                        }
-                    }
-
-                    totalMinutes += Math.max(0, sessionMinutes); // Asegurar que no sea negativo
+                    // Reiniciar pausa actual
+                    currentBreakStart = null;
                 }
             }
 
