@@ -7,11 +7,12 @@ import { useContext, useEffect, useState } from 'react';
 import { AuthContext } from '@/context/auth-context';
 import { db } from '@/lib/firebase/config';
 import { collection, query, where, onSnapshot } from 'firebase/firestore';
-import Link from 'next/link';
+import { PendingFichajeRequestsModal } from '@/components/modals/pending-fichaje-requests-modal';
 
 export function PendingApprovalsWidget() {
     const { user, isEmpresa, isAdmin } = useContext(AuthContext);
     const [pendingRequests, setPendingRequests] = useState(0);
+    const [isModalOpen, setIsModalOpen] = useState(false);
 
     useEffect(() => {
         if (!user || (!isEmpresa && !isAdmin)) return;
@@ -34,42 +35,56 @@ export function PendingApprovalsWidget() {
         return null;
     }
 
+    const handleOpenModal = () => {
+        setIsModalOpen(true);
+    };
+
+    const handleCloseModal = () => {
+        setIsModalOpen(false);
+    };
+
     return (
-        <Card className="border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800">
-            <CardHeader className="pb-2">
-                <CardTitle className="text-amber-700 dark:text-amber-400 flex items-center gap-2">
-                    <AlertCircle className="h-5 w-5" />
-                    Solicitudes Pendientes
-                </CardTitle>
-                <CardDescription className="text-amber-600/80 dark:text-amber-500/80">
-                    Tienes empleados esperando aprobación.
-                </CardDescription>
-            </CardHeader>
-            <CardContent>
-                <div className="flex items-center justify-between">
-                    <div className="flex items-baseline gap-2">
-                        <span className="text-4xl font-bold text-amber-700 dark:text-amber-400">
-                            {pendingRequests}
-                        </span>
-                        <span className="text-sm font-medium text-amber-600 dark:text-amber-500">
-                            solicitudes
-                        </span>
-                    </div>
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        className="border-amber-300 text-amber-700 hover:bg-amber-100 hover:text-amber-800 dark:border-amber-700 dark:text-amber-400 dark:hover:bg-amber-900/50"
-                        asChild
-                    >
-                        <Link href="/dashboard/finanzas?tab=empleados" onClick={() => {
-                            // Optional: logic to ensure subtab is opened if managed by URL params
-                        }}>
+        <>
+            <Card className="border-amber-200 bg-amber-50 dark:bg-amber-950/20 dark:border-amber-800">
+                <CardHeader className="pb-2">
+                    <CardTitle className="text-amber-700 dark:text-amber-400 flex items-center gap-2">
+                        <AlertCircle className="h-5 w-5" />
+                        Solicitudes Pendientes
+                    </CardTitle>
+                    <CardDescription className="text-amber-600/80 dark:text-amber-500/80">
+                        Tienes empleados esperando aprobación.
+                    </CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <div className="flex items-center justify-between">
+                        <div className="flex items-baseline gap-2">
+                            <span className="text-4xl font-bold text-amber-700 dark:text-amber-400">
+                                {pendingRequests}
+                            </span>
+                            <span className="text-sm font-medium text-amber-600 dark:text-amber-500">
+                                solicitudes
+                            </span>
+                        </div>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            className="border-amber-300 text-amber-700 hover:bg-amber-100 hover:text-amber-800 dark:border-amber-700 dark:text-amber-400 dark:hover:bg-amber-900/50"
+                            onClick={handleOpenModal}
+                        >
                             Revisar
                             <ArrowRight className="ml-2 h-4 w-4" />
-                        </Link>
-                    </Button>
-                </div>
-            </CardContent>
-        </Card>
+                        </Button>
+                    </div>
+                </CardContent>
+            </Card>
+
+            {user && (
+                <PendingFichajeRequestsModal
+                    isOpen={isModalOpen}
+                    onClose={handleCloseModal}
+                    ownerId={user.uid}
+                />
+            )}
+        </>
     );
 }

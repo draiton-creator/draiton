@@ -15,12 +15,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { format, isSameDay, eachDayOfInterval, startOfWeek, endOfWeek, isMonday, isFriday, addWeeks } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Fichaje, Employee } from './types';
-import { Clock, Coffee, LogOut, LogIn, Calendar, Edit3, Save, X } from 'lucide-react';
+import { Clock, Coffee, LogOut, LogIn, Calendar, Edit3, Save, X, Download } from 'lucide-react';
 import { useState, useEffect, useContext } from 'react';
 import { doc, updateDoc, getDoc, Timestamp, serverTimestamp, collection, addDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { useToast } from '@/hooks/use-toast';
 import { AuthContext } from '@/context/auth-context';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 interface WeeklyFichajesModalProps {
     isOpen: boolean;
@@ -58,6 +60,188 @@ export function WeeklyFichajesModal({
 
     const goToCurrentWeek = () => {
         setCurrentWeekDate(new Date());
+    };
+
+    // Función para generar el PDF de la hoja de cálculo
+    const generatePDF = async () => {
+        const pdfDoc = new jsPDF();
+
+        // Agrupar fichajes por día
+        const fichajesByDay = fichajes.reduce((acc, fichaje) => {
+            const dayKey = format(fichaje.timestamp, 'yyyy-MM-dd');
+            if (!acc[dayKey]) {
+                acc[dayKey] = [];
+            }
+            acc[dayKey].push(fichaje);
+            return acc;
+        }, {} as Record<string, Fichaje[]>);
+
+        // Calcular horas trabajadas por día
+        const calculateDailyHours = (dayFichajes: Fichaje[]) => {
+            if (!dayFichajes || dayFichajes.length === 0) return { hours: 0, minutes: 0, entries: [], breaks: [] };
+
+            // Ordenar fichajes por hora
+            const sortedFichajes = [...dayFichajes].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+
+            const entries = sortedFichajes.filter(f => f.type === 'Entrada');
+            const exits = sortedFichajes.filter(f => f.type === 'Salida');
+
+            // Separar pausas
+            const breaks = sortedFichajes.filter(f => f.type === 'Inicio Descanso' || f.type === 'Fin Descanso');
+
+            // Calcular horas trabajadas considerando posibles múltiples sesiones
+            let totalMinutes = 0;
+
+            // Agrupar entradas y salidas en sesiones
+            for (let i = 0; i < entries.length; i++) {
+                const entry = entries[i];
+
+                // Encontrar la siguiente salida después de esta entrada
+                const nextExits = exits.filter(exit => exit.timestamp >= entry.timestamp);
+                if (nextExits.length > 0) {
+                    const exit = nextExits[0]; // Tomamos la primera salida después de la entrada
+
+                    // Calcular minutos trabajados en esta sesión
+                    let sessionMinutes = (exit.timestamp.getTime() - entry.timestamp.getTime()) / (1000 * 60);
+
+                    // Restar pausas que ocurrieron durante esta sesión
+                    const sessionBreaks = breaks.filter(breakEvent =>
+                        breakEvent.timestamp > entry.timestamp && breakEvent.timestamp < exit.timestamp
+                    );
+
+                    // Agrupar pausas por inicio-fin
+                    for (let j = 0; j < sessionBreaks.length; j++) {
+                        if (sessionBreaks[j].type === 'Inicio Descanso') {
+                            const nextBreak = sessionBreaks[j + 1];
+                            if (nextBreak && nextBreak.type === 'Fin Descanso') {
+                                const breakMinutes = (nextBreak.timestamp.getTime() - sessionBreaks[j].timestamp.getTime()) / (1000 * 60);
+                                sessionMinutes -= breakMinutes;
+                                j++; // Saltar el Fin Descanso ya procesado
+                            }
+                        }
+                    }
+
+                    totalMinutes += Math.max(0, sessionMinutes); // Asegurar que no sea negativo
+                }
+            }
+
+            const hours = Math.floor(totalMinutes / 60);
+            const minutes = Math.floor(totalMinutes % 60);
+
+            return {
+                hours,
+                minutes,
+                entries: entries.map(e => format(e.timestamp, 'HH:mm')),
+                breaks: breaks.map(b => ({
+                    type: b.type,
+                    time: format(b.timestamp, 'HH:mm'),
+                    details: b.breakDetails
+                }))
+            };
+        };
+
+        // Calcular horas totales de la semana
+        const weeklyTotal = weekDays.reduce((total, day) => {
+            const dayKey = format(day, 'yyyy-MM-dd');
+            const dayFichajes = fichajesByDay[dayKey] || [];
+            const dailyHours = calculateDailyHours(dayFichajes);
+            return total + dailyHours.hours * 60 + dailyHours.minutes;
+        }, 0);
+
+        const weeklyHours = Math.floor(weeklyTotal / 60);
+        const weeklyMinutes = weeklyTotal % 60;
+
+        // Agregar encabezado
+        try {
+            // Aquí se podría agregar el logo de la empresa si está disponible
+            // Por ahora, pondremos el nombre de la empresa en lugar del logo
+            pdfDoc.setFontSize(16);
+            pdfDoc.setFont(undefined, 'bold');
+            pdfDoc.text('DRAITON', 20, 20);
+            pdfDoc.setFont(undefined, 'normal');
+            pdfDoc.setFontSize(10);
+            pdfDoc.text('Tu centro de operaciones para autónomos y pequeñas empresas', 20, 26);
+        } catch (e) {
+            console.error('Error al agregar el logo:', e);
+        }
+
+        // Título principal
+        pdfDoc.setFontSize(18);
+        pdfDoc.setFont(undefined, 'bold');
+        pdfDoc.text('Hoja de Cálculo de Fichajes', 105, 40, { align: 'center' });
+        pdfDoc.setFont(undefined, 'normal');
+
+        // Datos del empleado
+        pdfDoc.setFontSize(12);
+        pdfDoc.setFont(undefined, 'bold');
+        pdfDoc.text('Datos del Empleado:', 20, 50);
+        pdfDoc.setFont(undefined, 'normal');
+        pdfDoc.text(`Nombre: ${employee.name}`, 20, 56);
+        pdfDoc.text(`Email: ${employee.email}`, 20, 62);
+        pdfDoc.text(`Posición: ${employee.position}`, 20, 68);
+        pdfDoc.text(`Semana: ${format(weekStart, 'dd/MM/yyyy', { locale: es })} - ${format(weekEnd, 'dd/MM/yyyy', { locale: es })}`, 20, 74);
+
+        // Preparar datos para la tabla
+        const tableData = weekDays.map(day => {
+            const dayKey = format(day, 'yyyy-MM-dd');
+            const dayFichajes = fichajesByDay[dayKey] || [];
+            const sortedDayFichajes = [...dayFichajes].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+
+            // Obtener entradas y salidas
+            const entries = sortedDayFichajes.filter(f => f.type === 'Entrada');
+            const exits = sortedDayFichajes.filter(f => f.type === 'Salida');
+            const breaks = sortedDayFichajes.filter(f => f.type === 'Inicio Descanso' || f.type === 'Fin Descanso');
+
+            // Calcular horas del día
+            const dailyHours = calculateDailyHours(dayFichajes);
+            const dailyHoursStr = dailyHours.hours > 0 || dailyHours.minutes > 0
+                ? `${String(dailyHours.hours).padStart(2, '0')}:${String(dailyHours.minutes).padStart(2, '0')}`
+                : '--:--';
+
+            return [
+                format(day, 'EEE dd/MM', { locale: es }),
+                entries.map(e => format(e.timestamp, 'HH:mm')).join(', ') || '-',
+                breaks.filter(b => b.type === 'Inicio Descanso').map(b => format(b.timestamp, 'HH:mm')).join(', ') || '-',
+                exits.map(e => format(e.timestamp, 'HH:mm')).join(', ') || '-',
+                dailyHoursStr
+            ];
+        });
+
+        // Agregar tabla con los datos
+        autoTable(pdfDoc, {
+            head: [['Día', 'Entradas', 'Inicio Descanso', 'Salidas', 'Horas Trabajadas']],
+            body: tableData,
+            startY: 115,
+            styles: {
+                fontSize: 10,
+                cellPadding: 3
+            },
+            headStyles: {
+                fillColor: [66, 133, 244], // Azul Google
+                textColor: [255, 255, 255],
+                fontSize: 11
+            },
+            alternateRowStyles: {
+                fillColor: [245, 245, 245]
+            }
+        });
+
+        // Agregar totales
+        const finalY = (pdfDoc as any).lastAutoTable.finalY || 115;
+        pdfDoc.setFontSize(12);
+        pdfDoc.setFont(undefined, 'bold');
+        pdfDoc.text(`Total Semanal: ${String(weeklyHours).padStart(2, '0')}:${String(weeklyMinutes).padStart(2, '0')}`, 20, finalY + 15);
+        pdfDoc.setFont(undefined, 'normal');
+
+        // Pie de página
+        pdfDoc.setLineWidth(0.5);
+        pdfDoc.line(20, pdfDoc.internal.pageSize.height - 25, pdfDoc.internal.pageSize.width - 20, pdfDoc.internal.pageSize.height - 25);
+        pdfDoc.setFontSize(8);
+        pdfDoc.text(`Generado el: ${format(new Date(), 'dd/MM/yyyy HH:mm')}`, 20, pdfDoc.internal.pageSize.height - 15);
+        pdfDoc.text('Documento Confidencial', pdfDoc.internal.pageSize.width - 60, pdfDoc.internal.pageSize.height - 15);
+
+        // Guardar el PDF
+        pdfDoc.save(`hoja-calculo-${employee.name}-${format(weekStart, 'yyyy-MM-dd')}.pdf`);
     };
 
     // Agrupar fichajes por día
@@ -211,6 +395,17 @@ export function WeeklyFichajesModal({
                                     {employee.name} - Semana del {format(weekStart, 'dd/MM/yyyy', { locale: es })} al {format(weekEnd, 'dd/MM/yyyy', { locale: es })} (Lunes a Domingo)
                                 </DialogDescription>
                                 <div className="flex items-center gap-1 ml-4">
+                                    <Button
+                                        size="sm"
+                                        variant="outline"
+                                        onClick={async () => {
+                                            await generatePDF();
+                                        }}
+                                        className="h-7 px-2 text-xs"
+                                    >
+                                        <Download className="h-4 w-4 mr-1" />
+                                        PDF
+                                    </Button>
                                     <Button
                                         size="sm"
                                         variant="outline"

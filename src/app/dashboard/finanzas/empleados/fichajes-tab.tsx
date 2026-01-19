@@ -169,12 +169,7 @@ export function FichajesTab() {
                 />
             )}
             <div className="space-y-6">
-                <PendingApprovalsWidget onReviewClick={() => {
-                    setFilterByPending(true);
-                    // Scroll to table
-                    const tableElement = document.getElementById('history-table');
-                    if (tableElement) tableElement.scrollIntoView({ behavior: 'smooth' });
-                }} />
+                <PendingApprovalsWidget />
                 <Card className="border-none shadow-xl bg-white overflow-hidden">
                     <CardContent className="p-0 grid grid-cols-1 lg:grid-cols-12">
                         {/* Sidebar de Empleados */}
