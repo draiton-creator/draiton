@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, Fragment } from 'react';
+import { useMemo, useState, Fragment, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
@@ -19,14 +19,17 @@ import {
     Calendar as CalendarIcon,
     CheckCircle2,
     XCircle,
-    Timer
+    Timer,
+    Download
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { type Employee, type Fichaje, type Absence } from './types';
 import type { Holiday } from '@/lib/firebase/user-settings-actions';
-import { format, isSameDay, startOfDay, endOfDay, isWithinInterval } from 'date-fns';
+import { format, isSameDay, startOfDay, endOfDay, isWithinInterval, startOfWeek, endOfWeek, eachDayOfInterval } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { WeeklyFichajesModal } from './weekly-fichajes-modal';
+import jsPDF from 'jspdf';
+import autoTable from 'jspdf-autotable';
 
 interface TimeControlDashboardProps {
     employees: Employee[];
@@ -50,6 +53,178 @@ export function TimeControlDashboard({ employees, fichajes, absences, holidays }
     const [filterStatus, setFilterStatus] = useState<EmployeeStatus | 'all'>('all');
     const [weeklyModalOpen, setWeeklyModalOpen] = useState(false);
     const [selectedEmployeeForModal, setSelectedEmployeeForModal] = useState<Employee | null>(null);
+    const [weeklyModalOpenEmpresa, setWeeklyModalOpenEmpresa] = useState(false);
+    const [selectedEmployeeForModalEmpresa, setSelectedEmployeeForModalEmpresa] = useState<Employee | null>(null);
+
+    // Establecer el primer empleado como seleccionado por defecto
+    useEffect(() => {
+        if (employees.length > 0 && !selectedEmployeeForModalEmpresa) {
+            setSelectedEmployeeForModalEmpresa(employees[0]);
+        }
+    }, [employees, selectedEmployeeForModalEmpresa]);
+
+    // Función para generar el PDF de la hoja de cálculo
+    const generatePDF = (employee: Employee, fichajes: Fichaje[], selectedDate: Date = new Date()) => {
+        const doc = new jsPDF();
+
+        // Obtener la semana actual basada en la fecha seleccionada
+        const weekStart = startOfWeek(selectedDate, { weekStartsOn: 1 }); // Lunes
+        const weekEnd = endOfWeek(selectedDate, { weekStartsOn: 1 }); // Domingo
+
+        // Obtener todos los días de la semana (lunes a domingo)
+        const weekDays = eachDayOfInterval({ start: weekStart, end: weekEnd });
+
+        // Agrupar fichajes por día
+        const fichajesByDay = fichajes.reduce((acc, fichaje) => {
+            const dayKey = format(fichaje.timestamp, 'yyyy-MM-dd');
+            if (!acc[dayKey]) {
+                acc[dayKey] = [];
+            }
+            acc[dayKey].push(fichaje);
+            return acc;
+        }, {} as Record<string, Fichaje[]>);
+
+        // Calcular horas trabajadas por día
+        const calculateDailyHours = (dayFichajes: Fichaje[]) => {
+            if (!dayFichajes || dayFichajes.length === 0) return { hours: 0, minutes: 0 };
+
+            // Ordenar fichajes por hora
+            const sortedFichajes = [...dayFichajes].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+
+            const entries = sortedFichajes.filter(f => f.type === 'Entrada');
+            const exits = sortedFichajes.filter(f => f.type === 'Salida');
+
+            // Separar pausas
+            const breaks = sortedFichajes.filter(f => f.type === 'Inicio Descanso' || f.type === 'Fin Descanso');
+
+            // Calcular horas trabajadas considerando posibles múltiples sesiones
+            let totalMinutes = 0;
+
+            // Agrupar entradas y salidas en sesiones
+            for (let i = 0; i < entries.length; i++) {
+                const entry = entries[i];
+
+                // Encontrar la siguiente salida después de esta entrada
+                const nextExits = exits.filter(exit => exit.timestamp >= entry.timestamp);
+                if (nextExits.length > 0) {
+                    const exit = nextExits[0]; // Tomamos la primera salida después de la entrada
+
+                    // Calcular minutos trabajados en esta sesión
+                    let sessionMinutes = (exit.timestamp.getTime() - entry.timestamp.getTime()) / (1000 * 60);
+
+                    // Restar pausas que ocurrieron durante esta sesión
+                    const sessionBreaks = breaks.filter(breakEvent =>
+                        breakEvent.timestamp > entry.timestamp && breakEvent.timestamp < exit.timestamp
+                    );
+
+                    // Agrupar pausas por inicio-fin
+                    for (let j = 0; j < sessionBreaks.length; j++) {
+                        if (sessionBreaks[j].type === 'Inicio Descanso') {
+                            const nextBreak = sessionBreaks[j + 1];
+                            if (nextBreak && nextBreak.type === 'Fin Descanso') {
+                                const breakMinutes = (nextBreak.timestamp.getTime() - sessionBreaks[j].timestamp.getTime()) / (1000 * 60);
+                                sessionMinutes -= breakMinutes;
+                                j++; // Saltar el Fin Descanso ya procesado
+                            }
+                        }
+                    }
+
+                    totalMinutes += Math.max(0, sessionMinutes); // Asegurar que no sea negativo
+                }
+            }
+
+            const hours = Math.floor(totalMinutes / 60);
+            const minutes = Math.floor(totalMinutes % 60);
+
+            return {
+                hours,
+                minutes
+            };
+        };
+
+        // Calcular horas totales de la semana
+        const weeklyTotal = weekDays.reduce((total, day) => {
+            const dayKey = format(day, 'yyyy-MM-dd');
+            const dayFichajes = fichajesByDay[dayKey] || [];
+            const dailyHours = calculateDailyHours(dayFichajes);
+            return total + dailyHours.hours * 60 + dailyHours.minutes;
+        }, 0);
+
+        const weeklyHours = Math.floor(weeklyTotal / 60);
+        const weeklyMinutes = weeklyTotal % 60;
+
+        // Agregar encabezado con logo y título
+        doc.setFontSize(18);
+        doc.text('Hoja de Cálculo de Fichajes', 105, 20, { align: 'center' });
+
+        // Datos del empleado
+        doc.setFontSize(12);
+        doc.text(`Empleado: ${employee.name}`, 20, 35);
+        doc.text(`Email: ${employee.email}`, 20, 42);
+        doc.text(`Posición: ${employee.position}`, 20, 49);
+        doc.text(`Semana: ${format(weekStart, 'dd/MM/yyyy', { locale: es })} - ${format(weekEnd, 'dd/MM/yyyy', { locale: es })}`, 20, 56);
+
+        // Preparar datos para la tabla
+        const tableData = weekDays.map(day => {
+            const dayKey = format(day, 'yyyy-MM-dd');
+            const dayFichajes = fichajesByDay[dayKey] || [];
+            const sortedDayFichajes = [...dayFichajes].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
+
+            // Obtener entradas y salidas
+            const entries = sortedDayFichajes.filter(f => f.type === 'Entrada');
+            const exits = sortedDayFichajes.filter(f => f.type === 'Salida');
+            const breaks = sortedDayFichajes.filter(f => f.type === 'Inicio Descanso' || f.type === 'Fin Descanso');
+
+            // Calcular horas del día
+            const dailyHours = calculateDailyHours(dayFichajes);
+            const dailyHoursStr = dailyHours.hours > 0 || dailyHours.minutes > 0
+                ? `${String(dailyHours.hours).padStart(2, '0')}:${String(dailyHours.minutes).padStart(2, '0')}`
+                : '--:--';
+
+            return [
+                format(day, 'EEE dd/MM', { locale: es }),
+                entries.map(e => format(e.timestamp, 'HH:mm')).join(', ') || '-',
+                breaks.filter(b => b.type === 'Inicio Descanso').map(b => format(b.timestamp, 'HH:mm')).join(', ') || '-',
+                exits.map(e => format(e.timestamp, 'HH:mm')).join(', ') || '-',
+                dailyHoursStr
+            ];
+        });
+
+        // Agregar tabla con los datos
+        autoTable(doc, {
+            head: [['Día', 'Entradas', 'Inicio Descanso', 'Salidas', 'Horas Trabajadas']],
+            body: tableData,
+            startY: 65,
+            styles: {
+                fontSize: 10,
+                cellPadding: 3
+            },
+            headStyles: {
+                fillColor: [66, 133, 244], // Azul Google
+                textColor: [255, 255, 255],
+                fontSize: 11
+            },
+            alternateRowStyles: {
+                fillColor: [245, 245, 245]
+            }
+        });
+
+        // Agregar totales
+        const finalY = (doc as any).lastAutoTable.finalY || 65;
+        doc.setFontSize(12);
+        doc.text(`Total Semanal: ${String(weeklyHours).padStart(2, '0')}:${String(weeklyMinutes).padStart(2, '0')}`, 20, finalY + 15);
+
+        // Pie de página
+        const totalPagesExp = '{totalPages}';
+        doc.setLineWidth(0.5);
+        doc.line(20, doc.internal.pageSize.height - 20, doc.internal.pageSize.width - 20, doc.internal.pageSize.height - 20);
+        doc.setFontSize(8);
+        doc.text(`Generado el: ${format(new Date(), 'dd/MM/yyyy HH:mm')}`, 20, doc.internal.pageSize.height - 15);
+        doc.text('Documento Confidencial', doc.internal.pageSize.width - 60, doc.internal.pageSize.height - 15);
+
+        // Guardar el PDF
+        doc.save(`hoja-calculo-${employee.name}-${format(weekStart, 'yyyy-MM-dd')}.pdf`);
+    };
 
     const now = new Date();
     const todayStart = startOfDay(now);
@@ -273,15 +448,89 @@ export function TimeControlDashboard({ employees, fichajes, absences, holidays }
                     </CardContent>
                 </Card>
             </div>
+
+            {/* Selector de empleado y modal para empresa */}
+            <div className="mt-6">
+                <Card className="shadow-md border-none bg-blue-50/30">
+                    <CardHeader className="pb-2">
+                        <CardTitle className="text-sm font-semibold flex items-center gap-2 text-blue-700">
+                            <Timer className="h-4 w-4" />
+                            Hoja de Cálculo de Fichajes por Empleado
+                        </CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <div className="flex flex-col sm:flex-row gap-4 items-center">
+                            <div className="flex-1">
+                                <p className="text-sm text-blue-600 mb-2">Selecciona un empleado para ver su hoja de cálculo de fichajes:</p>
+                                <select
+                                    value={selectedEmployeeForModalEmpresa?.id || ''}
+                                    onChange={(e) => {
+                                        const emp = employees.find(emp => emp.id === e.target.value);
+                                        setSelectedEmployeeForModalEmpresa(emp || null);
+                                    }}
+                                    className="w-full p-2 border border-blue-200 rounded-lg bg-white text-sm"
+                                >
+                                    <option value="">Selecciona un empleado...</option>
+                                    {employees.map(emp => (
+                                        <option key={emp.id} value={emp.id}>
+                                            {emp.name}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                            <div className="self-end flex gap-2">
+                                <Button
+                                    variant="default"
+                                    onClick={() => {
+                                        if (selectedEmployeeForModalEmpresa) {
+                                            setWeeklyModalOpenEmpresa(true);
+                                        }
+                                    }}
+                                    disabled={!selectedEmployeeForModalEmpresa}
+                                    className="bg-blue-600 hover:bg-blue-700 text-white"
+                                >
+                                    Ver Hoja de Cálculo
+                                </Button>
+                                <Button
+                                    variant="outline"
+                                    onClick={() => {
+                                        if (selectedEmployeeForModalEmpresa) {
+                                            generatePDF(
+                                                selectedEmployeeForModalEmpresa,
+                                                fichajes.filter(f => f.employeeId === selectedEmployeeForModalEmpresa.id)
+                                            );
+                                        }
+                                    }}
+                                    disabled={!selectedEmployeeForModalEmpresa}
+                                    className="border-blue-600 text-blue-600 hover:bg-blue-50"
+                                >
+                                    <Download className="h-4 w-4 mr-2" />
+                                    Exportar PDF
+                                </Button>
+                            </div>
+                        </div>
+                    </CardContent>
+                </Card>
+            </div>
         </div>
 
-        {/* Modal para ver fichajes semanales */}
+        {/* Modal para ver fichajes semanales (original) */}
         {weeklyModalOpen && selectedEmployeeForModal && (
             <WeeklyFichajesModal
                 isOpen={weeklyModalOpen}
                 onClose={() => setWeeklyModalOpen(false)}
                 employee={selectedEmployeeForModal}
                 fichajes={fichajes.filter(f => f.employeeId === selectedEmployeeForModal.id)}
+            />
+        )}
+
+        {/* Modal para ver fichajes semanales (nuevo para empresa) */}
+        {weeklyModalOpenEmpresa && selectedEmployeeForModalEmpresa && (
+            <WeeklyFichajesModal
+                isOpen={weeklyModalOpenEmpresa}
+                onClose={() => setWeeklyModalOpenEmpresa(false)}
+                employee={selectedEmployeeForModalEmpresa}
+                fichajes={fichajes.filter(f => f.employeeId === selectedEmployeeForModalEmpresa.id)}
             />
         )}
         </Fragment>
