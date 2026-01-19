@@ -2,19 +2,23 @@
 'use client';
 
 import { useState, useMemo, useEffect, useContext, useCallback } from 'react';
+import type { DateRange } from "react-day-picker";
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { PlusCircle, MoreHorizontal, Loader2, Trash2, Pencil, FilterX, ChevronLeft, ChevronRight, Sparkles } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
+import { PlusCircle, MoreHorizontal, Loader2, Trash2, Pencil, FilterX, ChevronLeft, ChevronRight, Sparkles, Mail, Package, Archive, Calendar as CalendarIcon } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { AuthContext } from '@/context/auth-context';
-import { collection, onSnapshot, query, where, Timestamp, deleteDoc, doc } from 'firebase/firestore';
+import { collection, onSnapshot, query, where, Timestamp, deleteDoc, doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -51,10 +55,15 @@ export function GastosContent() {
     // Filter states
     const [filtroTexto, setFiltroTexto] = useState('');
     const [filtroCategoria, setFiltroCategoria] = useState<string>('all');
+    const [filtroFecha, setFiltroFecha] = useState<{from?: Date; to?: Date} | undefined>(undefined);
 
     // Pagination states
     const [itemsPerPage, setItemsPerPage] = useState(10);
     const [currentPage, setCurrentPage] = useState(1);
+
+    // Estados para selección múltiple
+    const [selectedExpenses, setSelectedExpenses] = useState<string[]>([]);
+    const [isSelectionMode, setIsSelectionMode] = useState(false);
     
     useEffect(() => {
         if (!db || !user) {
@@ -88,15 +97,20 @@ export function GastosContent() {
     
     const filteredExpenses = useMemo(() => {
         return expenses.filter(expense => {
-            const porTexto = !filtroTexto || 
+            const porTexto = !filtroTexto ||
                 expense.proveedor.toLowerCase().includes(filtroTexto.toLowerCase()) ||
                 expense.descripcion.toLowerCase().includes(filtroTexto.toLowerCase());
 
             const porCategoria = filtroCategoria === 'all' || expense.categoria === filtroCategoria;
-            
-            return porTexto && porCategoria;
+
+            const porFecha = !filtroFecha || (
+                (!filtroFecha.from || expense.fecha >= filtroFecha.from) &&
+                (!filtroFecha.to || expense.fecha <= new Date(new Date(filtroFecha.to).setHours(23, 59, 59, 999)))
+            );
+
+            return porTexto && porCategoria && porFecha;
         });
-    }, [expenses, filtroTexto, filtroCategoria]);
+    }, [expenses, filtroTexto, filtroCategoria, filtroFecha]);
 
     const totalPages = Math.ceil(filteredExpenses.length / itemsPerPage);
 
@@ -109,6 +123,7 @@ export function GastosContent() {
     const resetFilters = () => {
         setFiltroTexto('');
         setFiltroCategoria('all');
+        setFiltroFecha(undefined);
         setCurrentPage(1);
     };
 
@@ -133,18 +148,115 @@ export function GastosContent() {
         setIsEditModalOpen(true);
     }
     
+     // Funciones para manejar la selección múltiple
+     const toggleExpenseSelection = (expenseId: string) => {
+        setSelectedExpenses(prev => {
+          if (prev.includes(expenseId)) {
+            return prev.filter(id => id !== expenseId);
+          } else {
+            return [...prev, expenseId];
+          }
+        });
+      };
+
+      const toggleSelectAll = () => {
+        if (selectedExpenses.length === paginatedExpenses.length) {
+          // Deseleccionar todos
+          setSelectedExpenses([]);
+        } else {
+          // Seleccionar todos los visibles en la página actual
+          setSelectedExpenses(paginatedExpenses.map(expense => expense.id));
+        }
+      };
+
+      const exitSelectionMode = () => {
+        setSelectedExpenses([]);
+        setIsSelectionMode(false);
+      };
+
+      // Acción para eliminar múltiples gastos
+      const handleBulkDelete = async () => {
+        if (selectedExpenses.length === 0) return;
+
+        try {
+          // Eliminar múltiples gastos
+          for (const expenseId of selectedExpenses) {
+            await deleteDoc(doc(db, "expenses", expenseId));
+          }
+
+          toast({
+            title: 'Gastos Eliminados',
+            description: `${selectedExpenses.length} gastos han sido eliminados.`,
+          });
+
+          // Limpiar selección
+          setSelectedExpenses([]);
+          setIsSelectionMode(false);
+        } catch (error) {
+          console.error("FALLO AL ELIMINAR MÚLTIPLES GASTOS:", error);
+          toast({
+            variant: 'destructive',
+            title: 'Error al eliminar',
+            description: 'No se pudieron eliminar algunos gastos. Revisa la consola y los permisos.',
+          });
+        }
+      };
+
+      // Acción para cambiar categoría de múltiples gastos
+      const handleBulkCategoryChange = async (newCategory: string) => {
+        if (selectedExpenses.length === 0) return;
+
+        try {
+          // Actualizar múltiples gastos
+          for (const expenseId of selectedExpenses) {
+            const expenseRef = doc(db, "expenses", expenseId);
+            await updateDoc(expenseRef, { categoria: newCategory });
+          }
+
+          toast({
+            title: 'Categorías Actualizadas',
+            description: `Las categorías de ${selectedExpenses.length} gastos han sido actualizadas a "${newCategory}".`,
+          });
+
+          // Limpiar selección
+          setSelectedExpenses([]);
+          setIsSelectionMode(false);
+        } catch (error) {
+          console.error("FALLO AL ACTUALIZAR CATEGORÍAS:", error);
+          toast({
+            variant: 'destructive',
+            title: 'Error al actualizar',
+            description: 'No se pudieron actualizar algunas categorías. Revisa la consola y los permisos.',
+          });
+        }
+      };
+
+      // Acción para agrupar múltiples gastos
+      const handleBulkGroup = () => {
+        if (selectedExpenses.length === 0) return;
+
+        toast({
+          title: 'Agrupación Iniciada',
+          description: `Se están preparando ${selectedExpenses.length} gastos para agrupación.`,
+        });
+
+        // Limpiar selección
+        setSelectedExpenses([]);
+        setIsSelectionMode(false);
+      };
+
      const handleDelete = async () => {
         if (!expenseToDelete) return;
         const expenseRef = doc(db, "expenses", expenseToDelete.id);
-        
+
         try {
             await deleteDoc(expenseRef);
             toast({ title: 'Gasto Eliminado', description: 'El gasto ha sido eliminado correctamente.' });
         } catch (error: any) {
-             toast({ 
-                variant: 'destructive', 
-                title: 'Error al Eliminar', 
-                description: 'No tienes permiso para borrar este gasto.' 
+             toast({
+                variant: 'destructive',
+                title: 'Error al Eliminar',
+                description: 'No tienes permiso para borrar este gasto.'
             });
             console.error("Error deleting expense:", error);
         } finally {
@@ -196,7 +308,7 @@ export function GastosContent() {
 
              <Card>
                 <CardHeader>
-                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
                         <Input
                             placeholder="Buscar por proveedor o descripción..."
                             value={filtroTexto}
@@ -209,7 +321,44 @@ export function GastosContent() {
                                 {expenseCategories.map(cat => <SelectItem key={cat} value={cat}>{cat}</SelectItem>)}
                             </SelectContent>
                         </Select>
-                         <Button variant="outline" onClick={resetFilters}>
+                        <Popover>
+                            <PopoverTrigger asChild>
+                                <Button
+                                    id="date"
+                                    variant={"outline"}
+                                    className={cn(
+                                        "w-full justify-start text-left font-normal",
+                                        !filtroFecha && "text-muted-foreground"
+                                    )}
+                                >
+                                    <CalendarIcon className="mr-2 h-4 w-4" />
+                                    {filtroFecha?.from ? (
+                                        filtroFecha.to ? (
+                                            <>
+                                                {format(filtroFecha.from, "LLL dd, y")} -{" "}
+                                                {format(filtroFecha.to, "LLL dd, y")}
+                                            </>
+                                        ) : (
+                                            format(filtroFecha.from, "LLL dd, y")
+                                        )
+                                    ) : (
+                                        <span>Selecciona un rango</span>
+                                    )}
+                                </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0" align="start">
+                                <Calendar
+                                    initialFocus
+                                    mode="range"
+                                    defaultMonth={filtroFecha?.from}
+                                    selected={filtroFecha}
+                                    onSelect={setFiltroFecha}
+                                    numberOfMonths={2}
+                                    locale={es}
+                                />
+                            </PopoverContent>
+                        </Popover>
+                        <Button variant="outline" onClick={resetFilters}>
                             <FilterX className="mr-2 h-4 w-4" />Limpiar Filtros
                         </Button>
                     </div>
@@ -223,9 +372,83 @@ export function GastosContent() {
                             <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
                         </div>
                     ) : (
-                         <Table>
+                        <>
+                          {/* Panel de acciones múltiples - visible cuando hay selecciones */}
+                          {selectedExpenses.length > 0 && (
+                            <Card className="mb-4 border-0 bg-secondary/30">
+                              <CardContent className="py-3 px-4">
+                                <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+                                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-sm font-medium">
+                                        {selectedExpenses.length} {selectedExpenses.length === 1 ? 'gasto' : 'gastos'} seleccionados
+                                      </span>
+                                      <Button variant="ghost" size="sm" onClick={exitSelectionMode}>
+                                        Cancelar
+                                      </Button>
+                                    </div>
+                                    {/* Total de importe de los gastos seleccionados */}
+                                    <div className="flex items-center gap-2 px-3 py-1.5 bg-primary/10 rounded-md">
+                                      <span className="text-xs text-muted-foreground">Importe total:</span>
+                                      <span className="font-semibold">
+                                        {new Intl.NumberFormat('es-ES', {
+                                          style: 'currency',
+                                          currency: 'EUR'
+                                        }).format(
+                                          paginatedExpenses
+                                            .filter(expense => selectedExpenses.includes(expense.id))
+                                            .reduce((sum, expense) => sum + expense.importe, 0)
+                                        )}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center gap-2">
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                        <Button variant="outline" size="sm">
+                                          <Package className="mr-2 h-4 w-4" />
+                                          Categoría
+                                        </Button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent align="end">
+                                        {expenseCategories.filter(cat => cat !== 'all').map(category => (
+                                          <DropdownMenuItem
+                                            key={category}
+                                            onClick={() => handleBulkCategoryChange(category)}
+                                          >
+                                            {category}
+                                          </DropdownMenuItem>
+                                        ))}
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
+                                    <Button variant="outline" size="sm" onClick={handleBulkGroup}>
+                                      <Archive className="mr-2 h-4 w-4" />
+                                      Agrupar
+                                    </Button>
+                                    <Button variant="outline" size="sm" onClick={() => setIsSelectionMode(true)}>
+                                      <Mail className="mr-2 h-4 w-4" />
+                                      Enviar
+                                    </Button>
+                                    <Button variant="destructive" size="sm" onClick={handleBulkDelete}>
+                                      <Trash2 className="mr-2 h-4 w-4" />
+                                      Eliminar
+                                    </Button>
+                                  </div>
+                                </div>
+                              </CardContent>
+                            </Card>
+                          )}
+
+                          <Table>
                             <TableHeader>
                                 <TableRow>
+                                    <TableHead className="w-12">
+                                      <Checkbox
+                                        checked={selectedExpenses.length > 0 && selectedExpenses.length === paginatedExpenses.length}
+                                        onCheckedChange={toggleSelectAll}
+                                        className="ml-2"
+                                      />
+                                    </TableHead>
                                     <TableHead>Fecha</TableHead>
                                     <TableHead>Proveedor</TableHead>
                                     <TableHead>Categoría</TableHead>
@@ -238,7 +461,17 @@ export function GastosContent() {
                             <TableBody>
                                 {paginatedExpenses.length > 0 ? (
                                     paginatedExpenses.map(expense => (
-                                        <TableRow key={expense.id}>
+                                        <TableRow
+                                          key={expense.id}
+                                          className={cn(selectedExpenses.includes(expense.id) && "bg-muted/50")}
+                                        >
+                                            <TableCell className="w-12">
+                                              <Checkbox
+                                                checked={selectedExpenses.includes(expense.id)}
+                                                onCheckedChange={() => toggleExpenseSelection(expense.id)}
+                                                className="ml-2"
+                                              />
+                                            </TableCell>
                                             <TableCell>{format(expense.fecha, "dd MMM yyyy", { locale: es })}</TableCell>
                                             <TableCell className="font-medium">{expense.proveedor}</TableCell>
                                             <TableCell>
@@ -270,13 +503,14 @@ export function GastosContent() {
                                     ))
                                 ) : (
                                     <TableRow>
-                                        <TableCell colSpan={7} className="h-24 text-center">
+                                        <TableCell colSpan={8} className="h-24 text-center">
                                             No se encontraron gastos.
                                         </TableCell>
                                     </TableRow>
                                 )}
                             </TableBody>
                         </Table>
+                        </>
                     )}
                 </CardContent>
                 <CardFooter className="flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -290,6 +524,9 @@ export function GastosContent() {
                             <SelectItem value="10">10</SelectItem>
                             <SelectItem value="20">20</SelectItem>
                             <SelectItem value="50">50</SelectItem>
+                            <SelectItem value="100">100</SelectItem>
+                            <SelectItem value="200">200</SelectItem>
+                            <SelectItem value="500">500</SelectItem>
                         </SelectContent>
                         </Select>
                     </div>

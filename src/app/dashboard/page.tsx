@@ -69,7 +69,7 @@ type ActivityItem = {
     time: string;
 };
 
-type Period = 'mensual' | 'trimestral' | 'semestral' | 'anual' | 'personalizado';
+type Period = 'mensual' | 'trimestral' | 'semestral' | 'anual' | 'anterior' | 'personalizado';
 
 const initialFinancialChartData = Array.from({ length: 6 }, (_, i) => {
     const d = subMonths(new Date(), 5 - i);
@@ -124,6 +124,11 @@ export default function DashboardPage() {
                         case 'anual':
                             startDate = startOfYear(now);
                             endDate = endOfYear(now);
+                            break;
+                        case 'anterior':
+                            const lastYear = new Date(now.getFullYear() - 1, 0, 1);
+                            startDate = startOfYear(lastYear);
+                            endDate = endOfYear(lastYear);
                             break;
                         case 'semestral':
                         default:
@@ -184,9 +189,10 @@ export default function DashboardPage() {
                             expenses: 0,
                         }));
                     }
-                } else if (periodo === 'anual') {
+                } else if (periodo === 'anual' || periodo === 'anterior') {
+                    const year = periodo === 'anual' ? now.getFullYear() : now.getFullYear() - 1;
                     chartDataTemplate = Array.from({ length: 12 }, (_, i) => ({
-                        month: format(new Date(now.getFullYear(), i, 1), 'MMM', { locale: es }),
+                        month: format(new Date(year, i, 1), 'MMM', { locale: es }),
                         income: 0,
                         expenses: 0,
                     }));
@@ -338,6 +344,7 @@ export default function DashboardPage() {
                                 <SelectItem value="trimestral">Este Trimestre</SelectItem>
                                 <SelectItem value="semestral">Últimos 6 meses</SelectItem>
                                 <SelectItem value="anual">Este Año</SelectItem>
+                                <SelectItem value="anterior">Año Pasado</SelectItem>
                                 <SelectItem value="personalizado">Personalizado</SelectItem>
                             </SelectContent>
                         </Select>

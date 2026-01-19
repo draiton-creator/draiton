@@ -11,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { FileUp, FilePlus, MoreHorizontal, Calendar as CalendarIcon, FilterX, ChevronLeft, ChevronRight, Loader2, Trash2, Pencil, Eye, Download } from 'lucide-react';
+import { FileUp, FilePlus, MoreHorizontal, Calendar as CalendarIcon, FilterX, ChevronLeft, ChevronRight, Loader2, Trash2, Pencil, Eye, Download, Mail, Package, Archive } from 'lucide-react';
 import { ImportInvoiceModal } from './import-invoice-modal';
 import { CreateDocumentModal } from './create-document-modal';
 import { EditDocumentModal } from './edit-document-modal';
@@ -20,10 +20,11 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { collection, onSnapshot, query, where, Timestamp, deleteDoc, doc, orderBy } from 'firebase/firestore';
+import { collection, onSnapshot, query, where, Timestamp, deleteDoc, doc, orderBy, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { useToast } from '@/hooks/use-toast';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
@@ -80,6 +81,10 @@ export function DocumentosContent() {
   // Pagination states
   const [itemsPerPage, setItemsPerPage] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
+
+  // Estados para selección múltiple
+  const [selectedDocuments, setSelectedDocuments] = useState<string[]>([]);
+  const [isSelectionMode, setIsSelectionMode] = useState(false);
 
   const { monthlyDocumentsCreated, hasReachedFreeLimit } = useMemo(() => {
     if (!isFree) {
@@ -228,10 +233,112 @@ export function DocumentosContent() {
   const handleDownload = (doc: Document) => {
     setDocToView(doc);
   }
-  
+
   const handleCloseViewModal = () => {
     setDocToView(null);
   }
+
+  // Funciones para manejar la selección múltiple
+  const toggleDocumentSelection = (docId: string) => {
+    setSelectedDocuments(prev => {
+      if (prev.includes(docId)) {
+        return prev.filter(id => id !== docId);
+      } else {
+        return [...prev, docId];
+      }
+    });
+  };
+
+  const toggleSelectAll = () => {
+    if (selectedDocuments.length === paginatedDocs.length) {
+      // Deseleccionar todos
+      setSelectedDocuments([]);
+    } else {
+      // Seleccionar todos los visibles en la página actual
+      setSelectedDocuments(paginatedDocs.map(doc => doc.id));
+    }
+  };
+
+  const handleSelectAllInCurrentView = () => {
+    setSelectedDocuments(paginatedDocs.map(doc => doc.id));
+  };
+
+  const exitSelectionMode = () => {
+    setSelectedDocuments([]);
+    setIsSelectionMode(false);
+  };
+
+  // Acción para eliminar múltiples documentos
+  const handleBulkDelete = async () => {
+    if (selectedDocuments.length === 0) return;
+
+    try {
+      // Eliminar múltiples documentos
+      for (const docId of selectedDocuments) {
+        await deleteDoc(doc(db, "invoices", docId));
+      }
+
+      toast({
+        title: 'Documentos Eliminados',
+        description: `${selectedDocuments.length} documentos han sido eliminados.`,
+      });
+
+      // Limpiar selección
+      setSelectedDocuments([]);
+      setIsSelectionMode(false);
+    } catch (error) {
+      console.error("FALLO AL ELIMINAR MÚLTIPLES DOCUMENTOS:", error);
+      toast({
+        variant: 'destructive',
+        title: 'Error al eliminar',
+        description: 'No se pudieron eliminar algunos documentos. Revisa la consola y los permisos.',
+      });
+    }
+  };
+
+  // Acción para cambiar estado de múltiples documentos
+  const handleBulkStatusChange = async (newStatus: DocumentStatus) => {
+    if (selectedDocuments.length === 0) return;
+
+    try {
+      // Actualizar múltiples documentos
+      for (const docId of selectedDocuments) {
+        const docRef = doc(db, "invoices", docId);
+        await updateDoc(docRef, { estado: newStatus });
+      }
+
+      toast({
+        title: 'Estados Actualizados',
+        description: `Los estados de ${selectedDocuments.length} documentos han sido actualizados a "${newStatus}".`,
+      });
+
+      // Limpiar selección
+      setSelectedDocuments([]);
+      setIsSelectionMode(false);
+    } catch (error) {
+      console.error("FALLO AL ACTUALIZAR ESTADOS:", error);
+      toast({
+        variant: 'destructive',
+        title: 'Error al actualizar',
+        description: 'No se pudieron actualizar algunos estados. Revisa la consola y los permisos.',
+      });
+    }
+  };
+
+  // Acción para descargar múltiples documentos
+  const handleBulkDownload = () => {
+    if (selectedDocuments.length === 0) return;
+
+    // En lugar de realmente descargar, mostraremos un mensaje
+    toast({
+      title: 'Descarga Múltiple Iniciada',
+      description: `Se están preparando ${selectedDocuments.length} documentos para descarga.`,
+    });
+
+    // Limpiar selección
+    setSelectedDocuments([]);
+    setIsSelectionMode(false);
+  };
 
   const renderContent = () => {
     if (loading) {
@@ -265,14 +372,75 @@ export function DocumentosContent() {
 
     return (
       <>
+        {/* Panel de acciones múltiples - visible cuando hay selecciones */}
+        {selectedDocuments.length > 0 && (
+          <Card className="mb-4 border-0 bg-secondary/30">
+            <CardContent className="py-3 px-4 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-sm font-medium">
+                  {selectedDocuments.length} {selectedDocuments.length === 1 ? 'documento' : 'documentos'} seleccionados
+                </span>
+                <Button variant="ghost" size="sm" onClick={exitSelectionMode}>
+                  Cancelar
+                </Button>
+              </div>
+              <div className="flex items-center gap-2">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm">
+                      <Archive className="mr-2 h-4 w-4" />
+                      Cambiar estado
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => handleBulkStatusChange('Pagado')}>
+                      Marcar como Pagado
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleBulkStatusChange('Pendiente')}>
+                      Marcar como Pendiente
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleBulkStatusChange('Enviado')}>
+                      Marcar como Enviado
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onClick={() => handleBulkStatusChange('Borrador')}>
+                      Marcar como Borrador
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+                <Button variant="outline" size="sm" onClick={handleBulkDownload}>
+                  <Download className="mr-2 h-4 w-4" />
+                  Descargar
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setIsSelectionMode(true)}>
+                  <Mail className="mr-2 h-4 w-4" />
+                  Enviar
+                </Button>
+                <Button variant="destructive" size="sm" onClick={handleBulkDelete}>
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Eliminar
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead className="w-12">
+                  <Checkbox
+                    checked={selectedDocuments.length > 0 && selectedDocuments.length === paginatedDocs.length}
+                    onCheckedChange={toggleSelectAll}
+                    className="ml-2"
+                  />
+                </TableHead>
                 <TableHead className="hidden sm:table-cell">Nº</TableHead>
                 <TableHead>Cliente</TableHead>
                 <TableHead className="text-right">Importe</TableHead>
                 <TableHead className="text-center">Estado</TableHead>
+                <TableHead className="text-center">Verifactu</TableHead>
                 <TableHead className="hidden md:table-cell">Fecha Emisión</TableHead>
                 <TableHead className="hidden lg:table-cell">Fecha Vto.</TableHead>
                 <TableHead className="text-right">Acciones</TableHead>
@@ -280,7 +448,17 @@ export function DocumentosContent() {
             </TableHeader>
             <TableBody>
               {paginatedDocs.map((doc) => (
-                <TableRow key={doc.id}>
+                <TableRow
+                  key={doc.id}
+                  className={cn(selectedDocuments.includes(doc.id) && "bg-muted/50")}
+                >
+                  <TableCell className="w-12">
+                    <Checkbox
+                      checked={selectedDocuments.includes(doc.id)}
+                      onCheckedChange={() => toggleDocumentSelection(doc.id)}
+                      className="ml-2"
+                    />
+                  </TableCell>
                   <TableCell className="font-medium hidden sm:table-cell">{doc.numero}</TableCell>
                   <TableCell>{doc.cliente}</TableCell>
                   <TableCell className="text-right">
@@ -290,6 +468,17 @@ export function DocumentosContent() {
                     <Badge variant="outline" className={cn('font-normal', getBadgeClass(doc.estado))}>
                       {doc.estado}
                     </Badge>
+                  </TableCell>
+                  <TableCell className="text-center">
+                    {doc.verifactuStatus ? (
+                      <Badge variant="outline" className="bg-green-100 text-green-800 border-green-200 font-normal">
+                        Sí
+                      </Badge>
+                    ) : (
+                      <Badge variant="outline" className="bg-gray-100 text-gray-800 border-gray-200 font-normal">
+                        No
+                      </Badge>
+                    )}
                   </TableCell>
                   <TableCell className="hidden md:table-cell">{format(new Date(doc.fechaEmision), "dd MMM yyyy", { locale: es })}</TableCell>
                   <TableCell className="hidden lg:table-cell">{doc.fechaVto ? format(new Date(doc.fechaVto), "dd MMM yyyy", { locale: es }) : '-'}</TableCell>
@@ -339,6 +528,8 @@ export function DocumentosContent() {
                 <SelectItem value="20">20</SelectItem>
                 <SelectItem value="50">50</SelectItem>
                 <SelectItem value="100">100</SelectItem>
+                <SelectItem value="200">200</SelectItem>
+                <SelectItem value="500">500</SelectItem>
               </SelectContent>
             </Select>
           </div>

@@ -60,7 +60,7 @@ const taxModels = {
     ]
 };
 
-type PeriodValue = 'q1' | 'q2' | 'q3' | 'q4' | 'custom';
+type PeriodValue = 'q1' | 'q2' | 'q3' | 'q4' | 'anterior' | 'custom';
 
 const getQuarterDateRange = (quarter: number): DateRange => {
     const year = new Date().getFullYear();
@@ -75,6 +75,7 @@ const getPeriodLabel = (period: PeriodValue): string => {
         case 'q2': return '2º Trimestre';
         case 'q3': return '3er Trimestre';
         case 'q4': return '4º Trimestre';
+        case 'anterior': return 'Año Anterior';
         default: return 'Personalizado';
     }
 }
@@ -109,10 +110,18 @@ export function ImpuestosTab() {
                 let dateRange: DateRange | undefined;
                 if (period === 'custom') {
                     dateRange = customDateRange;
+                } else if (period === 'anterior') {
+                    // Para el año anterior, calcular el rango de fechas del año pasado
+                    const currentYear = new Date().getFullYear();
+                    const previousYear = currentYear - 1;
+                    dateRange = {
+                        from: new Date(previousYear, 0, 1), // 1 de enero del año anterior
+                        to: new Date(previousYear, 11, 31)  // 31 de diciembre del año anterior
+                    };
                 } else {
                     dateRange = getQuarterDateRange(parseInt(period.replace('q','')));
                 }
-                
+
                 if (!dateRange || !dateRange.from) {
                     setTaxIVA(0);
                     setTaxIRPF(0);
@@ -163,6 +172,7 @@ export function ImpuestosTab() {
                                 <SelectItem value="q2">2º Trimestre</SelectItem>
                                 <SelectItem value="q3">3er Trimestre</SelectItem>
                                 <SelectItem value="q4">4º Trimestre</SelectItem>
+                                <SelectItem value="anterior">Año Anterior</SelectItem>
                                 <SelectItem value="custom">Personalizado</SelectItem>
                             </SelectContent>
                         </Select>

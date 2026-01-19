@@ -225,15 +225,29 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
 
             if (result.data && result.data.expenses.length > 0) {
                 const promises = result.data.expenses.map(expense => {
+                    // Asegurarse de que la fecha sea un objeto Date válido
+                    let fechaGasto: Date;
+                    try {
+                        fechaGasto = new Date(expense.fecha);
+                        // Verificar si la fecha es válida
+                        if (isNaN(fechaGasto.getTime())) {
+                            // Si no es válida, usar la fecha actual
+                            fechaGasto = new Date();
+                        }
+                    } catch (e) {
+                        // Si hay un error al crear la fecha, usar la fecha actual
+                        fechaGasto = new Date();
+                    }
+
                     const docData = {
                         ownerId: user.uid,
                         ...expense,
-                        fecha: new Date(expense.fecha),
+                        fecha: fechaGasto,
                         fechaCreacion: serverTimestamp(),
                     };
                     return addDoc(collection(db, 'expenses'), docData);
                 });
-                
+
                 await Promise.all(promises);
 
                 toast({
@@ -265,18 +279,32 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
                 setIsUploadingMulti(false);
                 return;
             }
-            
+
             if (result.data && result.data.expenses.length > 0) {
                 const promises = result.data.expenses.map(expense => {
+                    // Asegurarse de que la fecha sea un objeto Date válido
+                    let fechaGasto: Date;
+                    try {
+                        fechaGasto = new Date(expense.fecha);
+                        // Verificar si la fecha es válida
+                        if (isNaN(fechaGasto.getTime())) {
+                            // Si no es válida, usar la fecha actual
+                            fechaGasto = new Date();
+                        }
+                    } catch (e) {
+                        // Si hay un error al crear la fecha, usar la fecha actual
+                        fechaGasto = new Date();
+                    }
+
                     const docData = {
                         ownerId: user.uid,
                         ...expense,
-                        fecha: new Date(expense.fecha),
+                        fecha: fechaGasto,
                         fechaCreacion: serverTimestamp(),
                     };
                     return addDoc(collection(db, 'expenses'), docData);
                 });
-                
+
                 await Promise.all(promises);
 
                 toast({
