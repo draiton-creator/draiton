@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { es } from 'date-fns/locale';
 import { cn } from '@/lib/utils';
 import type { Holiday } from '@/lib/firebase/user-settings-actions';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 
 interface EmployeeClocksCalendarProps {
   employee: Employee;
@@ -47,63 +48,101 @@ export function EmployeeClocksCalendar({ employee, fichajes, onViewFichaje, holi
         hDate.getFullYear() === date.getFullYear();
     });
 
+    // Preparar información para el tooltip
+    const tooltipContent = [];
+
+    if (holiday) {
+      tooltipContent.push(`Festivo: ${holiday.name}`);
+    }
+
+    if (dayFichajes.length > 0) {
+      dayFichajes.forEach(fichaje => {
+        tooltipContent.push(`${fichaje.type} a las ${fichaje.timestamp.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`);
+      });
+    }
+
+    if (hasPendingRequest) {
+      const pendingCount = dayFichajes.filter((f: any) => f.requestStatus === 'pending').length;
+      tooltipContent.push(`${pendingCount} solicitud(es) pendiente(s)`);
+    }
+
+    if (tooltipContent.length === 0) {
+      tooltipContent.push('Sin actividad');
+    }
+
+    const tooltipText = tooltipContent.join('\n');
+
     return (
-      <div className="relative flex flex-col items-center justify-center w-full h-full pb-1">
-        <span>{date.getDate()}</span>
-        <div className="flex gap-0.5 mt-0.5 h-1.5 absolute bottom-1">
-          {hasClockIn && <div className="h-1 w-1 rounded-full bg-green-500" />}
-          {hasBreak && <div className="h-1 w-1 rounded-full bg-blue-500" />}
-          {hasClockOut && <div className="h-1 w-1 rounded-full bg-red-500" />}
-          {hasPendingRequest && <div className="h-1 w-1 rounded-full bg-orange-500" />}
-          {holiday && <div className="h-1 w-1 rounded-full bg-pink-500" />}
-        </div>
-      </div>
+      <TooltipProvider>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div className="relative flex flex-col items-center justify-center w-full h-full pb-1">
+              <span>{date.getDate()}</span>
+              <div className="flex gap-0.5 mt-0.5 h-1.5 absolute bottom-1">
+                {hasClockIn && <div className="h-1 w-1 rounded-full bg-green-500" />}
+                {hasBreak && <div className="h-1 w-1 rounded-full bg-blue-500" />}
+                {hasClockOut && <div className="h-1 w-1 rounded-full bg-red-500" />}
+                {hasPendingRequest && <div className="h-1 w-1 rounded-full bg-orange-500" />}
+                {holiday && <div className="h-1 w-1 rounded-full bg-pink-500" />}
+              </div>
+            </div>
+          </TooltipTrigger>
+          <TooltipContent>
+            <p className="whitespace-pre-line text-center">
+              {date.toLocaleDateString('es-ES', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}
+              {'\n'}{tooltipText}
+            </p>
+          </TooltipContent>
+        </Tooltip>
+      </TooltipProvider>
     );
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-      <div className="border rounded-md p-4">
-        <Calendar
-          mode="single"
-          selected={selectedDay}
-          onSelect={setSelectedDay}
-          month={currentMonth}
-          onMonthChange={setCurrentMonth}
-          className="w-full"
-          locale={es}
-          captionLayout="dropdown-buttons"
-          fromYear={1990}
-          toYear={new Date().getFullYear() + 1}
-          formatters={{
-            formatDay
-          }}
-        />
-        <div className="flex items-center gap-4 text-xs mt-4 justify-center text-muted-foreground">
-          <div className="flex items-center gap-1"><div className="h-1.5 w-1.5 rounded-full bg-green-500" /> Entrada</div>
-          <div className="flex items-center gap-1"><div className="h-1.5 w-1.5 rounded-full bg-blue-500" /> Descanso</div>
-          <div className="flex items-center gap-1"><div className="h-1.5 w-1.5 rounded-full bg-red-500" /> Salida</div>
-          <div className="flex items-center gap-1"><div className="h-1.5 w-1.5 rounded-full bg-orange-500" /> Pendiente</div>
-          <div className="flex items-center gap-1"><div className="h-1.5 w-1.5 rounded-full bg-pink-500" /> Festivo</div>
+    <TooltipProvider>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="border rounded-md p-4">
+          <Calendar
+            mode="single"
+            selected={selectedDay}
+            onSelect={setSelectedDay}
+            month={currentMonth}
+            onMonthChange={setCurrentMonth}
+            className="w-full"
+            locale={es}
+            captionLayout="dropdown-buttons"
+            fromYear={1990}
+            toYear={new Date().getFullYear() + 1}
+            formatters={{
+              formatDay
+            }}
+          />
+          <div className="flex items-center gap-4 text-xs mt-4 justify-center text-muted-foreground">
+            <div className="flex items-center gap-1"><div className="h-1.5 w-1.5 rounded-full bg-green-500" /> Entrada</div>
+            <div className="flex items-center gap-1"><div className="h-1.5 w-1.5 rounded-full bg-blue-500" /> Descanso</div>
+            <div className="flex items-center gap-1"><div className="h-1.5 w-1.5 rounded-full bg-red-500" /> Salida</div>
+            <div className="flex items-center gap-1"><div className="h-1.5 w-1.5 rounded-full bg-orange-500" /> Pendiente</div>
+            <div className="flex items-center gap-1"><div className="h-1.5 w-1.5 rounded-full bg-pink-500" /> Festivo</div>
+          </div>
         </div>
-      </div>
 
-      {selectedDay ? (
-        <EmployeeDayClocks
-          date={selectedDay}
-          fichajes={fichajesByDay[selectedDay.toDateString()] || []}
-          onViewFichaje={onViewFichaje}
-        />
-      ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle>Detalles del día</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <p className="text-muted-foreground">Selecciona un día en el calendario para ver los detalles de los fichajes.</p>
-          </CardContent>
-        </Card>
-      )}
-    </div>
+        {selectedDay ? (
+          <EmployeeDayClocks
+            date={selectedDay}
+            fichajes={fichajesByDay[selectedDay.toDateString()] || []}
+            onViewFichaje={onViewFichaje}
+          />
+        ) : (
+          <Card>
+            <CardHeader>
+              <CardTitle>Detalles del día</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-muted-foreground">Selecciona un día en el calendario para ver los detalles de los fichajes.</p>
+            </CardContent>
+          </Card>
+        )}
+      </div>
+    </TooltipProvider>
   );
 }
