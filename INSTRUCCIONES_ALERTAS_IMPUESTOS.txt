@@ -1,0 +1,106 @@
+INSTRUCCIONES PARA IMPLEMENTAR SISTEMA DE ALERTAS DE IMPUESTOS
+
+OBJETIVO:
+Implementar un sistema de alertas proactivas para vencimientos fiscales que notifique a los usuarios con anticipación sobre obligaciones fiscales próximas.
+
+CARACTERÍSTICAS PRINCIPALES:
+1. Notificaciones por email, push y dashboard
+2. Alertas personalizables (7, 3 y 1 día antes del vencimiento)
+3. Calendario fiscal integrado con fechas oficiales actualizadas
+4. Configuración por tipo de impuesto
+5. Seguimiento de cumplimiento de obligaciones
+
+ESTRUCTURA DE DATOS NECESARIA:
+
+1. Colección "tax_alerts" en Firestore:
+   - userId (string): ID del usuario
+   - taxModel (string): Código del modelo (ej. "303", "130", "111", "347", etc.)
+   - modelName (string): Nombre legible (ej. "Modelo 303 (IVA)")
+   - dueDate (timestamp): Fecha de vencimiento oficial
+   - alertDates (array): Fechas en las que se enviarán alertas
+   - sentAlerts (array): Fechas en las que se enviaron alertas
+   - status ("pending"|"sent"|"completed"): Estado de la alerta
+   - createdAt (timestamp): Fecha de creación
+   - updatedAt (timestamp): Fecha de última actualización
+
+2. Campo adicional en "users" collection:
+   - taxAlertPreferences (object):
+     - defaultAlertDays (array): [7, 3, 1] - días de antelación por defecto
+     - notificationChannels (object): {email: true, push: true, dashboard: true}
+     - enabledModels (array): Modelos para los que se activan alertas
+
+COMPONENTES A CREAR:
+
+1. Archivo: src/components/tax-alerts/tax-alerts-manager.tsx
+   - Componente principal para gestionar las preferencias de alertas
+   - Interfaz para configurar días de antelación
+   - Opciones para activar/desactivar modelos específicos
+   - Selección de canales de notificación
+
+2. Archivo: src/components/tax-alerts/tax-calendar.tsx
+   - Calendario visual con vencimientos fiscales
+   - Colores diferenciados por tipo de modelo
+   - Indicadores de alertas programadas/enviadas
+
+3. Modificar archivo: src/app/dashboard/finanzas/impuestos-tab.tsx
+   - Integrar las funcionalidades de alertas dentro de la pestaña existente de impuestos
+   - Añadir sección de configuración de alertas
+   - Añadir vista de calendario fiscal con vencimientos
+
+FUNCIONALIDADES CLAVE:
+
+1. Sistema de programación de alertas:
+   - Calcular fechas de alerta basadas en vencimientos y preferencias
+   - Programar tareas para envío de notificaciones
+   - Registrar envíos y estados
+
+2. Integración con sistema de notificaciones existente:
+   - Usar el contexto de notificaciones actual
+   - Extenderlo para incluir alertas fiscales
+   - Asegurar compatibilidad con el sistema actual
+
+3. Cálculo de vencimientos:
+   - Implementar lógica para cálculo de fechas de vencimiento
+   - Considerar fines de semana y festivos
+   - Actualizaciones automáticas según legislación
+
+FLUJO DE TRABAJO:
+
+1. El usuario configura sus preferencias de alerta en el componente TaxAlertsManager
+2. El sistema registra las preferencias en la colección de usuarios
+3. Un proceso automático (Cloud Functions o similar) calcula vencimientos futuros
+4. Se programan alertas según las preferencias del usuario
+5. Se envían notificaciones en las fechas programadas
+6. Se registra el estado de cada alerta enviada
+7. El usuario puede ver su calendario fiscal en TaxCalendar
+
+CONSIDERACIONES TÉCNICAS:
+
+1. No modificar ninguna funcionalidad relacionada con Veri*factu
+2. Mantener compatibilidad con la arquitectura actual de autenticación
+3. Usar el sistema de notificaciones existente
+4. Asegurar la privacidad y seguridad de los datos fiscales
+5. Considerar rendimiento al calcular múltiples vencimientos
+6. Implementar manejo de errores robusto
+
+IMPLEMENTACIÓN PASO A PASO:
+
+Paso 1: Crear estructura de datos en Firestore
+Paso 2: Implementar lógica de cálculo de vencimientos
+Paso 3: Crear componentes de interfaz de usuario
+Paso 4: Integrar con sistema de notificaciones existente
+Paso 5: Implementar proceso de programación de alertas
+Paso 6: Probar funcionalidad con casos reales
+Paso 7: Documentar la nueva funcionalidad
+
+ESTRUCTURA DE MENSAJES DE ALERTA:
+- Título: "[Modelo] - Vencimiento próximo"
+- Cuerpo: "El modelo [Nombre Modelo] tiene vencimiento el día [Fecha]. Recuerda presentarlo antes de la fecha límite."
+- Acción: Enlace a la sección de asistente fiscal o generación de modelo
+- Prioridad: Media para alertas a 7 días, Alta para alertas a 1 día
+
+SEGURIDAD Y PRIVACIDAD:
+- Solo el propietario puede ver sus alertas fiscales
+- Proteger rutas con autenticación
+- No compartir información fiscal con terceros
+- Cumplir con regulaciones de protección de datos
