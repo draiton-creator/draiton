@@ -27,6 +27,7 @@ const ExpenseSchema = z.object({
   proveedor: z.string().describe('El nombre del proveedor o tienda.'),
   descripcion: z.string().describe('Una breve descripción del gasto.'),
   importe: z.number().describe('El importe total del gasto (numérico).'),
+  impuestos: z.number().optional().describe('El importe total de impuestos (IVA/IGIC).'),
   metodoPago: z.string().describe('El método de pago utilizado (Tarjeta, Transferencia, Efectivo...).'),
 });
 
@@ -52,6 +53,7 @@ El usuario ha proporcionado un archivo PDF. Identifica cada transacción de gast
 -   **proveedor**: El nombre del comercio o proveedor.
 -   **descripcion**: Una breve descripción de lo comprado. Si no está disponible, usa el nombre del proveedor.
 -   **importe**: El importe total del gasto, como número.
+-   **impuestos**: El importe total de impuestos (IVA/IGIC), como número (opcional).
 -   **categoria**: Infiere una categoría relevante de esta lista: Software, Oficina, Marketing, Viajes, Suministros, Otros.
 -   **metodoPago**: Infiere el método de pago, normalmente "Tarjeta" o "Transferencia".
 

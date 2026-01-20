@@ -17,7 +17,8 @@ function ConfiguracionContent() {
   const isMobile = useIsMobile();
   const searchParams = useSearchParams();
   const tab = searchParams.get('tab') || 'perfil';
-  const { isEmployee } = useContext(AuthContext);
+  const { isEmployee, user } = useContext(AuthContext);
+  const isAutonomo = user?.role === 'pro'; // For now, assuming pro users are autonomos; could add more specific conditions later
 
   return (
     <div className="space-y-6">
@@ -36,7 +37,7 @@ function ConfiguracionContent() {
           {!isEmployee && (
             <TabsTrigger value="empresa" className="w-full justify-start md:justify-center">
                 <Building className="mr-2 h-4 w-4" />
-                Empresa
+                {isAutonomo ? 'Autónomo' : 'Empresa'}
             </TabsTrigger>
           )}
           {!isEmployee && (

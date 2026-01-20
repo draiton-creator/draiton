@@ -30,6 +30,7 @@ import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { processCsvExpensesAction, processPdfExpensesAction } from '@/lib/firebase/expense-actions';
+import { detectDuplicateExpenses } from '@/lib/smart-expense-processor';
 
 
 interface RegisterExpenseModalProps {
@@ -37,9 +38,10 @@ interface RegisterExpenseModalProps {
   onClose: () => void;
   onOpenModal: (data: ExtractReceiptDataOutput) => void;
   initialData?: ExtractReceiptDataOutput;
+  expenses: Expense[]; // Lista de gastos existentes para detectar duplicados
 }
 
-export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData }: RegisterExpenseModalProps) {
+export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData, expenses }: RegisterExpenseModalProps) {
   const { user } = useContext(AuthContext);
   const { toast } = useToast();
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -53,6 +55,8 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
   const [isSaving, startTransition] = useTransition();
   const [multiFile, setMultiFile] = useState<File | null>(null);
   const [isUploadingMulti, setIsUploadingMulti] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadStatus, setUploadStatus] = useState('');
 
   // Form state
   const [date, setDate] = useState<Date | undefined>(new Date());
@@ -60,6 +64,10 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
   const [proveedor, setProveedor] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [importe, setImporte] = useState('');
+  const [impuestos, setImpuestos] = useState<string>('0'); // Nuevo campo para impuestos, inicializado en 0 pero se calculará como 21% del importe
+  const [porcentajeIva, setPorcentajeIva] = useState<string>('21'); // Porcentaje de IVA por defecto
+  const [impuestosManual, setImpuestosManual] = useState<boolean>(false); // Bandera para saber si el usuario ha introducido manualmente el valor
+  const [porcentajeIvaManual, setPorcentajeIvaManual] = useState<boolean>(false); // Bandera para saber si el porcentaje de IVA fue introducido manualmente
   const [metodoPago, setMetodoPago] = useState('');
   
   const resetForm = useCallback(() => {
@@ -68,19 +76,96 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
     setProveedor('');
     setDescripcion('');
     setImporte('');
+    setImpuestos('0'); // Reiniciar también el campo de impuestos
+    setPorcentajeIva('21'); // Reiniciar el porcentaje de IVA al valor por defecto
+    setImpuestosManual(false); // Reiniciar la bandera
+    setPorcentajeIvaManual(false); // Reiniciar la bandera de porcentaje manual
     setMetodoPago('');
     setScanError(null);
   }, []);
+
+  // Calcular impuestos basados en el porcentaje de IVA cuando cambia el importe y no hay impuestos definidos manualmente
+  useEffect(() => {
+    if (importe && !impuestosManual) {
+      const numericImporte = parseFloat(importe);
+      const numericPorcentaje = parseFloat(porcentajeIva);
+      if (!isNaN(numericImporte) && !isNaN(numericPorcentaje)) {
+        const calculatedTax = (numericImporte * (numericPorcentaje / 100)).toFixed(2);
+        setImpuestos(calculatedTax);
+      }
+    }
+  }, [importe, porcentajeIva, impuestosManual]);
+
+  // Función para manejar el cambio en el campo de impuestos
+  const handleImpuestosChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setImpuestos(value);
+    // Si el usuario introduce un valor manualmente, activar la bandera
+    if (value !== '') {
+      setImpuestosManual(true);
+    } else {
+      setImpuestosManual(false);
+    }
+  };
+
+  // Función para manejar el cambio en el campo de porcentaje de IVA
+  const handlePorcentajeIvaChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setPorcentajeIva(value);
+    // Si el usuario introduce un valor manualmente, activar la bandera
+    if (value !== '') {
+      setPorcentajeIvaManual(true);
+    } else {
+      setPorcentajeIvaManual(false);
+    }
+
+    // Recalcular impuestos basados en el nuevo porcentaje
+    if (importe) {
+      const numericImporte = parseFloat(importe);
+      const numericPorcentaje = parseFloat(value);
+      if (!isNaN(numericImporte) && !isNaN(numericPorcentaje)) {
+        const calculatedTax = (numericImporte * (numericPorcentaje / 100)).toFixed(2);
+        setImpuestos(calculatedTax);
+        setImpuestosManual(true); // Marcar impuestos como introducidos manualmente al cambiar el porcentaje
+      }
+    }
+  };
 
   useEffect(() => {
     if (initialData) {
       const parsedDate = initialData.date ? parseISO(initialData.date) : new Date();
       setDate(isNaN(parsedDate.getTime()) ? new Date() : parsedDate);
-      
+
       setCategory(initialData.category || '');
       setProveedor(initialData.supplier || '');
       setDescripcion(initialData.description || '');
       setImporte(initialData.totalAmount?.toString() || '');
+      // Establecer impuestos si está disponible en los datos iniciales
+      if (initialData.taxAmount !== undefined) {
+        setImpuestos(initialData.taxAmount.toString());
+        setImpuestosManual(true); // Marcar como introducido manualmente
+
+        // Calcular el porcentaje de IVA basado en el importe y los impuestos
+        if (initialData.totalAmount && initialData.totalAmount > 0) {
+          const calculatedPercentage = ((initialData.taxAmount / initialData.totalAmount) * 100).toFixed(2);
+          setPorcentajeIva(calculatedPercentage);
+          setPorcentajeIvaManual(true);
+        }
+      } else {
+        // Si no hay impuestos específicos pero hay importe, calcular el 21% por defecto
+        if (initialData.totalAmount) {
+          const calculatedTax = (initialData.totalAmount * 0.21).toFixed(2);
+          setImpuestos(calculatedTax);
+          setImpuestosManual(false); // No es manual, es calculado
+          setPorcentajeIva('21'); // Porcentaje por defecto
+          setPorcentajeIvaManual(false);
+        } else {
+          setImpuestos('0');
+          setImpuestosManual(false);
+          setPorcentajeIva('21'); // Porcentaje por defecto
+          setPorcentajeIvaManual(false);
+        }
+      }
     } else {
         resetForm();
     }
@@ -122,6 +207,36 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
             return;
         }
 
+        // Crear el objeto de gasto temporal para comparar
+        const tempExpense = {
+            fecha: date,
+            proveedor: proveedor.toLowerCase(),
+            importe: parseFloat(importe),
+        };
+
+        // Buscar gastos duplicados (solo proveedor, importe y fecha)
+        const duplicateExpenses = expenses.filter(expense =>
+            expense.proveedor.toLowerCase() === tempExpense.proveedor &&
+            Math.abs(expense.importe - tempExpense.importe) < 0.01 && // Comparar importes con tolerancia
+            expense.fecha.toDateString() === tempExpense.fecha.toDateString() // Comparar fechas
+        );
+
+        if (duplicateExpenses.length > 0) {
+            // Crear una lista de los duplicados para mostrar al usuario
+            const duplicateList = duplicateExpenses.map(dup =>
+                `- ${dup.proveedor} - ${dup.importe.toFixed(2)}€ - ${dup.fecha.toLocaleDateString()}`
+            ).join('\n');
+
+            // Mostrar alerta de duplicados
+            const confirmDuplicate = window.confirm(
+                `Se han detectado ${duplicateExpenses.length} gasto(s) duplicado(s):\n${duplicateList}\n\n¿Deseas continuar y añadir este gasto de todas formas?`
+            );
+
+            if (!confirmDuplicate) {
+                return; // Cancelar la operación
+            }
+        }
+
         const expenseData = {
             ownerId: user.uid,
             fecha: date,
@@ -129,10 +244,11 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
             proveedor: proveedor,
             descripcion: descripcion,
             importe: parseFloat(importe),
+            impuestos: parseFloat(impuestos || '0'), // Añadir el campo de impuestos (ya sea calculado o manual)
             metodoPago: metodoPago,
             fechaCreacion: serverTimestamp(),
         };
-        
+
         try {
             await addDoc(collection(db, "expenses"), expenseData);
             toast({
@@ -202,29 +318,68 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
   const handleMultiImport = async () => {
     if (!multiFile || !user) return;
     setIsUploadingMulti(true);
-    
+    setUploadProgress(0);
+    setUploadStatus('Iniciando importación...');
+
     const reader = new FileReader();
-    
+
     if (multiFile.type === 'application/pdf') {
         reader.readAsDataURL(multiFile);
         reader.onload = async (e) => {
+            setUploadProgress(10);
+            setUploadStatus('Leyendo archivo PDF...');
+
             const pdfDataUri = e.target?.result as string;
             if (!pdfDataUri) {
                 toast({ variant: 'destructive', title: 'Error de Lectura', description: 'No se pudo leer el contenido del PDF.' });
                 setIsUploadingMulti(false);
+                setUploadStatus('');
                 return;
             }
+
+            setUploadProgress(20);
+            setUploadStatus('Procesando datos...');
 
             const result = await processPdfExpensesAction(pdfDataUri);
 
              if (result.error) {
                 toast({ variant: 'destructive', title: 'Error de Procesamiento', description: result.error });
                 setIsUploadingMulti(false);
+                setUploadStatus('');
                 return;
             }
 
             if (result.data && result.data.expenses.length > 0) {
-                const promises = result.data.expenses.map(expense => {
+                setUploadProgress(40);
+                setUploadStatus(`Detectando duplicados entre ${result.data.expenses.length} gastos...`);
+
+                // Detectar duplicados antes de guardar
+                const { uniqueExpenses, duplicateExpenses, duplicateDetails } = detectDuplicateExpenses(result.data.expenses, expenses);
+
+                // Confirmar con el usuario si hay duplicados
+                if (duplicateExpenses.length > 0) {
+                    // Crear una lista de los duplicados para mostrar al usuario
+                    const duplicateList = duplicateDetails.map(detail =>
+                        `- ${detail.nuevo.proveedor} - ${detail.nuevo.importe.toFixed(2)}€ - ${new Date(detail.nuevo.fecha).toLocaleDateString()}`
+                    ).join('\n');
+
+                    const confirmImport = window.confirm(
+                        `Se han detectado ${duplicateExpenses.length} gasto(s) duplicado(s):\n${duplicateList}\n\n¿Deseas importar solo los ${uniqueExpenses.length} gastos únicos restantes?`
+                    );
+
+                    if (!confirmImport) {
+                        setIsUploadingMulti(false);
+                        setUploadStatus('');
+                        return; // Cancelar la operación
+                    }
+                }
+
+                setUploadProgress(60);
+                setUploadStatus(`Guardando ${uniqueExpenses.length} gastos...`);
+
+                // Procesar los gastos de forma incremental para mostrar progreso
+                for (let i = 0; i < uniqueExpenses.length; i++) {
+                    const expense = uniqueExpenses[i];
                     // Asegurarse de que la fecha sea un objeto Date válido
                     let fechaGasto: Date;
                     try {
@@ -245,43 +400,95 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
                         fecha: fechaGasto,
                         fechaCreacion: serverTimestamp(),
                     };
-                    return addDoc(collection(db, 'expenses'), docData);
-                });
+                    await addDoc(collection(db, 'expenses'), docData);
 
-                await Promise.all(promises);
+                    // Actualizar progreso
+                    const progress = 60 + Math.round((i / uniqueExpenses.length) * 40);
+                    setUploadProgress(progress);
+                    setUploadStatus(`Guardando gasto ${i + 1} de ${uniqueExpenses.length}...`);
+                }
 
-                toast({
-                    title: 'Importación de PDF Completada',
-                    description: `${result.data.expenses.length} gastos han sido importados con éxito desde el PDF.`,
-                });
+                if (duplicateExpenses.length > 0) {
+                    toast({
+                        title: 'Importación Parcial Completada',
+                        description: `${uniqueExpenses.length} gastos únicos han sido importados. ${duplicateExpenses.length} gastos duplicados fueron omitidos.`,
+                    });
+                } else {
+                    toast({
+                        title: 'Importación de PDF Completada',
+                        description: `${result.data.expenses.length} gastos han sido importados con éxito desde el PDF.`,
+                    });
+                }
             } else {
                 toast({ title: 'Importación Finalizada', description: 'No se encontraron gastos para importar en el PDF.' });
             }
-            
-            setIsUploadingMulti(false);
-            onClose();
+
+            setUploadProgress(100);
+            setUploadStatus('Importación completada');
+            setTimeout(() => {
+                setIsUploadingMulti(false);
+                setUploadStatus('');
+                onClose();
+            }, 1000);
         };
 
     } else { // Assume CSV
         reader.readAsText(multiFile);
         reader.onload = async (e) => {
+            setUploadProgress(10);
+            setUploadStatus('Leyendo archivo CSV...');
+
             const csvContent = e.target?.result as string;
             if (!csvContent) {
                 toast({ variant: 'destructive', title: 'Error de Lectura', description: 'No se pudo leer el contenido del archivo.' });
                 setIsUploadingMulti(false);
+                setUploadStatus('');
                 return;
             }
+
+            setUploadProgress(20);
+            setUploadStatus('Procesando datos...');
 
             const result = await processCsvExpensesAction(csvContent);
 
             if (result.error) {
                 toast({ variant: 'destructive', title: 'Error de Procesamiento', description: result.error });
                 setIsUploadingMulti(false);
+                setUploadStatus('');
                 return;
             }
 
             if (result.data && result.data.expenses.length > 0) {
-                const promises = result.data.expenses.map(expense => {
+                setUploadProgress(40);
+                setUploadStatus(`Detectando duplicados entre ${result.data.expenses.length} gastos...`);
+
+                // Detectar duplicados antes de guardar
+                const { uniqueExpenses, duplicateExpenses, duplicateDetails } = detectDuplicateExpenses(result.data.expenses, expenses);
+
+                // Confirmar con el usuario si hay duplicados
+                if (duplicateExpenses.length > 0) {
+                    // Crear una lista de los duplicados para mostrar al usuario
+                    const duplicateList = duplicateDetails.map(detail =>
+                        `- ${detail.nuevo.proveedor} - ${detail.nuevo.importe.toFixed(2)}€ - ${new Date(detail.nuevo.fecha).toLocaleDateString()}`
+                    ).join('\n');
+
+                    const confirmImport = window.confirm(
+                        `Se han detectado ${duplicateExpenses.length} gasto(s) duplicado(s):\n${duplicateList}\n\n¿Deseas importar solo los ${uniqueExpenses.length} gastos únicos restantes?`
+                    );
+
+                    if (!confirmImport) {
+                        setIsUploadingMulti(false);
+                        setUploadStatus('');
+                        return; // Cancelar la operación
+                    }
+                }
+
+                setUploadProgress(60);
+                setUploadStatus(`Guardando ${uniqueExpenses.length} gastos...`);
+
+                // Procesar los gastos de forma incremental para mostrar progreso
+                for (let i = 0; i < uniqueExpenses.length; i++) {
+                    const expense = uniqueExpenses[i];
                     // Asegurarse de que la fecha sea un objeto Date válido
                     let fechaGasto: Date;
                     try {
@@ -302,21 +509,36 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
                         fecha: fechaGasto,
                         fechaCreacion: serverTimestamp(),
                     };
-                    return addDoc(collection(db, 'expenses'), docData);
-                });
+                    await addDoc(collection(db, 'expenses'), docData);
 
-                await Promise.all(promises);
+                    // Actualizar progreso
+                    const progress = 60 + Math.round((i / uniqueExpenses.length) * 40);
+                    setUploadProgress(progress);
+                    setUploadStatus(`Guardando gasto ${i + 1} de ${uniqueExpenses.length}...`);
+                }
 
-                toast({
-                    title: 'Importación Completada',
-                    description: `${result.data.expenses.length} gastos han sido importados con éxito.`,
-                });
+                if (duplicateExpenses.length > 0) {
+                    toast({
+                        title: 'Importación Parcial Completada',
+                        description: `${uniqueExpenses.length} gastos únicos han sido importados. ${duplicateExpenses.length} gastos duplicados fueron omitidos.`,
+                    });
+                } else {
+                    toast({
+                        title: 'Importación Completada',
+                        description: `${result.data.expenses.length} gastos han sido importados con éxito.`,
+                    });
+                }
             } else {
                 toast({ title: 'Importación Finalizada', description: 'No se encontraron gastos para importar en el archivo.' });
             }
-            
-            setIsUploadingMulti(false);
-            onClose();
+
+            setUploadProgress(100);
+            setUploadStatus('Importación completada');
+            setTimeout(() => {
+                setIsUploadingMulti(false);
+                setUploadStatus('');
+                onClose();
+            }, 1000);
         };
     }
   };
@@ -367,7 +589,7 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Registrar/Importar Gastos</DialogTitle>
            <DialogDescription>
@@ -381,7 +603,7 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
                 <TabsTrigger value="camera">Escanear Ticket</TabsTrigger>
                 <TabsTrigger value="multi-upload">Importar Archivo</TabsTrigger>
             </TabsList>
-            <TabsContent value="form" className="pt-4 space-y-4">
+            <TabsContent value="form" className="pt-4 space-y-4 max-h-[60vh] overflow-y-auto pr-2">
                 {scanError && (
                     <Alert variant="destructive">
                         <Terminal className="h-4 w-4" />
@@ -465,7 +687,16 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
                     <Label htmlFor="importe" className="text-right">Importe (€) *</Label>
                     <Input id="importe" type="number" placeholder="Ej: 75.50" className="col-span-3" value={importe} onChange={(e) => setImporte(e.target.value)} />
                 </div>
-                
+
+                <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="porcentaje-iva" className="text-right">IVA (%)</Label>
+                    <Input id="porcentaje-iva" type="number" placeholder="Ej: 21" className="col-span-3" value={porcentajeIva} onChange={handlePorcentajeIvaChange} />
+                </div>
+                <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="impuestos" className="text-right">Impuestos (€)</Label>
+                    <Input id="impuestos" type="number" placeholder="Ej: 21.00 (21%)" className="col-span-3" value={impuestos} onChange={handleImpuestosChange} readOnly />
+                </div>
+
                 <div className="grid grid-cols-4 items-center gap-4">
                     <Label htmlFor="metodo-pago" className="text-right">Método Pago *</Label>
                     <Select value={metodoPago} onValueChange={setMetodoPago}>
@@ -526,6 +757,19 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
                     className="file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
                 />
                 </div>
+                {isUploadingMulti && (
+                    <div className="space-y-2">
+                        <div className="w-full bg-gray-200 rounded-full h-2.5">
+                            <div
+                                className="bg-blue-600 h-2.5 rounded-full transition-all duration-300 ease-in-out"
+                                style={{ width: `${uploadProgress}%` }}
+                            ></div>
+                        </div>
+                        {uploadStatus && (
+                            <p className="text-sm text-muted-foreground text-center">{uploadStatus}</p>
+                        )}
+                    </div>
+                )}
                 <Button onClick={handleMultiImport} className="w-full" disabled={!multiFile || isUploadingMulti}>
                 {isUploadingMulti ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileSpreadsheet className="mr-2 h-4 w-4" />}
                 {isUploadingMulti ? 'Procesando...' : `Iniciar Importación`}

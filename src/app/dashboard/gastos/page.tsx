@@ -13,6 +13,7 @@ export type Expense = {
     importe: number;
     metodoPago: string;
     fechaCreacion: Date;
+    impuestos?: number; // Campo opcional para impuestos (IVA)
 };
 
 export default function GastosPage() {

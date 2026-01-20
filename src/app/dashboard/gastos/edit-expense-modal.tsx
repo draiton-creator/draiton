@@ -22,7 +22,7 @@ export function EditExpenseModal({ isOpen, onClose, expense }: EditExpenseModalP
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Editar Gasto</DialogTitle>
           <DialogDescription>

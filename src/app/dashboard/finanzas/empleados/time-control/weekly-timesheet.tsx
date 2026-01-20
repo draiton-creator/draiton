@@ -69,12 +69,59 @@ export function WeeklyTimesheet({ fichajes, currentDate, employee, holidays = []
 
         let startTime = '-';
         let endTime = '-';
-        let breakTime = '-';
         let status = '';
 
         const entries = dayFichajes.filter(f => f.type === 'Entrada');
         const exits = dayFichajes.filter(f => f.type === 'Salida');
-        const breakStarts = dayFichajes.filter(f => f.type === 'Inicio Descanso');
+        const breaks = dayFichajes.filter(f => f.type === 'Inicio Descanso' || f.type === 'Fin Descanso');
+
+        // Logic from WeeklyFichajesModal for robust calculation
+        let totalMinutes = 0;
+        let totalBreakMinutes = 0;
+
+        // Calculate Work Minutes (Robust)
+        for (let i = 0; i < entries.length; i++) {
+            const entry = entries[i];
+            const nextExits = exits.filter(exit => exit.timestamp >= entry.timestamp);
+
+            if (nextExits.length > 0) {
+                const exit = nextExits[0];
+                let sessionMinutes = (exit.timestamp.getTime() - entry.timestamp.getTime()) / (1000 * 60);
+
+                // Subtract breaks within this session
+                const sessionBreaks = breaks.filter(breakEvent =>
+                    breakEvent.timestamp > entry.timestamp && breakEvent.timestamp < exit.timestamp
+                );
+
+                for (let j = 0; j < sessionBreaks.length; j++) {
+                    if (sessionBreaks[j].type === 'Inicio Descanso') {
+                        const nextBreak = sessionBreaks[j + 1];
+                        if (nextBreak && nextBreak.type === 'Fin Descanso') {
+                            const breakMinutes = (nextBreak.timestamp.getTime() - sessionBreaks[j].timestamp.getTime()) / (1000 * 60);
+                            sessionMinutes -= breakMinutes;
+                            j++;
+                        }
+                    }
+                }
+                totalMinutes += Math.max(0, sessionMinutes);
+            }
+        }
+
+        // Calculate Total Break Minutes (for display)
+        // Independent of sessions to show all breaks (even if outside work hours, though that's edge case)
+        // Or strictly within sessions? Let's simply sum paired breaks for display.
+        let lastBreakStart: Date | null = null;
+        breaks.forEach(f => {
+            if (f.type === 'Inicio Descanso') {
+                lastBreakStart = f.timestamp;
+            } else if (f.type === 'Fin Descanso' && lastBreakStart) {
+                // Use float precision then floor/round later if needed, matching modal logic style
+                const bMin = (f.timestamp.getTime() - lastBreakStart.getTime()) / (1000 * 60);
+                totalBreakMinutes += bMin;
+                lastBreakStart = null;
+            }
+        });
+
 
         if (entries.length > 0) {
             startTime = format(entries[0].timestamp, 'HH:mm');
@@ -95,14 +142,10 @@ export function WeeklyTimesheet({ fichajes, currentDate, employee, holidays = []
 
         const scheduled = getScheduledTimes(day);
 
-        // Calculating total time
-        let totalMinutes = 0;
-        if (entries.length > 0 && exits.length > 0) {
-            // Basic calc for display
-            totalMinutes = differenceInMinutes(exits[exits.length - 1].timestamp, entries[0].timestamp);
-            // Subtract breaks
-            // (simplified logic for display)
-        }
+        // Ensure non-negative and integer
+        totalMinutes = Math.floor(Math.max(0, totalMinutes));
+        totalBreakMinutes = Math.floor(totalBreakMinutes);
+
         const totalHoursStr = totalMinutes > 0 ? `${Math.floor(totalMinutes / 60)}h ${totalMinutes % 60}m` : '-';
 
         let displayStatus = status !== '' ? status : totalHoursStr;
@@ -110,6 +153,16 @@ export function WeeklyTimesheet({ fichajes, currentDate, employee, holidays = []
             displayStatus = scheduled.holidayName || 'Festivo';
         }
 
+        // Formatear texto de pausa
+        let breakText = '-';
+        if (totalBreakMinutes > 0) {
+            const bh = Math.floor(totalBreakMinutes / 60);
+            const bm = totalBreakMinutes % 60;
+            breakText = bh > 0 ? `${bh}h ${bm}m` : `${bm}m`;
+        } else if (lastBreakStart && isSameDay(day, new Date())) {
+            // Si está en pausa actualmente (lastBreakStart was leftover)
+            breakText = 'En pausa...';
+        }
 
         return {
             dateLabel: format(day, 'EEE d MMM', { locale: es }),
@@ -117,7 +170,7 @@ export function WeeklyTimesheet({ fichajes, currentDate, employee, holidays = []
             actualEnd: endTime !== '-' ? endTime : null,
             scheduledStart: scheduled.isHoliday ? 'Festivo' : scheduled.start,
             scheduledEnd: scheduled.isHoliday ? 'Festivo' : scheduled.end,
-            breakTime: breakStarts.length > 0 ? format(breakStarts[0].timestamp, 'HH:mm') : '-',
+            breakTime: breakText,
             status: displayStatus,
             isHoliday: scheduled.isHoliday
         };

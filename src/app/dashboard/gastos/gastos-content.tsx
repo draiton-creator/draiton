@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/componen
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
-import { PlusCircle, MoreHorizontal, Loader2, Trash2, Pencil, FilterX, ChevronLeft, ChevronRight, Sparkles, Mail, Package, Archive, Calendar as CalendarIcon } from 'lucide-react';
+import { PlusCircle, MoreHorizontal, Loader2, Trash2, Pencil, FilterX, ChevronLeft, ChevronRight, Sparkles, Mail, Package, Archive, Calendar as CalendarIcon, Download, FileSpreadsheet, FileText } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -245,6 +245,180 @@ export function GastosContent() {
         setIsSelectionMode(false);
       };
 
+      // Acción para descargar múltiples gastos en diferentes formatos
+      const handleBulkDownload = (format: 'excel' | 'csv' | 'pdf') => {
+        if (selectedExpenses.length === 0) return;
+
+        // Obtener los gastos seleccionados
+        const selectedExpensesData = paginatedExpenses.filter(expense => selectedExpenses.includes(expense.id));
+
+        // Dependiendo del formato, llamar a la función apropiada
+        switch (format) {
+          case 'excel':
+            downloadExpensesAsExcel(selectedExpensesData);
+            break;
+          case 'csv':
+            downloadExpensesAsCsv(selectedExpensesData);
+            break;
+          case 'pdf':
+            downloadExpensesAsPdf(selectedExpensesData);
+            break;
+          default:
+            toast({
+              variant: 'destructive',
+              title: 'Formato no soportado',
+              description: 'El formato seleccionado no es compatible.',
+            });
+        }
+
+        // Limpiar selección
+        setSelectedExpenses([]);
+        setIsSelectionMode(false);
+      };
+
+      // Función para descargar gastos en Excel
+      const downloadExpensesAsExcel = (expenses: Expense[]) => {
+        // Calcular el porcentaje de IVA para cada gasto
+        const expensesWithTaxPercentage = expenses.map(expense => {
+          const taxPercentage = expense.importe > 0 ? ((expense.impuestos || 0) / expense.importe) * 100 : 0;
+          return {
+            ...expense,
+            taxPercentage: taxPercentage
+          };
+        });
+
+        // Para exportar a Excel, primero creamos un CSV y luego lo convertimos a formato Excel usando una técnica alternativa
+        // Crear el contenido CSV
+        const headers = ['Fecha', 'Proveedor', 'Categoría', 'Descripción', 'Importe', 'IVA', 'Tipo IVA (%)', 'Método de Pago'];
+        const csvContent = [
+          headers.join(','),
+          ...expensesWithTaxPercentage.map(expense => [
+            `"${expense.fecha.toISOString().split('T')[0]}"`,
+            `"${expense.proveedor}"`,
+            `"${expense.categoria}"`,
+            `"${expense.descripcion}"`,
+            expense.importe,
+            expense.impuestos || 0,
+            expense.taxPercentage.toFixed(2),
+            `"${expense.metodoPago}"`
+          ].join(','))
+        ].join('\n');
+
+        // Convertir CSV a formato Excel usando Data URL
+        const blob = new Blob(['\ufeff', csvContent], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;charset=utf-8;' });
+        const link = document.createElement('a');
+        const url = URL.createObjectURL(blob);
+
+        link.setAttribute('href', url);
+        link.setAttribute('download', `gastos_seleccionados_${new Date().toISOString().slice(0, 10)}.xlsx`);
+        link.style.visibility = 'hidden';
+
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        toast({
+          title: 'Exportación completada',
+          description: `Se han exportado ${expenses.length} gastos en formato Excel.`,
+        });
+      };
+
+      // Función para descargar gastos en CSV
+      const downloadExpensesAsCsv = (expenses: Expense[]) => {
+        // Calcular el porcentaje de IVA para cada gasto
+        const expensesWithTaxPercentage = expenses.map(expense => {
+          const taxPercentage = expense.importe > 0 ? ((expense.impuestos || 0) / expense.importe) * 100 : 0;
+          return {
+            ...expense,
+            taxPercentage: taxPercentage
+          };
+        });
+
+        // Crear el contenido CSV
+        const headers = ['Fecha', 'Proveedor', 'Categoría', 'Descripción', 'Importe', 'IVA', 'Tipo IVA (%)', 'Método de Pago'];
+        const csvContent = [
+          headers.join(','),
+          ...expensesWithTaxPercentage.map(expense => [
+            `"${expense.fecha.toISOString().split('T')[0]}"`,
+            `"${expense.proveedor}"`,
+            `"${expense.categoria}"`,
+            `"${expense.descripcion}"`,
+            expense.importe,
+            expense.impuestos || 0,
+            expense.taxPercentage.toFixed(2),
+            `"${expense.metodoPago}"`
+          ].join(','))
+        ].join('\n');
+
+        // Crear y descargar el archivo
+        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+        const link = document.createElement('a');
+        const url = URL.createObjectURL(blob);
+
+        link.setAttribute('href', url);
+        link.setAttribute('download', `gastos_seleccionados_${new Date().toISOString().slice(0, 10)}.csv`);
+        link.style.visibility = 'hidden';
+
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+
+        toast({
+          title: 'Exportación completada',
+          description: `Se han exportado ${expenses.length} gastos en formato CSV.`,
+        });
+      };
+
+      // Función para descargar gastos en PDF
+      const downloadExpensesAsPdf = async (expenses: Expense[]) => {
+        // Calcular el porcentaje de IVA para cada gasto
+        const expensesWithTaxPercentage = expenses.map(expense => {
+          const taxPercentage = expense.importe > 0 ? ((expense.impuestos || 0) / expense.importe) * 100 : 0;
+          return {
+            ...expense,
+            taxPercentage: taxPercentage
+          };
+        });
+
+        // Importar jsPDF dinámicamente
+        const jsPDF = (await import('jspdf')).default;
+        const autoTable = (await import('jspdf-autotable')).default;
+
+        const doc = new jsPDF();
+
+        // Título
+        doc.setFontSize(18);
+        doc.text(`Reporte de Gastos - ${new Date().toLocaleDateString()}`, 14, 20);
+
+        // Preparar datos para la tabla
+        const tableColumn = ['Fecha', 'Proveedor', 'Categoría', 'Descripción', 'Importe', 'IVA', 'Tipo IVA (%)', 'Método Pago'];
+        const tableRows = expensesWithTaxPercentage.map(expense => [
+          expense.fecha.toISOString().split('T')[0],
+          expense.proveedor,
+          expense.categoria,
+          expense.descripcion,
+          `${expense.importe.toFixed(2)} €`,
+          `${(expense.impuestos || 0).toFixed(2)} €`,
+          `${expense.taxPercentage.toFixed(2)} %`,
+          expense.metodoPago
+        ]);
+
+        // Añadir la tabla al PDF
+        (autoTable as any)(doc, {
+          head: [tableColumn],
+          body: tableRows,
+          startY: 30,
+        });
+
+        // Guardar el PDF
+        doc.save(`gastos_seleccionados_${new Date().toISOString().slice(0, 10)}.pdf`);
+
+        toast({
+          title: 'Exportación completada',
+          description: `Se han exportado ${expenses.length} gastos en formato PDF.`,
+        });
+      };
+
      const handleDelete = async () => {
         if (!expenseToDelete) return;
         const expenseRef = doc(db, "expenses", expenseToDelete.id);
@@ -266,11 +440,12 @@ export function GastosContent() {
 
     return (
         <>
-        <RegisterExpenseModal 
+        <RegisterExpenseModal
             isOpen={isModalOpen}
             onClose={handleCloseModal}
             onOpenModal={handleOpenModal}
             initialData={initialData}
+            expenses={expenses}
         />
         {expenseToEdit && (
             <EditExpenseModal
@@ -401,6 +576,20 @@ export function GastosContent() {
                                         )}
                                       </span>
                                     </div>
+                                    {/* Total de impuestos de los gastos seleccionados */}
+                                    <div className="flex items-center gap-2 px-3 py-1.5 bg-blue-100/30 rounded-md">
+                                      <span className="text-xs text-muted-foreground">IVA soportado:</span>
+                                      <span className="font-semibold">
+                                        {new Intl.NumberFormat('es-ES', {
+                                          style: 'currency',
+                                          currency: 'EUR'
+                                        }).format(
+                                          paginatedExpenses
+                                            .filter(expense => selectedExpenses.includes(expense.id))
+                                            .reduce((sum, expense) => sum + (expense.impuestos || 0), 0)
+                                        )}
+                                      </span>
+                                    </div>
                                   </div>
                                   <div className="flex items-center gap-2">
                                     <DropdownMenu>
@@ -425,10 +614,28 @@ export function GastosContent() {
                                       <Archive className="mr-2 h-4 w-4" />
                                       Agrupar
                                     </Button>
-                                    <Button variant="outline" size="sm" onClick={() => setIsSelectionMode(true)}>
-                                      <Mail className="mr-2 h-4 w-4" />
-                                      Enviar
-                                    </Button>
+                                    <DropdownMenu>
+                                      <DropdownMenuTrigger asChild>
+                                        <Button variant="outline" size="sm">
+                                          <Download className="mr-2 h-4 w-4" />
+                                          Descargar
+                                        </Button>
+                                      </DropdownMenuTrigger>
+                                      <DropdownMenuContent align="end">
+                                        <DropdownMenuItem onClick={() => handleBulkDownload('excel')}>
+                                          <FileSpreadsheet className="mr-2 h-4 w-4" />
+                                          Excel (.xlsx)
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem onClick={() => handleBulkDownload('csv')}>
+                                          <FileText className="mr-2 h-4 w-4" />
+                                          CSV (.csv)
+                                        </DropdownMenuItem>
+                                        <DropdownMenuItem onClick={() => handleBulkDownload('pdf')}>
+                                          <FileText className="mr-2 h-4 w-4" />
+                                          PDF (.pdf)
+                                        </DropdownMenuItem>
+                                      </DropdownMenuContent>
+                                    </DropdownMenu>
                                     <Button variant="destructive" size="sm" onClick={handleBulkDelete}>
                                       <Trash2 className="mr-2 h-4 w-4" />
                                       Eliminar
@@ -455,6 +662,7 @@ export function GastosContent() {
                                     <TableHead className="hidden md:table-cell">Descripción</TableHead>
                                     <TableHead className="hidden lg:table-cell">Método de Pago</TableHead>
                                     <TableHead className="text-right">Importe</TableHead>
+                                    <TableHead className="text-right hidden md:table-cell">IVA</TableHead>
                                     <TableHead className="text-right">Acciones</TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -482,6 +690,7 @@ export function GastosContent() {
                                             <TableCell className="hidden md:table-cell text-muted-foreground truncate max-w-xs">{expense.descripcion}</TableCell>
                                             <TableCell className="hidden lg:table-cell text-muted-foreground">{expense.metodoPago}</TableCell>
                                             <TableCell className="text-right font-semibold">{new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(expense.importe)}</TableCell>
+                                            <TableCell className="text-right font-semibold hidden md:table-cell">{new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' }).format(expense.impuestos || 0)}</TableCell>
                                             <TableCell className="text-right">
                                                  <DropdownMenu>
                                                     <DropdownMenuTrigger asChild>

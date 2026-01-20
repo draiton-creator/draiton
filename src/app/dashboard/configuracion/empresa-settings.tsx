@@ -480,8 +480,8 @@ export function EmpresaSettings() {
                 <input type="file" ref={fileInputRef} onChange={handleLogoChange} className="hidden" accept="image/png, image/jpeg, image/webp" />
                 <input type="file" ref={convenioFileRef} onChange={handleConvenioFileChange} className="hidden" accept=".pdf" />
                 <CardHeader>
-                    <CardTitle>Configuración de la Empresa</CardTitle>
-                    <CardDescription>Configura los detalles de tu empresa, marca y plantillas de facturas.</CardDescription>
+                    <CardTitle>{user?.role === 'pro' ? 'Configuración de Autónomo' : 'Configuración de la Empresa'}</CardTitle>
+                    <CardDescription>{user?.role === 'pro' ? 'Configura los detalles de autónomo, marca y plantillas de facturas.' : 'Configura los detalles de tu empresa, marca y plantillas de facturas.'}</CardDescription>
                 </CardHeader>
                 <CardContent>
                     <form onSubmit={handleSave} className="space-y-8">
@@ -548,19 +548,32 @@ export function EmpresaSettings() {
                         <Separator />
 
                         <Collapsible>
-                            <CollapsibleTrigger className="flex w-full justify-between items-center text-lg font-medium">
+                            <CollapsibleTrigger
+                                className={cn("flex w-full justify-between items-center text-lg font-medium", user?.role === 'pro' ? "opacity-50" : "")}
+                                onClick={(e) => {
+                                    if (user?.role === 'pro') {
+                                        e.preventDefault();
+                                        // Redirigir a la pestaña de suscripciones
+                                        const currentUrl = window.location.href;
+                                        const url = new URL(currentUrl);
+                                        url.searchParams.set('tab', 'suscripcion');
+                                        window.location.href = url.toString();
+                                    }
+                                }}
+                                disabled={user?.role === 'pro'}
+                            >
                                 <div className="flex items-center gap-2">
                                     <BookOpen className="h-5 w-5" />
-                                    Convenio Colectivo
+                                    Convenio Colectivo {user?.role === 'pro' && <span className="ml-2 text-xs bg-muted text-muted-foreground px-2 py-0.5 rounded">Solo para empresas, autónomos con trabajadores o autónomos inactivos (aumenta plan)</span>}
                                 </div>
                                 <ChevronDown className="h-5 w-5 transition-transform data-[state=open]:rotate-180" />
                             </CollapsibleTrigger>
                             <CollapsibleContent className="mt-4 space-y-4">
                                 <div className="space-y-2">
                                     <Label>Convenio Actual Seleccionado</Label>
-                                    <Input value={convenio || 'Ninguno seleccionado'} readOnly className="bg-muted" />
+                                    <Input value={convenio || 'Ninguno seleccionado'} readOnly className={cn("bg-muted", user?.role === 'pro' ? "opacity-50" : "")} />
                                 </div>
-                                <ConvenioFinder onSelect={handleSelectConvenio} />
+                                <ConvenioFinder onSelect={handleSelectConvenio} disabled={user?.role === 'pro'} />
                                 <div className="relative my-4">
                                     <div className="absolute inset-0 flex items-center">
                                         <span className="w-full border-t" />
@@ -571,7 +584,7 @@ export function EmpresaSettings() {
                                 </div>
                                 <div className="space-y-2">
                                     <Label>Subir Convenio Manualmente</Label>
-                                    <Button variant="outline" type="button" onClick={() => convenioFileRef.current?.click()} className="w-full">
+                                    <Button variant="outline" type="button" onClick={() => convenioFileRef.current?.click()} className="w-full" disabled={user?.role === 'pro'}>
                                         <FileUp className="mr-2 h-4 w-4" />
                                         Subir PDF del convenio
                                     </Button>

@@ -383,6 +383,32 @@ export function DocumentosContent() {
                 <Button variant="ghost" size="sm" onClick={exitSelectionMode}>
                   Cancelar
                 </Button>
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-primary/10 rounded-md">
+                  <span className="text-xs text-muted-foreground">Importe total:</span>
+                  <span className="font-semibold">
+                    {new Intl.NumberFormat('es-ES', {
+                      style: 'currency',
+                      currency: 'EUR'
+                    }).format(
+                      paginatedDocs
+                        .filter(doc => selectedDocuments.includes(doc.id))
+                        .reduce((sum, doc) => sum + doc.importe, 0)
+                    )}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 px-3 py-1.5 bg-blue-100/30 rounded-md">
+                  <span className="text-xs text-muted-foreground">IVA devengado:</span>
+                  <span className="font-semibold">
+                    {new Intl.NumberFormat('es-ES', {
+                      style: 'currency',
+                      currency: 'EUR'
+                    }).format(
+                      paginatedDocs
+                        .filter(doc => selectedDocuments.includes(doc.id))
+                        .reduce((sum, doc) => sum + doc.impuestos, 0)
+                    )}
+                  </span>
+                </div>
               </div>
               <div className="flex items-center gap-2">
                 <DropdownMenu>

@@ -22,7 +22,7 @@ export async function processCsvExpensesAction(csvContent: string): Promise<{ da
     const result = await processCsvExpenses({ csvContent });
 
     // Procesar inteligentemente el resultado
-    const processedResult = await processCsvExpensesIntelligently(result);
+    const processedResult = await processCsvExpensesIntelligently(result, []);
 
     // Validar los datos procesados
     const validation = await validateExpenseData(processedResult.expenses);
@@ -48,7 +48,7 @@ export async function processPdfExpensesAction(pdfDataUri: string): Promise<{ da
     const result = await processPdfExpenses({ pdfDataUri });
 
     // Procesar inteligentemente el resultado
-    const processedResult = await processPdfExpensesIntelligently(result);
+    const processedResult = await processPdfExpensesIntelligently(result, []);
 
     // Validar los datos procesados
     const validation = await validateExpenseData(processedResult.expenses);

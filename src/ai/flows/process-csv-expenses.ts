@@ -22,6 +22,7 @@ const ExpenseSchema = z.object({
   proveedor: z.string().describe('El nombre del proveedor o tienda.'),
   descripcion: z.string().describe('Una breve descripción del gasto.'),
   importe: z.number().describe('El importe total del gasto (numérico).'),
+  impuestos: z.number().optional().describe('El importe total de impuestos (IVA/IGIC).'),
   metodoPago: z.string().describe('El método de pago utilizado.'),
 });
 
@@ -48,6 +49,7 @@ Las cabeceras del CSV probablemente estarán en español. Cabeceras comunes podr
 - Mapea la columna de proveedor/vendedor a "proveedor".
 - Mapea la columna de descripción a "descripcion".
 - Mapea la columna de importe/total a "importe" (como número).
+- Mapea la columna de impuestos/IVA a "impuestos" (como número, opcional).
 - Mapea la columna de método de pago a "metodoPago".
 
 Aquí está el contenido del CSV:
