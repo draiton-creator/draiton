@@ -27,7 +27,6 @@ export default function HerramientasIALayout({ children }: { children: ReactNode
           ))}
         </nav>
         <div className="mt-auto space-y-2">
-            <NavItem item={{ name: 'Configuración', href: '/dashboard/herramientas-ia/configuracion', icon: Settings }} />
             <NavItem item={{ name: 'Ayuda y Soporte', href: '/dashboard/soporte', icon: LifeBuoy }} />
         </div>
       </aside>
