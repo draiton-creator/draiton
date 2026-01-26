@@ -70,6 +70,7 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
   const [impuestosManual, setImpuestosManual] = useState<boolean>(false); // Bandera para saber si el usuario ha introducido manualmente el valor
   const [porcentajeIvaManual, setPorcentajeIvaManual] = useState<boolean>(false); // Bandera para saber si el porcentaje de IVA fue introducido manualmente
   const [metodoPago, setMetodoPago] = useState('');
+  const [numeroFactura, setNumeroFactura] = useState<string>('');
   
   const resetForm = useCallback(() => {
     setDate(new Date());
@@ -82,6 +83,7 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
     setImpuestosManual(false); // Reiniciar la bandera
     setPorcentajeIvaManual(false); // Reiniciar la bandera de porcentaje manual
     setMetodoPago('');
+    setNumeroFactura('');
     setScanError(null);
   }, []);
 
@@ -141,6 +143,9 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
       setProveedor(initialData.supplier || '');
       setDescripcion(initialData.description || '');
       setImporte(initialData.totalAmount?.toString() || '');
+      // Establecer número de factura si está disponible en los datos iniciales
+      setNumeroFactura(initialData.invoiceNumber || ''); // Suponiendo que el modelo de IA podría extraer esto
+
       // Establecer impuestos si está disponible en los datos iniciales
       if (initialData.taxAmount !== undefined) {
         setImpuestos(initialData.taxAmount.toString());
@@ -255,6 +260,11 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
             metodoPago: metodoPago,
             fechaCreacion: serverTimestamp(),
         };
+
+        // Añadir el número de factura si existe
+        if (numeroFactura.trim() !== '') {
+            expenseData.numeroFactura = numeroFactura.trim();
+        }
 
         try {
             await addDoc(collection(db, "expenses"), expenseData);
@@ -688,6 +698,17 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
                 <div className="grid grid-cols-4 items-start gap-4">
                     <Label htmlFor="descripcion" className="text-right pt-2">Descripción</Label>
                     <Textarea id="descripcion" placeholder="Detalles del gasto..." className="col-span-3" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
+                </div>
+
+                <div className="grid grid-cols-4 items-center gap-4">
+                    <Label htmlFor="numero-factura" className="text-right">Número de Factura</Label>
+                    <Input
+                        id="numero-factura"
+                        className="col-span-3"
+                        value={numeroFactura}
+                        onChange={(e) => setNumeroFactura(e.target.value)}
+                        placeholder="Número de factura del proveedor (opcional)"
+                    />
                 </div>
 
                 <div className="grid grid-cols-4 items-center gap-4">

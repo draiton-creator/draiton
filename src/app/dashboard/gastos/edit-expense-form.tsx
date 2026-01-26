@@ -45,6 +45,7 @@ export function EditExpenseForm({ onClose, expense }: EditExpenseFormProps) {
   const [impuestosManual, setImpuestosManual] = useState<boolean>(expense.impuestos !== undefined); // Bandera para saber si el valor fue introducido manualmente
   const [porcentajeIvaManual, setPorcentajeIvaManual] = useState<boolean>(expense.impuestos !== undefined); // Bandera para saber si el porcentaje de IVA fue introducido manualmente
   const [metodoPago, setMetodoPago] = useState(expense.metodoPago);
+  const [numeroFactura, setNumeroFactura] = useState<string>(expense.numeroFactura || '');
 
   useEffect(() => {
     setDate(expense.fecha);
@@ -65,6 +66,7 @@ export function EditExpenseForm({ onClose, expense }: EditExpenseFormProps) {
     setImpuestosManual(expense.impuestos !== undefined); // Inicializar la bandera
     setPorcentajeIvaManual(expense.impuestos !== undefined); // Inicializar la bandera
     setMetodoPago(expense.metodoPago);
+    setNumeroFactura(expense.numeroFactura || '');
   }, [expense]);
 
   // Calcular impuestos basados en el porcentaje de IVA cuando cambia el importe y no hay impuestos definidos manualmente
@@ -131,6 +133,14 @@ export function EditExpenseForm({ onClose, expense }: EditExpenseFormProps) {
             impuestos: parseFloat(impuestos || '0'), // Añadir el campo de impuestos
             metodoPago: metodoPago,
         };
+
+        // Añadir el número de factura si existe
+        if (numeroFactura.trim() !== '') {
+            updatedData.numeroFactura = numeroFactura.trim();
+        } else {
+            // Si el campo está vacío, eliminarlo del documento
+            updatedData.numeroFactura = null;
+        }
 
         try {
             await updateDoc(expenseRef, updatedData);
@@ -209,6 +219,15 @@ export function EditExpenseForm({ onClose, expense }: EditExpenseFormProps) {
         <div className="space-y-2">
             <Label htmlFor="edit-descripcion">Descripción</Label>
             <Textarea id="edit-descripcion" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
+        </div>
+        <div className="space-y-2">
+            <Label htmlFor="edit-numero-factura">Número de Factura</Label>
+            <Input
+                id="edit-numero-factura"
+                value={numeroFactura}
+                onChange={(e) => setNumeroFactura(e.target.value)}
+                placeholder="Número de factura del proveedor (opcional)"
+            />
         </div>
         <div className="space-y-2">
             <Label htmlFor="edit-importe">Importe (€) *</Label>

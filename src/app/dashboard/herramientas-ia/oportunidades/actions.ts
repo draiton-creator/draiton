@@ -17,12 +17,12 @@ export interface GenerateBusinessIdeasInput {
 
 export async function generateBusinessIdeasAction(input: GenerateBusinessIdeasInput): Promise<{ ideas: Idea[] | null; error: string | null }> {
   try {
-    const result = await generateBusinessIdeas({ 
+    const result = await generateBusinessIdeas({
       companyData: `Sector: ${input.sector}
 Habilidades: ${input.skills}
 Intereses: ${input.interests}`
     });
-    
+
     // Transformar el resultado a la interfaz esperada
     const ideas: Idea[] = result.ideas?.map((idea: any) => ({
       title: idea.title || '',
