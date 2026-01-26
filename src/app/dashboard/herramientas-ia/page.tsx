@@ -7,9 +7,16 @@ import { Lightbulb, BarChart, Globe, Bot, ArrowRight, Zap } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
+const iconMap = {
+  lightbulb: Lightbulb,
+  barchart: BarChart,
+  globe: Globe,
+  bot: Bot,
+};
+
 const toolCategories = [
   {
-    icon: Lightbulb,
+    icon: 'lightbulb',
     title: 'Oportunidades de Negocio',
     description: 'Genera ideas, encuentra ayudas y descubre nuevos clientes potenciales con el poder de la IA.',
     href: '/dashboard/herramientas-ia/oportunidades',
@@ -18,7 +25,7 @@ const toolCategories = [
     borderColor: 'border-blue-500/20'
   },
   {
-    icon: BarChart,
+    icon: 'barchart',
     title: 'Marketing y Redes Sociales',
     description: 'Crea campañas de email, gestiona tus redes sociales y automatiza tu estrategia de marketing.',
     href: '/dashboard/herramientas-ia/marketing',
@@ -27,7 +34,7 @@ const toolCategories = [
     borderColor: 'border-purple-500/20'
   },
   {
-    icon: Globe,
+    icon: 'globe',
     title: 'Gestión Web IA',
     description: 'Crea, mejora y gestiona tu presencia online. Analiza el SEO y optimiza el contenido de tu web.',
     href: '/dashboard/herramientas-ia/web',
@@ -36,7 +43,7 @@ const toolCategories = [
     borderColor: 'border-emerald-500/20'
   },
   {
-    icon: Bot,
+    icon: 'bot',
     title: 'Asistente Fiscal y de Datos',
     description: 'Tu experto personal para consultas fiscales, análisis de datos y automatización de tareas contables.',
     href: '/dashboard/asistente-ia',
@@ -89,39 +96,42 @@ export default function HerramientasIAHubPage() {
         variants={containerVariants}
         className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 gap-8"
       >
-        {toolCategories.map((category) => (
-          <motion.div key={category.title} variants={itemVariants}>
-            <Link href={category.href} passHref>
-              <div className={cn(
-                'group relative h-full flex flex-col justify-between p-8 rounded-3xl border-2 transition-all duration-300 ease-in-out overflow-hidden',
-                'hover:shadow-2xl hover:scale-[1.02]',
-                category.bgColor,
-                category.borderColor,
-                `hover:border-${category.textColor.replace('text-', '')}`
-              )}>
-                  <div className="space-y-4 z-10">
-                    <div className={cn("p-3 rounded-xl inline-block", category.bgColor.replace('10', '20'))}>
-                        <category.icon className={cn("h-7 w-7", category.textColor)} />
+        {toolCategories.map((category) => {
+          const IconComponent = iconMap[category.icon as keyof typeof iconMap];
+          return (
+            <motion.div key={category.title} variants={itemVariants}>
+              <Link href={category.href} passHref>
+                <div className={cn(
+                  'group relative h-full flex flex-col justify-between p-8 rounded-3xl border-2 transition-all duration-300 ease-in-out overflow-hidden',
+                  'hover:shadow-2xl hover:scale-[1.02]',
+                  category.bgColor,
+                  category.borderColor,
+                  `hover:border-${category.textColor.replace('text-', '')}`
+                )}>
+                    <div className="space-y-4 z-10">
+                      <div className={cn("p-3 rounded-xl inline-block", category.bgColor.replace('10', '20'))}>
+                          {IconComponent && <IconComponent className={cn("h-7 w-7", category.textColor)} />}
+                      </div>
+                      <h3 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">{category.title}</h3>
+                      <p className="text-base text-muted-foreground">{category.description}</p>
                     </div>
-                    <h3 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">{category.title}</h3>
-                    <p className="text-base text-muted-foreground">{category.description}</p>
-                  </div>
-                  <div className="mt-6 z-10">
-                    <div className={cn(
-                        "inline-flex items-center gap-2 text-sm font-bold",
-                        category.textColor
-                    )}>
-                        <span>Empezar ahora</span>
-                        <ArrowRight className="h-4 w-4 transform transition-transform group-hover:translate-x-1" />
+                    <div className="mt-6 z-10">
+                      <div className={cn(
+                          "inline-flex items-center gap-2 text-sm font-bold",
+                          category.textColor
+                      )}>
+                          <span>Empezar ahora</span>
+                          <ArrowRight className="h-4 w-4 transform transition-transform group-hover:translate-x-1" />
+                      </div>
                     </div>
-                  </div>
-                  <div className={cn("absolute -bottom-10 -right-10 opacity-10 group-hover:opacity-20 transition-opacity duration-300", category.textColor)}>
-                      <Zap size={128} strokeWidth={1.5} />
-                  </div>
-              </div>
-            </Link>
-          </motion.div>
-        ))}
+                    <div className={cn("absolute -bottom-10 -right-10 opacity-10 group-hover:opacity-20 transition-opacity duration-300", category.textColor)}>
+                        <Zap size={128} strokeWidth={1.5} />
+                    </div>
+                </div>
+              </Link>
+            </motion.div>
+          );
+        })}
       </motion.div>
 
       <motion.div variants={itemVariants}>

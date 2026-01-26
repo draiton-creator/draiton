@@ -4,10 +4,10 @@ import { NavItem } from '@/components/layout/nav-item';
 import { Zap, Lightbulb, Search, Bot, BarChart, Settings, LifeBuoy } from 'lucide-react';
 
 const aiToolsNav = [
-  { name: 'Centro de IA', href: '/dashboard/herramientas-ia', icon: Zap },
-  { name: 'Ideas y Oportunidades', href: '/dashboard/herramientas-ia/oportunidades', icon: Lightbulb },
-  { name: 'Marketing & Redes Sociales', href: '/dashboard/herramientas-ia/marketing', icon: BarChart },
-  { name: 'Asistente Fiscal', href: '/dashboard/asistente-ia', icon: Bot }, // Re-usa el existente
+  { name: 'Centro de IA', href: '/dashboard/herramientas-ia', icon: 'zap' },
+  { name: 'Ideas y Oportunidades', href: '/dashboard/herramientas-ia/oportunidades', icon: 'lightbulb' },
+  { name: 'Marketing & Redes Sociales', href: '/dashboard/herramientas-ia/marketing', icon: 'barchart' },
+  { name: 'Asistente Fiscal', href: '/dashboard/asistente-ia', icon: 'bot' }, // Re-usa el existente
 ];
 
 export default function HerramientasIALayout({ children }: { children: ReactNode }) {
@@ -27,7 +27,7 @@ export default function HerramientasIALayout({ children }: { children: ReactNode
           ))}
         </nav>
         <div className="mt-auto space-y-2">
-            <NavItem item={{ name: 'Ayuda y Soporte', href: '/dashboard/soporte', icon: LifeBuoy }} />
+            <NavItem item={{ name: 'Ayuda y Soporte', href: '/dashboard/soporte', icon: 'lifebuoy' }} />
         </div>
       </aside>
       <main className="flex-1 overflow-y-auto p-8">

@@ -1,15 +1,19 @@
-
 'use client';
 
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '@/components/ui/button';
-import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Sparkles, Loader2, Lightbulb, UserCheck, Milestone } from 'lucide-react';
-import type { Idea } from './actions';
 import { useToast } from '@/hooks/use-toast';
+
+interface Idea {
+  title: string;
+  description: string;
+  targetAudience: string;
+  firstSteps: string;
+}
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -49,37 +53,26 @@ export function BusinessIdeaGenerator() {
     }
 
     setIsLoading(true);
-    setIdeas([]);
-
-    try {
-      const response = await fetch('/api/business-ideas', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
+    
+    // Simular respuesta de la API con datos de ejemplo
+    setTimeout(() => {
+      const mockIdeas: Idea[] = [
+        {
+          title: "Plataforma de Consultoría Online",
+          description: "Servicio de consultoría personalizada para pequeñas empresas en áreas como marketing digital, finanzas y operaciones.",
+          targetAudience: "Pequeñas empresas que necesitan asesoramiento experto sin contratar personal interno.",
+          firstSteps: "Desarrollar sitio web, crear perfiles en redes sociales profesionales, establecer asociaciones con expertos."
         },
-        body: JSON.stringify({ sector, skills, interests }),
-      });
-
-      const result = await response.json();
-
-      if (result.error) {
-        toast({
-          variant: "destructive",
-          title: "Error de la IA",
-          description: result.error,
-        });
-      } else if (result.ideas) {
-        setIdeas(result.ideas);
-      }
-    } catch (error: any) {
-      toast({
-        variant: "destructive",
-        title: "Error de conexión",
-        description: "Hubo un problema al conectar con el servicio de generación de ideas.",
-      });
-    }
-
-    setIsLoading(false);
+        {
+          title: "App de Gestión de Tareas para Freelancers",
+          description: "Aplicación móvil que combina gestión de tiempo, facturación y seguimiento de proyectos para trabajadores independientes.",
+          targetAudience: "Freelancers y autónomos que necesitan organizar su trabajo y clientes.",
+          firstSteps: "Realizar encuestas a freelancers, desarrollar MVP, probar con grupo reducido de usuarios."
+        }
+      ];
+      setIdeas(mockIdeas);
+      setIsLoading(false);
+    }, 2000);
   };
 
   return (
@@ -111,7 +104,7 @@ export function BusinessIdeaGenerator() {
                 </form>
             </CardContent>
         </Card>
-        
+
         <AnimatePresence>
             {isLoading && (
                  <motion.div
