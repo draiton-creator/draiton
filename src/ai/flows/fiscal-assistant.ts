@@ -11,6 +11,8 @@ import { z } from 'genkit';
 
 // --- CONSTANTES FISCALES (Actualizar según legislación vigente) ---
 const TIPO_IVA_GENERAL = 0.21; // 21%
+const TIPO_IVA_REDUCIDO = 0.10; // 10%
+const TIPO_IVA_SUPERREDUCIDO = 0.04; // 4%
 const TIPO_IRPF_PAGO_FRACCIONADO_ESTIMADO = 0.20; // 20% (Modelo 130 - Estimación Simplificada)
 
 // --- ESQUEMAS (Descripciones en español) ---
@@ -18,6 +20,10 @@ const FiscalAssistantInputSchema = z.object({
   taxModel: z.enum(['Modelo 303 (IVA)', 'Modelo 130 (IRPF)', 'Modelo 111 (Retenciones)', 'Modelo 347 (Operaciones con terceros)']).describe('El modelo fiscal español específico con el que necesita ayuda.'),
   income: z.number().describe('Ingresos totales (base imponible) del periodo.'),
   expenses: z.number().describe('Gastos deducibles totales (base imponible) del periodo.'),
+  ivaDevengado: z.number().optional().describe('IVA devengado total del periodo (opcional).'),
+  ivaSoportado: z.number().optional().describe('IVA soportado total del periodo (opcional).'),
+  netProfit: z.number().optional().describe('Beneficio neto del periodo (opcional).'),
+  regime: z.enum(['Estimación Directa', 'Módulos', 'Estimación Objetiva']).optional().describe('Régimen fiscal del contribuyente (opcional).'),
   notes: z.string().optional().describe('Notas adicionales o preguntas específicas del usuario.'),
 });
 export type FiscalAssistantInput = z.infer<typeof FiscalAssistantInputSchema>;
@@ -89,11 +95,12 @@ const fiscalAssistantFlow = ai.defineFlow(
 
     try { // Envolvemos cálculos por si algo falla
         if (input.taxModel === 'Modelo 303 (IVA)') {
-            const ivaRepercutido = input.income * TIPO_IVA_GENERAL;
-            const ivaSoportado = input.expenses * TIPO_IVA_GENERAL;
+            // Usar los valores proporcionados si existen, de lo contrario calcular
+            const ivaRepercutido = input.ivaDevengado !== undefined ? input.ivaDevengado : input.income * TIPO_IVA_GENERAL;
+            const ivaSoportado = input.ivaSoportado !== undefined ? input.ivaSoportado : input.expenses * TIPO_IVA_GENERAL;
             const resultadoIva = ivaRepercutido - ivaSoportado;
             finalResultText = resultadoIva >= 0 ? `A pagar: ${resultadoIva.toFixed(2)} €` : `A devolver/compensar: ${Math.abs(resultadoIva).toFixed(2)} €`;
-            
+
             calculatedResults = {
                 ...calculatedResults, // Mantenemos el modelo
                 ivaRepercutido: ivaRepercutido.toFixed(2),
@@ -102,9 +109,10 @@ const fiscalAssistantFlow = ai.defineFlow(
                 tipoIva: (TIPO_IVA_GENERAL * 100).toFixed(0) + '%',
             };
         } else if (input.taxModel === 'Modelo 130 (IRPF)') {
-            const rendimientoNeto = input.income - input.expenses;
+            // Usar el beneficio neto si está proporcionado, de lo contrario calcular
+            const rendimientoNeto = input.netProfit !== undefined ? input.netProfit : (input.income - input.expenses);
             // Simplificación importante: Una app real necesita lógica más compleja (reducciones, etc.)
-            const pagoFraccionado = Math.max(0, rendimientoNeto * TIPO_IRPF_PAGO_FRACCIONADO_ESTIMADO); 
+            const pagoFraccionado = Math.max(0, rendimientoNeto * TIPO_IRPF_PAGO_FRACCIONADO_ESTIMADO);
             finalResultText = `A ingresar: ${pagoFraccionado.toFixed(2)} €`;
 
             calculatedResults = {
@@ -113,7 +121,7 @@ const fiscalAssistantFlow = ai.defineFlow(
                 pagoFraccionado: pagoFraccionado.toFixed(2),
                 tipoIrpf: (TIPO_IRPF_PAGO_FRACCIONADO_ESTIMADO * 100).toFixed(0) + '%',
             };
-        } 
+        }
         // Lógica futura para Modelo 111 (basado en nóminas/facturas con retención)
         // Lógica futura para Modelo 347 (basado en operaciones > 3005.06€)
         else if (input.taxModel === 'Modelo 111 (Retenciones)' || input.taxModel === 'Modelo 347 (Operaciones con terceros)') {

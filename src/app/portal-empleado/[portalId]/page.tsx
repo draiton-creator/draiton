@@ -19,6 +19,64 @@ import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { FichajeEmpleadoTab } from '@/app/dashboard/finanzas/empleados/fichaje-empleado-tab';
 import { EmployeePayslipList } from '@/app/dashboard/finanzas/empleados/employee-payslip-list';
+import { Calendar } from '@/components/ui/calendar';
+import { es } from 'date-fns/locale';
+import { isSameDay } from 'date-fns';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { useContext, useEffect, useState } from 'react';
+import { AuthContext } from '@/context/auth-context';
+import { db } from '@/lib/firebase/config';
+import { doc, onSnapshot } from 'firebase/firestore';
+import type { Holiday } from '@/lib/firebase/user-settings-actions';
+
+function EmployeeHolidayCalendar({ employee }: { employee: Employee }) {
+    const { user } = useContext(AuthContext);
+    const [companyHolidays, setCompanyHolidays] = useState<Holiday[]>([]);
+
+    useEffect(() => {
+        if (!employee?.ownerId) return;
+        const companyDocRef = doc(db, 'users', employee.ownerId);
+        const unsubscribe = onSnapshot(companyDocRef, (doc) => {
+            if (doc.exists()) {
+                const data = doc.data();
+                setCompanyHolidays(data.company?.holidays || []);
+            }
+        });
+        return () => unsubscribe();
+    }, [employee?.ownerId]);
+
+    return (
+        <Card>
+            <CardHeader>
+                <CardTitle>Calendario de Festivos de Empresa</CardTitle>
+            </CardHeader>
+            <CardContent>
+                <div className="bg-white rounded-3xl border border-gray-100 p-2 shadow-sm">
+                    <Calendar
+                        mode="single"
+                        numberOfMonths={1}
+                        className="w-full border-none"
+                        locale={es}
+                        modifiers={{
+                            holiday: (date) => companyHolidays.some(h => isSameDay(new Date(h.date), date)),
+                        }}
+                        components={{
+                            DayContent: ({ date }) => {
+                                const holiday = companyHolidays.find(h => isSameDay(new Date(h.date), date));
+                                return (
+                                    <div className="relative w-full h-full flex items-center justify-center p-0.5 group/day">
+                                        <span className="z-10 text-xs font-bold">{date.getDate()}</span>
+                                        {holiday && <div className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.6)] animate-pulse" />}
+                                    </div>
+                                );
+                            }
+                        }}
+                    />
+                </div>
+            </CardContent>
+        </Card>
+    );
+}
 
 function EmployeePortalContent({ employee }: { employee: Employee }) {
     return (
@@ -41,6 +99,8 @@ function EmployeePortalContent({ employee }: { employee: Employee }) {
                 <FichajeEmpleadoTab />
                 <EmployeePayslipList employee={employee} />
             </div>
+
+            <EmployeeHolidayCalendar employee={employee} />
         </div>
     );
 }

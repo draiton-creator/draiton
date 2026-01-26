@@ -4,6 +4,7 @@
 
 import { ProcessCsvExpensesOutput } from '@/ai/flows/process-csv-expenses';
 import { ProcessPdfExpensesOutput } from '@/ai/flows/process-pdf-expenses';
+import { checkForExpenseDuplicates } from './expense-duplicate-checker';
 
 /**
  * Convierte importes negativos a positivos en gastos y aplica impuestos por defecto si no se especifican
@@ -182,18 +183,17 @@ export function detectDuplicateExpenses(newExpenses: any[], existingExpenses: an
   const duplicateDetails: any[] = []; // Detalles de los duplicados encontrados
 
   for (const newExpense of newExpenses) {
-    const duplicateFound = existingExpenses.find(existingExpense =>
-      existingExpense.proveedor.toLowerCase() === newExpense.proveedor.toLowerCase() &&
-      Math.abs(existingExpense.importe - newExpense.importe) < 0.01 && // Comparar importes con tolerancia
-      new Date(existingExpense.fecha).toDateString() === new Date(newExpense.fecha).toDateString() // Comparar fechas
-    );
+    // Usar la función mejorada de verificación de duplicados
+    const duplicateCheck = checkForExpenseDuplicates(newExpense, existingExpenses);
 
-    if (duplicateFound) {
+    if (duplicateCheck.hasDuplicates) {
       duplicateExpenses.push(newExpense);
       // Agregar detalles del duplicado
-      duplicateDetails.push({
-        nuevo: newExpense,
-        existente: duplicateFound
+      duplicateCheck.duplicates.forEach(dup => {
+        duplicateDetails.push({
+          nuevo: newExpense,
+          existente: dup
+        });
       });
     } else {
       uniqueExpenses.push(newExpense);

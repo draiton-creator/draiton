@@ -47,21 +47,29 @@ export function EmployeeDayClocks({ date, fichajes, onViewFichaje }: EmployeeDay
     const lastOut = clockOuts[clockOuts.length - 1]?.timestamp;
 
     if (firstIn && lastOut && isValid(firstIn) && isValid(lastOut) && firstIn < lastOut) {
-        totalMinutes = differenceInMinutes(lastOut, firstIn);
+        // Calcular diferencia en segundos para mayor precisión
+        const totalSeconds = Math.floor((lastOut.getTime() - firstIn.getTime()) / 1000);
+        let breakSeconds = 0;
+
         let breakStartTime: Date | null = null;
         for (const fichaje of sortedFichajes) {
             if (fichaje.type === 'Inicio Descanso' && isValid(fichaje.timestamp) && fichaje.timestamp > firstIn && fichaje.timestamp < lastOut) {
                 breakStartTime = fichaje.timestamp;
             }
             if (fichaje.type === 'Fin Descanso' && isValid(fichaje.timestamp) && breakStartTime && fichaje.timestamp > breakStartTime) {
-                totalMinutes -= differenceInMinutes(fichaje.timestamp, breakStartTime);
+                const breakDuration = Math.floor((fichaje.timestamp.getTime() - breakStartTime.getTime()) / 1000);
+                breakSeconds += breakDuration;
                 breakStartTime = null;
             }
         }
+
+        const netSeconds = totalSeconds - breakSeconds;
+        totalMinutes = Math.floor(netSeconds / 60);
     }
 
-    const hours = Math.floor(totalMinutes / 60);
-    const minutes = totalMinutes % 60;
+    const totalMinutesRounded = Math.floor(totalMinutes); // Asegurar que sea entero
+    const hours = Math.floor(totalMinutesRounded / 60);
+    const minutes = Math.floor(totalMinutesRounded % 60);
 
     const handleRequest = async (fichajeId: string, approved: boolean) => {
         const fichajeRef = doc(db, 'fichajes', fichajeId);
@@ -130,9 +138,9 @@ export function EmployeeDayClocks({ date, fichajes, onViewFichaje }: EmployeeDay
                     <div className="flex flex-col">
                         <span className="text-[10px] font-black text-primary/60 uppercase tracking-widest">Tiempo Efectivo</span>
                         <div className="flex items-baseline gap-1">
-                            <span className="text-3xl font-black text-primary tabular-nums">{String(hours).padStart(2, '0')}</span>
+                            <span className="text-3xl font-black text-primary tabular-nums">{hours.toString().padStart(2, '0')}</span>
                             <span className="text-lg font-bold text-primary/80">h</span>
-                            <span className="text-3xl font-black text-primary tabular-nums">{String(minutes).padStart(2, '0')}</span>
+                            <span className="text-3xl font-black text-primary tabular-nums">{minutes.toString().padStart(2, '0')}</span>
                             <span className="text-lg font-bold text-primary/80">m</span>
                         </div>
                     </div>

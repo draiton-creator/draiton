@@ -212,15 +212,63 @@ export function FichajeEmpleadoTab() {
 
         // Calcular segundos trabajados solo para el día actual
         const todayKey = startOfDay(currentTime).toISOString();
-        const dailySeconds = processed.dailyStats[todayKey] || 0;
+        let dailySeconds = processed.dailyStats[todayKey] || 0;
+
+        // Si hoy es día de ausencia (vacaciones, baja) o festivo, añadir las horas correspondientes al horario habitual
+        const todayAbsence = absences.find(a => isWithinDateInterval(currentTime, { start: a.startDate, end: a.endDate }));
+        const todayIsHoliday = companyHolidays.some(h => isWithinDateInterval(currentTime, {
+            start: new Date(h.date),
+            end: new Date(new Date(h.date).setHours(23, 59, 59, 999))
+        }));
+
+        // Determinar si hoy es un día de ausencia que debe contabilizar horas
+        if ((todayAbsence && (todayAbsence.type === 'Vacaciones' || todayAbsence.type === 'Baja por enfermedad')) || todayIsHoliday) {
+            // Calcular las horas habituales para hoy según el horario del empleado
+            const todayIndex = (currentTime.getDay() + 6) % 7;
+            const dayKeys = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday'];
+            const dayKey = dayKeys[todayIndex] as keyof WorkSchedule;
+
+            if (currentEmployee?.workSchedule?.[dayKey] && currentEmployee.workSchedule[dayKey].type !== 'no-laboral') {
+                const daySchedule = currentEmployee.workSchedule[dayKey];
+                if (daySchedule.timeSlots) {
+                    let dailyScheduledSeconds = 0;
+                    daySchedule.timeSlots.forEach(slot => {
+                        if (slot.start && slot.end) {
+                            const [startHours, startMinutes] = slot.start.split(':').map(Number);
+                            const [endHours, endMinutes] = slot.end.split(':').map(Number);
+
+                            const startTotalMinutes = startHours * 60 + startMinutes;
+                            const endTotalMinutes = endHours * 60 + endMinutes;
+
+                            dailyScheduledSeconds += (endTotalMinutes - startTotalMinutes) * 60; // Convertir a segundos
+                        }
+                    });
+
+                    // Ajustar las horas trabajadas para que incluyan las horas del horario habitual
+                    dailySeconds = dailyScheduledSeconds;
+
+                    // Asegurar que no excedamos las horas semanales máximas
+                    const maxWeeklySeconds = (currentEmployee?.weeklyHours || 40) * 3600;
+                    const projectedWeeklySeconds = weeklySeconds + dailyScheduledSeconds;
+                    if (projectedWeeklySeconds <= maxWeeklySeconds) {
+                        weeklySeconds = weeklySeconds - (processed.dailyStats[todayKey] || 0) + dailyScheduledSeconds;
+                    } else {
+                        // Si excede las horas semanales máximas, ajustar proporcionalmente
+                        const remainingWeeklySeconds = maxWeeklySeconds - weeklySeconds + (processed.dailyStats[todayKey] || 0);
+                        dailySeconds = Math.min(dailyScheduledSeconds, remainingWeeklySeconds);
+                        weeklySeconds = Math.min(projectedWeeklySeconds, maxWeeklySeconds);
+                    }
+                }
+            }
+        }
 
         return {
             dailyWorkedMinutes: Math.floor(dailySeconds / 60),
             weeklyWorkedMinutes: Math.floor(weeklySeconds / 60),
-            weeklyWorkedSeconds: weeklySeconds,
+            weeklyWorkedSeconds: Math.floor(weeklySeconds), // Asegurar que sea un número entero
             isStale: processed.isStale
         };
-    }, [allFichajes, currentTime]);
+    }, [allFichajes, currentTime, absences, companyHolidays, currentEmployee]);
 
     // Update local stale state based on calculation
     useEffect(() => {
@@ -319,6 +367,17 @@ export function FichajeEmpleadoTab() {
     const isWithinWorkHours = isWithinScheduleWithMargin(todaySchedule, margin);
     const todayAbsence = absences.find(a => isWithinDateInterval(new Date(), { start: a.startDate, end: a.endDate }));
 
+    // Verificar si hoy es festivo de empresa
+    const todayIsHoliday = companyHolidays.some(h => {
+        const holidayDate = new Date(h.date);
+        const today = new Date();
+        // Comparar solo las partes de fecha (día/mes/año), ignorando hora
+        return holidayDate.getDate() === today.getDate() &&
+               holidayDate.getMonth() === today.getMonth() &&
+               holidayDate.getFullYear() === today.getFullYear();
+    });
+
+    const isDayOff = !!todayAbsence || todayIsHoliday;
 
     const contractedHours = currentEmployee?.weeklyHours || 40;
     const maxWeeklySeconds = contractedHours * 3600;
@@ -333,9 +392,13 @@ export function FichajeEmpleadoTab() {
     let clockInWarning = '';
 
     if (!isClockIn) {
-        if (todayAbsence) {
+        if (isDayOff) {
             clockInDisabled = true;
-            clockInWarning = `No puedes fichar. Estás de ${todayAbsence.type.toLowerCase()}.`;
+            if (todayAbsence) {
+                clockInWarning = `No puedes fichar. Estás de ${todayAbsence.type.toLowerCase()}.`;
+            } else if (todayIsHoliday) {
+                clockInWarning = 'No puedes fichar. Hoy es festivo de empresa.';
+            }
         } else if (isStrict && !isWithinWorkHours) {
             clockInDisabled = true;
             clockInWarning = 'Estás fuera de tu horario laboral.';
@@ -345,7 +408,7 @@ export function FichajeEmpleadoTab() {
         }
     }
 
-    const clockOutDisabled = !isClockIn || isLoading || isProcessing || isOnBreak;
+    const clockOutDisabled = !isClockIn || isLoading || isProcessing || isOnBreak || isDayOff;
 
     const weeklyTargetMinutes = (currentEmployee?.weeklyHours || 40) * 60;
     let dailyTargetMinutes = 0;
@@ -503,6 +566,36 @@ export function FichajeEmpleadoTab() {
                 )}
 
                 <FichajeHistory allFichajes={allFichajes} />
+
+                {/* Sección de Festivos de Empresa */}
+                {companyHolidays.length > 0 && (
+                    <Card className="w-full max-w-md mx-auto">
+                        <CardHeader>
+                            <CardTitle className="text-lg">Festivos de Empresa</CardTitle>
+                            <CardDescription>Próximos días festivos de la empresa</CardDescription>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="space-y-2 max-h-60 overflow-y-auto">
+                                {companyHolidays
+                                    .map(h => ({...h, date: new Date(h.date) }))
+                                    .filter(h => h.date >= new Date()) // Solo festivos futuros
+                                    .sort((a, b) => a.date.getTime() - b.date.getTime()) // Ordenar por fecha
+                                    .slice(0, 5) // Mostrar solo los próximos 5
+                                    .map((holiday, index) => (
+                                        <div key={index} className="flex justify-between items-center p-2 rounded-md bg-pink-50 border border-pink-100">
+                                            <span className="font-medium text-pink-700">{holiday.name}</span>
+                                            <span className="text-sm text-muted-foreground">
+                                                {format(holiday.date, 'dd/MM/yyyy')}
+                                            </span>
+                                        </div>
+                                    ))}
+                                {companyHolidays.filter(h => new Date(h.date) >= new Date()).length === 0 && (
+                                    <p className="text-sm text-muted-foreground text-center py-2">No hay festivos próximos</p>
+                                )}
+                            </div>
+                        </CardContent>
+                    </Card>
+                )}
             </div>
 
             {/* Modal de fichajes semanales */}

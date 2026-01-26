@@ -54,32 +54,8 @@ import {
     AlertDialogHeader,
     AlertDialogTitle
 } from "@/components/ui/alert-dialog";
+import { getInitials, getAbsenceCategory, getStatusBadge } from './utils';
 import { EditAbsenceModal } from './edit-absence-modal';
-
-const getInitials = (name: string) => {
-    if (!name) return 'U';
-    return name.split(' ').map(n => n[0]).join('').toUpperCase();
-}
-
-const getAbsenceCategory = (type: Absence['type']) => {
-    switch (type) {
-        case 'Vacaciones': return { color: 'bg-blue-500', text: 'text-blue-500', light: 'bg-blue-50' };
-        case 'Baja por enfermedad': return { color: 'bg-orange-500', text: 'text-orange-500', light: 'bg-orange-50' };
-        case 'Paternidad/Maternidad': return { color: 'bg-purple-500', text: 'text-purple-500', light: 'bg-purple-50' };
-        case 'Día propio': return { color: 'bg-emerald-500', text: 'text-emerald-500', light: 'bg-emerald-50' };
-        case 'Festivo': return { color: 'bg-indigo-500', text: 'text-indigo-500', light: 'bg-indigo-50' };
-        default: return { color: 'bg-gray-500', text: 'text-gray-500', light: 'bg-gray-50' };
-    }
-};
-
-const getStatusBadge = (status: AbsenceStatus) => {
-    switch (status) {
-        case 'Aprobada': return 'bg-emerald-50 text-emerald-700 border-emerald-100';
-        case 'Pendiente': return 'bg-amber-50 text-amber-700 border-amber-100';
-        case 'Rechazada': return 'bg-rose-50 text-rose-700 border-rose-100';
-        default: return 'bg-gray-50 text-gray-700 border-gray-100';
-    }
-};
 
 const absenceTypes: AbsenceType[] = ['Vacaciones', 'Baja por enfermedad', 'Paternidad/Maternidad', 'Día propio', 'Festivo', 'Otro'];
 const absenceStatuses: AbsenceStatus[] = ['Aprobada', 'Pendiente', 'Rechazada'];
@@ -325,9 +301,9 @@ export function AusenciasTab() {
                                                                 {holiday && <div className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.6)] animate-pulse" />}
                                                                 {dayAbsences && dayAbsences.length > 0 && (
                                                                     <div className={cn(
-                                                                        "absolute inset-1 rounded-xl pointer-events-none border opacity-40",
+                                                                        "absolute inset-1 rounded-xl pointer-events-none border",
                                                                         getAbsenceCategory(dayAbsences[0].type).color,
-                                                                        getAbsenceCategory(dayAbsences[0].type).light
+                                                                        "opacity-60"
                                                                     )} />
                                                                 )}
                                                             </div>

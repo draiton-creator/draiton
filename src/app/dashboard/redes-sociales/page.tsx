@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useContext } from 'react';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
@@ -14,19 +14,33 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover"
+import { AuthContext } from '@/context/auth-context';
+import { collection, query, where, onSnapshot, Timestamp } from 'firebase/firestore';
+import { db } from '@/lib/firebase/config';
 
 type ScheduledPost = {
   id: string;
   date: Date;
   content: string;
   platform: 'facebook' | 'instagram' | 'linkedin';
+  hashtags?: string[];
+  callToAction?: string;
+  imageUrl?: string;
+  status: string;
+  createdAt: Date;
 }
 
-const initialPosts: ScheduledPost[] = [
-    { id: '1', date: new Date(new Date().setDate(new Date().getDate() + 2)), content: "¡Gran descuento en nuestros cursos de verano!", platform: 'instagram' },
-    { id: '2', date: new Date(new Date().setDate(new Date().getDate() + 3)), content: "Artículo del blog: 5 claves para el éxito.", platform: 'linkedin' },
-    { id: '3', date: new Date(new Date().setDate(new Date().getDate() + 3)), content: "¡No te pierdas nuestro nuevo producto!", platform: 'facebook' },
-];
+type HistoricalPost = {
+  id: string;
+  date: Date;
+  content: string;
+  platform: 'facebook' | 'instagram' | 'linkedin';
+  hashtags?: string[];
+  callToAction?: string;
+  imageUrl?: string;
+  status: string;
+  createdAt: Date;
+}
 
 const PlatformIcon = ({ platform }: { platform: ScheduledPost['platform']}) => {
     switch(platform) {
@@ -36,19 +50,123 @@ const PlatformIcon = ({ platform }: { platform: ScheduledPost['platform']}) => {
     }
 }
 
-
 export default function RedesSocialesPage() {
+  const { user } = useContext(AuthContext);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [date, setDate] = useState<Date | undefined>(new Date());
-  const [posts, setPosts] = useState<ScheduledPost[]>(initialPosts);
+  const [posts, setPosts] = useState<ScheduledPost[]>([]);
+  const [historicalPosts, setHistoricalPosts] = useState<HistoricalPost[]>([]);
+  const [selectedHistoricalPost, setSelectedHistoricalPost] = useState<HistoricalPost | null>(null);
+
+  // Cargar publicaciones programadas desde Firebase
+  useEffect(() => {
+    if (!user) return;
+
+    const postsQuery = query(collection(db, 'scheduledPosts'), where('ownerId', '==', user.uid));
+
+    const unsubscribe = onSnapshot(postsQuery, (snapshot) => {
+      const postsList: ScheduledPost[] = [];
+
+      snapshot.docs.forEach(doc => {
+        const data = doc.data();
+        const basePost = {
+          id: doc.id,
+          content: data.content,
+          hashtags: data.hashtags || [],
+          callToAction: data.callToAction || '',
+          imageUrl: data.imageUrl || '',
+          status: data.status || 'scheduled',
+          createdAt: data.createdAt ? data.createdAt.toDate() : new Date(),
+          date: data.scheduledAt ? data.scheduledAt.toDate() : new Date(), // Usar scheduledAt como fecha
+        };
+
+        // Crear entradas separadas para cada plataforma donde esté programado el post
+        if (data.platforms?.facebook) {
+          postsList.push({ ...basePost, platform: 'facebook' });
+        }
+        if (data.platforms?.instagram) {
+          postsList.push({ ...basePost, platform: 'instagram' });
+        }
+        if (data.platforms?.linkedin) {
+          postsList.push({ ...basePost, platform: 'linkedin' });
+        }
+
+        // Si no hay plataformas específicas o no se especificó ninguna, crear una entrada por defecto
+        if (!data.platforms || (!data.platforms.facebook && !data.platforms.instagram && !data.platforms.linkedin)) {
+          postsList.push({ ...basePost, platform: 'facebook' }); // Valor por defecto
+        }
+      });
+
+      setPosts(postsList);
+    });
+
+    return () => unsubscribe();
+  }, [user]);
+
+  // Cargar historial de facturas como publicaciones anteriores
+  useEffect(() => {
+    if (!user) return;
+
+    const historicalInvoicesQuery = query(collection(db, 'invoices'), where('ownerId', '==', user.uid));
+
+    const unsubscribe = onSnapshot(historicalInvoicesQuery, (snapshot) => {
+      const historicalPostsList: HistoricalPost[] = [];
+
+      snapshot.docs.forEach(doc => {
+        const data = doc.data();
+        const basePost = {
+          id: doc.id,
+          content: data.descripcion || data.concepto || `Factura ${data.numero || ''}`,
+          hashtags: [], // No hay hashtags en facturas
+          callToAction: '', // No hay call to action en facturas
+          imageUrl: null, // No hay imagen asociada a facturas
+          status: data.estado || 'published',
+          createdAt: data.fechaCreacion ? data.fechaCreacion.toDate() : new Date(),
+          date: data.fechaEmision ? data.fechaEmision.toDate() : new Date(), // Usar fechaEmision como fecha
+        };
+
+        // Crear entradas para cada factura como publicación histórica
+        // Determinar plataforma basada en el tipo de cliente o descripción
+        let platform: 'facebook' | 'instagram' | 'linkedin' = 'facebook'; // Valor por defecto
+        if (data.cliente?.toLowerCase().includes('social') || data.descripcion?.toLowerCase().includes('publicidad')) {
+          platform = 'instagram'; // Asignar a Instagram si parece relacionado con redes sociales
+        } else if (data.cliente?.toLowerCase().includes('b2b') || data.descripcion?.toLowerCase().includes('empresa')) {
+          platform = 'linkedin'; // Asignar a LinkedIn si parece B2B
+        }
+
+        historicalPostsList.push({ ...basePost, platform });
+      });
+
+      setHistoricalPosts(historicalPostsList);
+    });
+
+    return () => unsubscribe();
+  }, [user]);
 
   const postsForDay = (day: Date) => {
     return posts.filter(post => post.date.toDateString() === day.toDateString());
   }
 
+  // Función para reutilizar una publicación del historial
+  const reusePost = (post: HistoricalPost) => {
+    // Abrir el modal con los datos de la publicación prellenados
+    // Para esto, necesitamos pasar los datos al modal
+    console.log("Reutilizando publicación:", post);
+    setIsModalOpen(true);
+  };
+
   return (
-    <>
-      <CreatePostModal isOpen={isModalOpen} onClose={() => setIsModalOpen(false)} />
+    <div className="flex flex-col">
+      <CreatePostModal
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        initialData={selectedHistoricalPost ? {
+          content: selectedHistoricalPost.content,
+          hashtags: selectedHistoricalPost.hashtags || [],
+          callToAction: selectedHistoricalPost.callToAction || '',
+          imageUrl: selectedHistoricalPost.imageUrl || null
+        } : undefined}
+      />
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
@@ -154,7 +272,67 @@ export default function RedesSocialesPage() {
                 </Card>
             </div>
         </div>
+
+        {/* Sección de Historial de Publicaciones */}
+        <div className="mt-8">
+          <Card>
+            <CardHeader>
+              <CardTitle>Historial de Publicaciones</CardTitle>
+              <CardDescription>
+                Publicaciones anteriores que puedes reutilizar o tomar como referencia.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              {historicalPosts.length > 0 ? (
+                <div className="space-y-4">
+                  {historicalPosts.map((post) => (
+                    <div key={post.id} className="flex items-start gap-4 p-4 border rounded-lg hover:bg-muted/50 transition-colors">
+                      <div className="flex-shrink-0">
+                        <div className="p-2 rounded-full bg-primary/10">
+                          <PlatformIcon platform={post.platform} />
+                        </div>
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <h4 className="font-medium truncate">{post.content.substring(0, 50)}{post.content.length > 50 ? '...' : ''}</h4>
+                          <Badge variant="secondary" className="text-xs">
+                            {post.platform.toUpperCase()}
+                          </Badge>
+                        </div>
+                        <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
+                          {post.content}
+                        </p>
+                        <div className="flex items-center gap-4 mt-2 text-xs text-muted-foreground">
+                          <span>Fecha: {post.date.toLocaleDateString('es-ES')}</span>
+                          {post.hashtags && post.hashtags.length > 0 && (
+                            <span>Hashtags: {post.hashtags.join(' ')}</span>
+                          )}
+                        </div>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          // Lógica para reutilizar la publicación - abrir modal con datos prellenados
+                          setSelectedHistoricalPost(post);
+                          setIsModalOpen(true);
+                        }}
+                      >
+                        Reutilizar
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-8 text-muted-foreground">
+                  <MessageSquare className="mx-auto h-10 w-10 mb-2 opacity-50" />
+                  <p>No hay publicaciones anteriores en el historial.</p>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
       </div>
-    </>
+    </div>
   );
 }

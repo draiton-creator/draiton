@@ -97,12 +97,17 @@ export default {
           from: { height: 'var(--radix-collapsible-content-height)' },
           to: { height: '0' },
         },
+        'aurora': {
+          '0%': { transform: 'translateX(-50%) rotate(0deg) scale(1.2)' },
+          '100%': { transform: 'translateX(-45%) rotate(5deg) scale(1.5)' },
+        }
       },
       animation: {
         'accordion-down': 'accordion-down 0.2s ease-out',
         'accordion-up': 'accordion-up 0.2s ease-out',
         'collapsible-down': 'collapsible-down 0.2s ease-out',
         'collapsible-up': 'collapsible-up 0.2s ease-out',
+        'aurora': 'aurora 8s infinite alternate',
       },
     },
   },

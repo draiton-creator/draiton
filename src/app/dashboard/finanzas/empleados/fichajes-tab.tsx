@@ -20,12 +20,8 @@ import { FichajesHistoryTable } from './fichajes-history-table';
 import { TimeControlDashboard } from './time-control-dashboard';
 import type { Absence } from './types';
 import { PendingApprovalsWidget } from './pending-approvals-widget';
+import { getInitials } from './utils';
 import { PendingRequestsList } from './pending-requests-list';
-
-const getInitials = (name: string) => {
-    if (!name) return 'U';
-    return name.split(' ').map(n => n[0]).join('').toUpperCase();
-}
 
 
 export function FichajesTab() {
@@ -274,6 +270,7 @@ export function FichajesTab() {
                                             fichajes={fichajesForSelectedEmployee}
                                             onViewFichaje={setFichajeToView}
                                             holidays={companyHolidays}
+                                            absences={absences}
                                         />
                                     </div>
                                 </>

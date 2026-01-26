@@ -183,3 +183,15 @@
     animation: pulse-slow 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   }
 }
+
+@layer components {
+  .aurora-bg {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    width: 150%;
+    height: 100%;
+    background: radial-gradient(ellipse at 50% 0%, rgba(29, 78, 216, 0.15) 0%, rgba(29, 78, 216, 0) 70%),
+                radial-gradient(ellipse at 50% 100%, rgba(147, 51, 234, 0.1) 0%, rgba(147, 51, 234, 0) 70%);
+  }
+}

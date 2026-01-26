@@ -18,6 +18,7 @@ interface TaxSummaryViewProps {
     taxIVA: number;
     taxIRPF: number;
     totalTaxes: number;
+    netProfit: number;
     loading: boolean;
     selectedYear: string;
     selectedPeriod: PeriodValue;
@@ -28,7 +29,7 @@ interface TaxSummaryViewProps {
 }
 
 export function TaxSummaryView({
-    taxIVA, taxIRPF, totalTaxes, loading,
+    taxIVA, taxIRPF, totalTaxes, netProfit, loading,
     selectedYear, selectedPeriod, onYearChange, onPeriodChange,
     expenses, invoices
 }: TaxSummaryViewProps) {
@@ -120,7 +121,7 @@ export function TaxSummaryView({
             </div>
 
             {/* KPIs Cards */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
                 <Card className="bg-gradient-to-br from-indigo-500/10 via-purple-500/5 to-background border-indigo-500/20 shadow-sm hover:shadow-md transition-shadow">
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium text-muted-foreground">Total a Liquidar</CardTitle>
@@ -169,6 +170,23 @@ export function TaxSummaryView({
                         </div>
                         <p className="text-xs text-muted-foreground mt-1">
                             20% del beneficio neto
+                        </p>
+                    </CardContent>
+                </Card>
+
+                <Card className="border-blue-500/20 bg-gradient-to-br from-blue-500/10 via-cyan-500/5 to-background shadow-sm hover:shadow-md transition-shadow">
+                    <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+                        <CardTitle className="text-sm font-medium text-muted-foreground">Beneficio Neto</CardTitle>
+                        <div className="h-8 w-8 rounded-full bg-blue-500/10 flex items-center justify-center">
+                            <DollarSign className="h-4 w-4 text-blue-600" />
+                        </div>
+                    </CardHeader>
+                    <CardContent>
+                        <div className={`text-2xl font-bold ${netProfit >= 0 ? 'text-blue-700 dark:text-blue-400' : 'text-red-700 dark:text-red-400'}`}>
+                            {netProfit.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' })}
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-1">
+                            Ingresos - Gastos
                         </p>
                     </CardContent>
                 </Card>

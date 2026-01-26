@@ -59,8 +59,9 @@ export function EmployeeDayClocks({ date, fichajes, onViewFichaje }: EmployeeDay
         }
     }
 
-    const hours = Math.floor(totalMinutes / 60);
-    const minutes = totalMinutes % 60;
+    const totalMinutesRounded = Math.floor(totalMinutes); // Asegurar que sea entero
+    const hours = Math.floor(totalMinutesRounded / 60);
+    const minutes = totalMinutesRounded % 60;
 
     const renderFichaje = (fichaje: Fichaje) => {
         let bgColor = '';

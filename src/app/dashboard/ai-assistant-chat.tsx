@@ -1,7 +1,7 @@
 
 'use client';
 
-import { useState, useTransition, useRef, useEffect } from 'react';
+import { useState, useTransition, useRef, useEffect, useContext } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
@@ -10,6 +10,12 @@ import { type MessageData } from 'genkit/model';
 import { askBusinessAssistantAction } from './asistente-ia/actions';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useToast } from '@/hooks/use-toast';
+import { AuthContext } from '@/context/auth-context';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { db } from '@/lib/firebase/config';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { checkForExpenseDuplicates } from '@/lib/expense-duplicate-checker';
+import { getUserFiscalSummary } from '@/lib/user-fiscal-data-provider';
 
 
 type Message = {
@@ -17,7 +23,27 @@ type Message = {
     text: string;
 };
 
-export function AiAssistantChat() {
+interface AiAssistantChatProps {
+    fiscalContext?: {
+        income?: number;
+        expenses?: number;
+        ivaDevengado?: number;
+        ivaSoportado?: number;
+        netProfit?: number;
+        invoiceCount?: number;
+        expenseCount?: number;
+        incomeTotal?: number;
+        expensesTotal?: number;
+        ivaDevengadoTotal?: number;
+        ivaSoportadoTotal?: number;
+        netProfitTotal?: number;
+        invoiceCountTotal?: number;
+        expenseCountTotal?: number;
+        regime?: string;
+    };
+}
+
+export function AiAssistantChat({ fiscalContext }: AiAssistantChatProps = {}) {
     const [messages, setMessages] = useState<Message[]>([]);
     const [input, setInput] = useState('');
     const [isPending, startTransition] = useTransition();
@@ -26,6 +52,43 @@ export function AiAssistantChat() {
     const { toast } = useToast();
     const [documentContent, setDocumentContent] = useState<string | null>(null);
     const [documentName, setDocumentName] = useState<string | null>(null);
+    const { user } = useContext(AuthContext);
+    const [fullFiscalContext, setFullFiscalContext] = useState<any>(fiscalContext);
+
+    // Cargar datos fiscales completos del usuario si no se proporciona contexto fiscal
+    useEffect(() => {
+        if (user && !fiscalContext) {
+            const loadFiscalData = async () => {
+                try {
+                    const fiscalSummary = await getUserFiscalSummary(user.uid);
+                    setFullFiscalContext(fiscalSummary);
+                } catch (error) {
+                    console.error('Error al cargar datos fiscales:', error);
+                    // Usar valores por defecto si falla
+                    setFullFiscalContext({
+                        income: 0,
+                        expenses: 0,
+                        ivaDevengado: 0,
+                        ivaSoportado: 0,
+                        netProfit: 0,
+                        invoiceCount: 0,
+                        expenseCount: 0,
+                        incomeTotal: 0,
+                        expensesTotal: 0,
+                        ivaDevengadoTotal: 0,
+                        ivaSoportadoTotal: 0,
+                        netProfitTotal: 0,
+                        invoiceCountTotal: 0,
+                        expenseCountTotal: 0,
+                    });
+                }
+            };
+
+            loadFiscalData();
+        } else if (fiscalContext) {
+            setFullFiscalContext(fiscalContext);
+        }
+    }, [user, fiscalContext]);
 
     const scrollToBottom = () => {
         if (scrollAreaRef.current) {
@@ -58,7 +121,7 @@ export function AiAssistantChat() {
         }));
 
         startTransition(async () => {
-            const result = await askBusinessAssistantAction(history, input, documentContent);
+            const result = await askBusinessAssistantAction(history, input, documentContent, fullFiscalContext);
             if (result.response) {
                 setMessages(prev => [...prev, { role: 'model', text: result.response }]);
             } else if (result.error) {

@@ -26,9 +26,10 @@ import { useToast } from '@/hooks/use-toast';
 import { type ExtractReceiptDataOutput } from '@/ai/flows/extract-receipt-data';
 import { scanReceiptAction } from './actions';
 import { AuthContext } from '@/context/auth-context';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, query, where, getDocs } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { checkForExpenseDuplicates } from '@/lib/expense-duplicate-checker';
 import { processCsvExpensesAction, processPdfExpensesAction } from '@/lib/firebase/expense-actions';
 import { detectDuplicateExpenses } from '@/lib/smart-expense-processor';
 
@@ -147,8 +148,10 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
 
         // Calcular el porcentaje de IVA basado en el importe y los impuestos
         if (initialData.totalAmount && initialData.totalAmount > 0) {
-          const calculatedPercentage = ((initialData.taxAmount / initialData.totalAmount) * 100).toFixed(2);
-          setPorcentajeIva(calculatedPercentage);
+          const calculatedPercentage = (initialData.taxAmount / initialData.totalAmount) * 100;
+          // Redondear a entero si no tiene decimales significativos
+          const roundedPercentage = calculatedPercentage % 1 === 0 ? calculatedPercentage.toFixed(0) : calculatedPercentage.toFixed(2);
+          setPorcentajeIva(roundedPercentage);
           setPorcentajeIvaManual(true);
         }
       } else {
@@ -207,29 +210,33 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
             return;
         }
 
-        // Crear el objeto de gasto temporal para comparar
-        const tempExpense = {
+        // Obtener todos los gastos existentes para verificar duplicados
+        const expensesQuery = query(collection(db, 'expenses'), where('ownerId', '==', user.uid));
+        const expensesSnapshot = await getDocs(expensesQuery);
+        const allExpenses = expensesSnapshot.docs.map(doc => ({
+            id: doc.id,
+            ...doc.data()
+        } as Expense));
+
+        // Verificar si hay gastos duplicados
+        const newExpense = {
             fecha: date,
-            proveedor: proveedor.toLowerCase(),
+            proveedor: proveedor,
+            descripcion: descripcion,
             importe: parseFloat(importe),
         };
 
-        // Buscar gastos duplicados (solo proveedor, importe y fecha)
-        const duplicateExpenses = expenses.filter(expense =>
-            expense.proveedor.toLowerCase() === tempExpense.proveedor &&
-            Math.abs(expense.importe - tempExpense.importe) < 0.01 && // Comparar importes con tolerancia
-            expense.fecha.toDateString() === tempExpense.fecha.toDateString() // Comparar fechas
-        );
+        const duplicateCheck = checkForExpenseDuplicates(newExpense, allExpenses);
 
-        if (duplicateExpenses.length > 0) {
+        if (duplicateCheck.hasDuplicates) {
             // Crear una lista de los duplicados para mostrar al usuario
-            const duplicateList = duplicateExpenses.map(dup =>
+            const duplicateList = duplicateCheck.duplicates.map(dup =>
                 `- ${dup.proveedor} - ${dup.importe.toFixed(2)}€ - ${dup.fecha.toLocaleDateString()}`
             ).join('\n');
 
             // Mostrar alerta de duplicados
             const confirmDuplicate = window.confirm(
-                `Se han detectado ${duplicateExpenses.length} gasto(s) duplicado(s):\n${duplicateList}\n\n¿Deseas continuar y añadir este gasto de todas formas?`
+                `Se han detectado ${duplicateCheck.duplicates.length} gasto(s) duplicado(s):\n${duplicateList}\n\n${duplicateCheck.message}`
             );
 
             if (!confirmDuplicate) {

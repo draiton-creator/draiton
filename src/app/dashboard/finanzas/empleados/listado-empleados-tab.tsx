@@ -249,13 +249,22 @@ export function ListadoEmpleadosTab({ employees, loading }: ListadoEmpleadosTabP
                                         </div>
                                     </div>
 
-                                    <Button
-                                        onClick={() => setEmployeeToGeneratePayroll(employee)}
-                                        variant="outline"
-                                        className="w-full mt-6 rounded-2xl border-gray-100 hover:border-primary hover:bg-primary/5 hover:text-primary font-bold h-11 transition-all group-hover:shadow-lg group-hover:shadow-primary/5"
-                                    >
-                                        Generar Nómina IA
-                                    </Button>
+                                    <div className="flex gap-3 mt-6">
+                                        <Button
+                                            onClick={() => setEmployeeToGeneratePayroll(employee)}
+                                            variant="outline"
+                                            className="flex-1 rounded-2xl border-gray-100 hover:border-primary hover:bg-primary/5 hover:text-primary font-bold h-11 transition-all group-hover:shadow-lg group-hover:shadow-primary/5"
+                                        >
+                                            Generar Nómina IA
+                                        </Button>
+                                        <Button
+                                            onClick={() => router.push(`/dashboard/finanzas/empleados/${employee.id}`)}
+                                            variant="outline"
+                                            className="flex-1 rounded-2xl border-gray-100 hover:border-amber-500 hover:bg-amber-500/5 hover:text-amber-500 font-bold h-11 transition-all group-hover:shadow-lg group-hover:shadow-amber-500/5"
+                                        >
+                                            Editar Perfil
+                                        </Button>
+                                    </div>
                                 </CardContent>
                             </Card>
                         ))}

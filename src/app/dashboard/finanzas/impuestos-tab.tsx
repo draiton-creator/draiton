@@ -12,8 +12,9 @@ import { TaxSummaryView } from './components/tax-summary-view';
 import { TaxModelsList } from './components/tax-models-list';
 import { TaxCalendarView } from './components/tax-calendar-view';
 import { TaxSettingsView } from './components/tax-settings-view';
+import { TaxAdvisorAiView } from './components/tax-advisor-ai-view';
 import { startOfQuarter, endOfQuarter, getQuarter, startOfYear, endOfYear, setQuarter } from 'date-fns';
-import { LayoutDashboard, FileSpreadsheet, CalendarDays, Settings2, Loader2, Download } from 'lucide-react';
+import { LayoutDashboard, FileSpreadsheet, CalendarDays, Settings2, Loader2, Download, Sparkles } from 'lucide-react';
 import { generateAdvisorPack } from '@/lib/tax-export-utils';
 import { Button } from '@/components/ui/button';
 import { toast } from '@/hooks/use-toast';
@@ -40,6 +41,7 @@ export function ImpuestosTab() {
     // Estado global de impuestos calculados
     const [taxIVA, setTaxIVA] = useState(0);
     const [taxIRPF, setTaxIRPF] = useState(0);
+    const [netProfit, setNetProfit] = useState(0);
 
     // Estado de datos filtrados para Pack Asesor y Auditoría
     const [filteredInvoices, setFilteredInvoices] = useState<Document[]>([]);
@@ -102,8 +104,8 @@ export function ImpuestosTab() {
 
                 // Calcular IVA (Devengado - Soportado)
                 const ivaDevengado = invoicesInPeriod.reduce((sum, i) => sum + i.impuestos, 0);
-                // Asumimos IVA soportado estimado 21% si no está desglosado explícitamente y no hay campo de impuesto
-                const ivaSoportado = expensesInPeriod.reduce((sum, i) => sum + (i.importe * 0.21 / 1.21), 0);
+                // Usar el campo impuestos de los gastos en lugar de asumir un 21% universal
+                const ivaSoportado = expensesInPeriod.reduce((sum, i) => sum + (i.impuestos || 0), 0);
 
                 // Calcular IRPF (20% del beneficio neto)
                 const totalIncome = invoicesInPeriod.filter(i => i.estado === 'Pagado').reduce((sum, i) => sum + i.subtotal, 0); // Base imponible cobrada
@@ -112,6 +114,9 @@ export function ImpuestosTab() {
 
                 setTaxIVA(ivaDevengado - ivaSoportado);
                 setTaxIRPF(netProfit > 0 ? netProfit * 0.20 : 0);
+
+                // Calcular beneficio neto para mostrarlo en el resumen
+                setNetProfit(netProfit);
 
                 setLoading(false);
             });
@@ -178,7 +183,7 @@ export function ImpuestosTab() {
             )}
 
             <Tabs defaultValue="resumen" className="space-y-6" onValueChange={setActiveTab}>
-                <TabsList className="grid w-full grid-cols-4 lg:w-[600px] h-12 p-1 bg-muted/50 rounded-xl">
+                <TabsList className="grid w-full grid-cols-5 lg:w-[750px] h-12 p-1 bg-muted/50 rounded-xl">
                     <TabsTrigger value="resumen" className="rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm transition-all duration-200">
                         <LayoutDashboard className="h-4 w-4 mr-2" />
                         <span className="hidden sm:inline">Resumen</span>
@@ -191,6 +196,10 @@ export function ImpuestosTab() {
                         <CalendarDays className="h-4 w-4 mr-2" />
                         <span className="hidden sm:inline">Calendario</span>
                     </TabsTrigger>
+                    <TabsTrigger value="asesor-ia" className="rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm transition-all duration-200">
+                        <Sparkles className="h-4 w-4 mr-2" />
+                        <span className="hidden sm:inline">Asesor IA</span>
+                    </TabsTrigger>
                     <TabsTrigger value="configuracion" className="rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm transition-all duration-200">
                         <Settings2 className="h-4 w-4 mr-2" />
                         <span className="hidden sm:inline">Configuración</span>
@@ -202,6 +211,7 @@ export function ImpuestosTab() {
                         taxIVA={taxIVA}
                         taxIRPF={taxIRPF}
                         totalTaxes={totalTaxes}
+                        netProfit={netProfit}
                         loading={loading}
                         selectedYear={selectedYear}
                         selectedPeriod={selectedPeriod}
@@ -224,6 +234,10 @@ export function ImpuestosTab() {
 
                 <TabsContent value="calendario" className="focus-visible:outline-none focus-visible:ring-0">
                     <TaxCalendarView alerts={taxAlerts} userId={user.uid} />
+                </TabsContent>
+
+                <TabsContent value="asesor-ia" className="focus-visible:outline-none focus-visible:ring-0">
+                    <TaxAdvisorAiView />
                 </TabsContent>
 
                 <TabsContent value="configuracion" className="focus-visible:outline-none focus-visible:ring-0">

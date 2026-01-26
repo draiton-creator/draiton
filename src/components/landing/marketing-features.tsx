@@ -1,84 +1,82 @@
 'use client';
 
 import { Sparkles, Mail, Rss, ArrowRight } from 'lucide-react';
-import Image from 'next/image';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
-import { AuthVideo } from '@/components/auth-video';
 
 const features = [
     {
-        icon: <Sparkles className="h-8 w-8 text-primary" />,
+        icon: <Sparkles className="h-8 w-8" />,
         title: "Generación de Contenido con IA",
-        description: "¿Atascado sin ideas? Simplemente describe tu objetivo y la IA creará textos persuasivos para tus correos y publicaciones, optimizados para cada plataforma.",
-        image: "https://picsum.photos/seed/forestcloud/800/600",
-        imageLeft: true,
-        aiHint: "forest clouds"
+        description: "¿Atascado sin ideas? Describe tu objetivo y la IA creará textos persuasivos para tus correos y publicaciones.",
+        link: "/dashboard/asistente-ia/redactar-contenido"
     },
     {
-        icon: <Mail className="h-8 w-8 text-primary" />,
+        icon: <Mail className="h-8 w-8" />,
         title: "Campañas de Email Automatizadas",
-        description: "Crea, programa y envía campañas de email marketing directamente desde Draiton. Analiza las tasas de apertura y clics para optimizar tus resultados.",
-        image: "https://picsum.photos/seed/skatepark/800/600",
-        imageLeft: false,
-        aiHint: "skatepark"
+        description: "Crea, programa y envía campañas de email marketing. Analiza las tasas de apertura y clics para optimizar tus resultados.",
+        link: "/dashboard/asistente-ia/crear-campana"
     },
     {
-        icon: <Rss className="h-8 w-8 text-primary" />,
-        title: "Gestión de Redes Sociales Centralizada",
-        description: "Conecta tus perfiles de Facebook, Instagram y LinkedIn. Programa tus publicaciones con antelación y mantén una presencia activa sin salir de la aplicación.",
-        image: "https://picsum.photos/seed/snowmountain/800/600",
-        imageLeft: true,
-        aiHint: "snowy mountain"
+        icon: <Rss className="h-8 w-8" />,
+        title: "Gestión de Redes Sociales",
+        description: "Conecta tus perfiles, programa publicaciones con antelación y mantén una presencia activa sin salir de la aplicación.",
+        link: "/dashboard/asistente-ia/programar-publicacion"
     }
 ];
 
 export function MarketingFeatures() {
   return (
-    <div className="bg-background text-foreground">
-        <section className="relative w-full h-[60vh] overflow-hidden flex items-center justify-center text-center">
-            <AuthVideo />
-            <div className="absolute inset-0 bg-black/60 z-10"/>
-            <div className="z-20 p-4 text-white max-w-4xl">
-                <h1 className="text-4xl font-bold tracking-tighter md:text-5xl/tight">
-                    Tu Estratega de Marketing Digital, Potenciado por IA
-                </h1>
-                <p className="mt-4 max-w-2xl mx-auto text-lg text-white/80">
-                    Crea contenido atractivo, automatiza tus campañas de correo y gestiona tus redes sociales desde un único lugar. Draiton es tu copiloto para el crecimiento.
-                </p>
-            </div>
-        </section>
+    <div className="relative flex flex-col min-h-screen w-full bg-slate-950 text-white overflow-hidden">
+      {/* Animated Aurora Background */}
+      <div className="aurora-bg animate-aurora" />
 
-        <section className="py-20 md:py-28">
-            <div className="px-4 sm:px-6 lg:px-8">
-                <div className="container mx-auto space-y-20">
-                    {features.map((feature, index) => (
-                        <div key={index} className={`grid md:grid-cols-2 gap-10 md:gap-16 items-center ${feature.imageLeft ? '' : 'md:grid-flow-row-dense'}`}>
-                            <div className={`relative aspect-[4/3] rounded-lg overflow-hidden shadow-lg ${feature.imageLeft ? '' : 'md:col-start-2'}`}>
-                                <Image src={feature.image} alt={feature.title} fill className="object-cover" data-ai-hint={feature.aiHint} />
+      <main className="relative z-10 flex-1 flex flex-col items-center justify-center text-center px-4 py-20">
+        
+        {/* Encabezado Principal */}
+        <div className="max-w-4xl mx-auto">
+            <h1 className="text-4xl font-bold tracking-tight sm:text-5xl md:text-6xl/tight bg-clip-text text-transparent bg-gradient-to-b from-white to-neutral-300">
+                Tu Estratega de Marketing Digital, Potenciado por IA
+            </h1>
+            <p className="mt-6 max-w-2xl mx-auto text-lg text-neutral-300">
+                Crea contenido atractivo, automatiza tus campañas de correo y gestiona tus redes sociales desde un único lugar. Draiton es tu copiloto para el crecimiento.
+            </p>
+        </div>
+
+        {/* Tarjetas de Funcionalidades con Efecto Glassmorphism */}
+        <div className="mt-20 w-full max-w-7xl mx-auto">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+                {features.map((feature, index) => (
+                    <div key={index} className="group bg-white/5 rounded-2xl border border-white/10 backdrop-blur-lg transition-all duration-300 ease-in-out overflow-hidden hover:-translate-y-2 hover:shadow-2xl hover:shadow-black/20 hover:border-white/20">
+                        <div className="p-8">
+                            <div className="text-white w-12 h-12 flex items-center justify-center rounded-xl mb-6 bg-gradient-to-br from-blue-500 to-purple-600">
+                                {feature.icon}
                             </div>
-                            <div className="space-y-4">
-                                <div className="inline-block p-4 bg-primary/10 text-primary rounded-xl mb-4">
-                                    {feature.icon}
-                                </div>
-                                <h3 className="text-2xl font-bold">{feature.title}</h3>
-                                <p className="text-muted-foreground text-lg">{feature.description}</p>
-                            </div>
+                            <h3 className="text-2xl font-bold text-white mb-3">{feature.title}</h3>
+                            <p className="text-neutral-300 mb-6">{feature.description}</p>
+                            <Button asChild variant="outline" className="bg-transparent text-white border-white/20 group-hover:bg-white group-hover:text-black transition-colors">
+                                <Link href={feature.link}>
+                                    Empezar ahora <ArrowRight className="ml-2 h-4 w-4" />
+                                </Link>
+                            </Button>
                         </div>
-                    ))}
-                </div>
+                    </div>
+                ))}
             </div>
-        </section>
+        </div>
 
-        <section className="py-20 md:py-28 text-center border-t">
+      </main>
+
+      {/* Llamada a la Acción Final */}
+      <footer className="relative z-10 py-20 text-center">
             <div className="px-4 sm:px-6 lg:px-8">
                 <div className="max-w-4xl mx-auto">
-                    <h2 className="text-3xl md:text-4xl font-bold tracking-tight">Convierte Ideas en Resultados</h2>
-                    <p className="mt-4 max-w-xl mx-auto text-lg text-muted-foreground">
+                    <h2 className="text-3xl md:text-4xl font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-b from-white to-neutral-300">Convierte Ideas en Resultados</h2>
+                    <p className="mt-4 max-w-xl mx-auto text-lg text-neutral-300">
                         Deja que la IA se encargue del trabajo pesado y enfócate en la estrategia. Empieza a crear campañas más efectivas hoy mismo.
                     </p>
                     <div className="mt-8">
-                        <Button size="lg" asChild>
+                        <Button size="lg" asChild className="bg-white text-black hover:bg-neutral-200">
                             <Link href="/seleccionar-plan">
                                 Ver Planes <ArrowRight className="ml-2 h-5 w-5" />
                             </Link>
@@ -86,7 +84,7 @@ export function MarketingFeatures() {
                     </div>
                 </div>
             </div>
-        </section>
+        </footer>
     </div>
   );
 }

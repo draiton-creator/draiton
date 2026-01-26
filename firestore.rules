@@ -246,6 +246,22 @@ service cloud.firestore {
       // Solo el propietario puede eliminar sus alertas
       allow delete: if request.auth != null && resource.data.userId == request.auth.uid;
     }
+
+    // --- Scheduled Posts ---
+    match /scheduledPosts/{postId} {
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.ownerId;
+      allow read, update: if request.auth != null && (request.auth.uid == resource.data.ownerId || isAdmin());
+      allow delete: if request.auth != null && (request.auth.uid == resource.data.ownerId || isAdmin());
+      allow list: if request.auth != null && (request.query.where.ownerId == request.auth.uid || isAdmin());
+    }
+
+    // --- Historical Posts ---
+    match /historicalPosts/{postId} {
+      allow create: if request.auth != null && request.auth.uid == request.resource.data.ownerId;
+      allow read, update: if request.auth != null && (request.auth.uid == resource.data.ownerId || isAdmin());
+      allow delete: if request.auth != null && (request.auth.uid == resource.data.ownerId || isAdmin());
+      allow list: if request.auth != null && (request.query.where.ownerId == request.auth.uid || isAdmin());
+    }
   }
 }
 

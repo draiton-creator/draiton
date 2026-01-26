@@ -36,7 +36,7 @@ const prompt = ai.definePrompt({
   name: 'generateSocialPostPrompt',
   input: { schema: GenerateSocialPostInputSchema },
   output: { schema: GenerateSocialPostOutputSchema },
-  prompt: `Eres un experto en marketing digital y creación de contenido para redes sociales. Tu tarea es generar una publicación atractiva y efectiva para la plataforma especificada.
+  prompt: `Eres un copywriter experto en marketing digital y un community manager de una agencia creativa. Tu tarea es generar una publicación excepcional y lista para usar.
 
 **Público Objetivo:** {{{targetAudience}}}
 **Plataforma:** {{{platform}}}
@@ -44,7 +44,12 @@ const prompt = ai.definePrompt({
 **Información Clave a Incluir:** {{{keyInformation}}}
 **Tono Deseado:** {{{tone}}}
 
-Genera el 'postContent' (el texto principal de la publicación), una lista de 'hashtags' relevantes y una 'callToAction' clara. El contenido debe ser adecuado para la plataforma, captar la atención del público objetivo y cumplir el objetivo de la campaña. Responde SIEMPRE en español y ÚNICAMENTE con el formato JSON requerido.`,
+**Instrucciones Detalladas:**
+1.  **Contenido Atractivo ('postContent'):** Escribe un texto que no solo informe, sino que conecte emocionalmente con el público. Usa un lenguaje persuasivo, haz preguntas para fomentar la interacción y estructura el texto en párrafos cortos y fáciles de leer. **Es crucial que incorpores emojis de forma natural** para aumentar el atractivo visual y transmitir emoción.
+2.  **Hashtags Estratégicos ('hashtags'):** Genera una lista de 5 a 7 hashtags que sean una mezcla de populares y de nicho para maximizar el alcance y la relevancia.
+3.  **Llamada a la Acción Clara ('callToAction'):** Finaliza con una llamada a la acción (CTA) que sea directa, clara y que motive al usuario a realizar la acción deseada (ej. "¡Comenta tu opinión!", "Visita el enlace en nuestra bio.", "¡No te lo pierdas!").
+
+Genera el 'postContent', la lista de 'hashtags' y la 'callToAction'. Responde SIEMPRE en español y ÚNICAMENTE con el formato JSON requerido.`,
 });
 
 // --- FLUJO CORREGIDO Y ROBUSTO ---

@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardFooter } from '@/componen
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
-import { PlusCircle, MoreHorizontal, Loader2, Trash2, Pencil, FilterX, ChevronLeft, ChevronRight, Sparkles, Mail, Package, Archive, Calendar as CalendarIcon, Download, FileSpreadsheet, FileText } from 'lucide-react';
+import { PlusCircle, MoreHorizontal, Loader2, Trash2, Pencil, FilterX, ChevronLeft, ChevronRight, Sparkles, Mail, Package, Archive, Calendar as CalendarIcon, Download, FileSpreadsheet, FileText, Percent } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -64,6 +64,8 @@ export function GastosContent() {
     // Estados para selección múltiple
     const [selectedExpenses, setSelectedExpenses] = useState<string[]>([]);
     const [isSelectionMode, setIsSelectionMode] = useState(false);
+    const [isTaxModalOpen, setIsTaxModalOpen] = useState(false);
+    const [selectedTaxPercentage, setSelectedTaxPercentage] = useState<number | string>('');
     
     useEffect(() => {
         if (!db || !user) {
@@ -231,18 +233,50 @@ export function GastosContent() {
         }
       };
 
-      // Acción para agrupar múltiples gastos
-      const handleBulkGroup = () => {
+      // Acción para cambiar el porcentaje de IVA de múltiples gastos
+      const handleBulkChangeTax = () => {
         if (selectedExpenses.length === 0) return;
 
-        toast({
-          title: 'Agrupación Iniciada',
-          description: `Se están preparando ${selectedExpenses.length} gastos para agrupación.`,
-        });
+        // Abrir el modal para seleccionar el porcentaje de IVA
+        setIsTaxModalOpen(true);
+      };
 
-        // Limpiar selección
-        setSelectedExpenses([]);
-        setIsSelectionMode(false);
+      // Función para actualizar el porcentaje de IVA de múltiples gastos
+      const handleBulkUpdateTax = async (percentage: number) => {
+        if (selectedExpenses.length === 0) return;
+
+        try {
+          // Actualizar múltiples gastos
+          for (const expenseId of selectedExpenses) {
+            const expenseRef = doc(db, "expenses", expenseId);
+            const expense = expenses.find(e => e.id === expenseId);
+
+            if (expense) {
+              // Calcular nuevo importe de impuestos basado en el porcentaje
+              const newTaxAmount = (expense.importe * percentage) / 100;
+
+              await updateDoc(expenseRef, {
+                impuestos: newTaxAmount,
+              });
+            }
+          }
+
+          toast({
+            title: 'IVA Actualizado',
+            description: `El porcentaje de IVA de ${selectedExpenses.length} gastos ha sido actualizado al ${percentage}%.`,
+          });
+
+          // Limpiar selección
+          setSelectedExpenses([]);
+          setIsSelectionMode(false);
+        } catch (error) {
+          console.error("FALLO AL ACTUALIZAR IVA:", error);
+          toast({
+            variant: 'destructive',
+            title: 'Error al actualizar',
+            description: 'No se pudieron actualizar algunos IVAs. Revisa la consola y los permisos.',
+          });
+        }
       };
 
       // Acción para descargar múltiples gastos en diferentes formatos
@@ -438,8 +472,115 @@ export function GastosContent() {
         }
     };
 
+    // Función para aplicar el cambio de IVA
+    const applyTaxChange = async () => {
+      if (selectedTaxPercentage === '') {
+        toast({
+          variant: 'destructive',
+          title: 'Porcentaje no seleccionado',
+          description: 'Por favor, selecciona un porcentaje de IVA.',
+        });
+        return;
+      }
+
+      const percentageValue = typeof selectedTaxPercentage === 'string' ? parseFloat(selectedTaxPercentage) : selectedTaxPercentage;
+
+      if (isNaN(percentageValue) || percentageValue < 0) {
+        toast({
+          variant: 'destructive',
+          title: 'Valor inválido',
+          description: 'El porcentaje de IVA debe ser un número positivo.',
+        });
+        return;
+      }
+
+      // Actualizar los gastos seleccionados
+      await handleBulkUpdateTax(percentageValue);
+      setIsTaxModalOpen(false);
+      setSelectedTaxPercentage('');
+    };
+
     return (
         <>
+        {/* Modal para cambiar el porcentaje de IVA */}
+        {isTaxModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center">
+            <div className="absolute inset-0 bg-black/50" onClick={() => setIsTaxModalOpen(false)}></div>
+            <div className="relative bg-white rounded-lg p-6 w-full max-w-md mx-4 shadow-xl">
+              <div className="flex justify-between items-center mb-4">
+                <h3 className="text-lg font-semibold">Cambiar % IVA</h3>
+                <button
+                  onClick={() => setIsTaxModalOpen(false)}
+                  className="text-gray-500 hover:text-gray-700"
+                >
+                  ✕
+                </button>
+              </div>
+
+              <p className="text-sm text-gray-600 mb-4">
+                Selecciona el nuevo porcentaje de IVA para los <strong>{selectedExpenses.length}</strong> gastos seleccionados:
+              </p>
+
+              <div className="grid grid-cols-2 gap-2 mb-4">
+                {[
+                  { label: 'Sin IVA (0%)', value: 0 },
+                  { label: 'IVA Reducido (4%)', value: 4 },
+                  { label: 'IVA Intermedio (10%)', value: 10 },
+                  { label: 'IVA General (21%)', value: 21 }
+                ].map((option) => (
+                  <button
+                    key={option.value}
+                    className={`py-2 px-3 rounded-md border text-sm ${
+                      selectedTaxPercentage === option.value
+                        ? 'bg-blue-100 border-blue-500 text-blue-700'
+                        : 'bg-gray-50 border-gray-300 hover:bg-gray-100'
+                    }`}
+                    onClick={() => setSelectedTaxPercentage(option.value)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Otro porcentaje:
+                </label>
+                <div className="flex">
+                  <input
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    value={typeof selectedTaxPercentage === 'number' && ![0, 4, 10, 21].includes(selectedTaxPercentage) ? selectedTaxPercentage : ''}
+                    onChange={(e) => setSelectedTaxPercentage(parseFloat(e.target.value) || 0)}
+                    className="flex-1 border border-gray-300 rounded-l-md p-2 text-sm"
+                    placeholder="Introduce porcentaje"
+                  />
+                  <span className="bg-gray-100 border border-l-0 border-gray-300 rounded-r-md px-3 py-2 text-sm">
+                    %
+                  </span>
+                </div>
+              </div>
+
+              <div className="flex justify-end space-x-2">
+                <button
+                  onClick={() => setIsTaxModalOpen(false)}
+                  className="px-4 py-2 border border-gray-300 rounded-md text-sm font-medium text-gray-700 hover:bg-gray-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  onClick={applyTaxChange}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700"
+                >
+                  Aplicar
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
         <RegisterExpenseModal
             isOpen={isModalOpen}
             onClose={handleCloseModal}
@@ -610,9 +751,9 @@ export function GastosContent() {
                                         ))}
                                       </DropdownMenuContent>
                                     </DropdownMenu>
-                                    <Button variant="outline" size="sm" onClick={handleBulkGroup}>
-                                      <Archive className="mr-2 h-4 w-4" />
-                                      Agrupar
+                                    <Button variant="outline" size="sm" onClick={handleBulkChangeTax}>
+                                      <Percent className="mr-2 h-4 w-4" />
+                                      Cambiar % IVA
                                     </Button>
                                     <DropdownMenu>
                                       <DropdownMenuTrigger asChild>

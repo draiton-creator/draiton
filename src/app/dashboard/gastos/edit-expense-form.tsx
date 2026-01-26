@@ -36,7 +36,9 @@ export function EditExpenseForm({ onClose, expense }: EditExpenseFormProps) {
   const [porcentajeIva, setPorcentajeIva] = useState<string>(() => {
     // Calcular el porcentaje de IVA basado en el importe y los impuestos
     if (expense.impuestos !== undefined && expense.importe > 0) {
-      return ((expense.impuestos / expense.importe) * 100).toFixed(2);
+      const calculatedPercentage = (expense.impuestos / expense.importe) * 100;
+      // Redondear a entero si no tiene decimales significativos
+      return calculatedPercentage % 1 === 0 ? calculatedPercentage.toFixed(0) : calculatedPercentage.toFixed(2);
     }
     return '21'; // Valor por defecto
   }); // Porcentaje de IVA
@@ -54,7 +56,9 @@ export function EditExpenseForm({ onClose, expense }: EditExpenseFormProps) {
     setPorcentajeIva(() => {
       // Calcular el porcentaje de IVA basado en el importe y los impuestos
       if (expense.impuestos !== undefined && expense.importe > 0) {
-        return ((expense.impuestos / expense.importe) * 100).toFixed(2);
+        const calculatedPercentage = (expense.impuestos / expense.importe) * 100;
+        // Redondear a entero si no tiene decimales significativos
+        return calculatedPercentage % 1 === 0 ? calculatedPercentage.toFixed(0) : calculatedPercentage.toFixed(2);
       }
       return '21'; // Valor por defecto
     });

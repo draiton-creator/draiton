@@ -35,6 +35,7 @@ import { provincias } from '@/lib/provincias';
 import type { Address, InvoiceSeries } from '@/lib/firebase/user-settings-actions';
 import type { Contact } from '../contactos/page';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { checkForInvoiceDuplicates } from '@/lib/invoice-duplicate-checker';
 
 
 type LineItem = DocLineItem & {
@@ -432,6 +433,41 @@ export function CreateDocumentForm({ onClose, documentType, initialData, documen
       // Flags para el futuro
       ...(isVerifactu ? { verifactuStatus: 'pending' } : {})
     };
+
+    // Verificar si hay facturas duplicadas antes de guardar
+    const invoicesQuery = query(collection(db, 'invoices'), where('ownerId', '==', user.uid));
+    const invoicesSnapshot = await getDocs(invoicesQuery);
+    const allInvoices = invoicesSnapshot.docs.map(doc => ({
+      id: doc.id,
+      ...doc.data()
+    } as Document));
+
+    // Verificar si hay facturas duplicadas
+    const newInvoice = {
+      cliente: clientName,
+      importe: total,
+      fechaEmision: emissionDate!,
+      numero: docNumber,
+    };
+
+    const duplicateCheck = checkForInvoiceDuplicates(newInvoice, allInvoices);
+
+    if (duplicateCheck.hasDuplicates) {
+      // Crear una lista de los duplicados para mostrar al usuario
+      const duplicateList = duplicateCheck.duplicates.map(dup =>
+        `- ${dup.cliente} - ${dup.importe.toFixed(2)}€ - ${dup.fechaEmision.toLocaleDateString()}`
+      ).join('\n');
+
+      // Mostrar alerta de duplicados
+      const confirmDuplicate = window.confirm(
+        `Se han detectado ${duplicateCheck.duplicates.length} factura(s) duplicada(s):\n${duplicateList}\n\n${duplicateCheck.message}`
+      );
+
+      if (!confirmDuplicate) {
+        setIsSaving(false);
+        return; // Cancelar la operación
+      }
+    }
 
     try {
       // 1. Guardar en Firestore (Siempre primero)
