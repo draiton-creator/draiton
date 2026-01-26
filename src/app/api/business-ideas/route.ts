@@ -1,5 +1,5 @@
-import { NextRequest } from 'next/server'; 
-import { generateBusinessIdeasAction } from '../../../dashboard/herramientas-ia/oportunidades/actions'; 
+import { NextRequest } from 'next/server';
+import { generateBusinessIdeasAction } from '@/app/dashboard/herramientas-ia/oportunidades/actions';
  
 export async function POST(request: NextRequest) { 
   try { 
