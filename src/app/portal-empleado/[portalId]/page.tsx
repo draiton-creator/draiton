@@ -1,9 +1,9 @@
 
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useContext } from 'react';
 import { useParams } from 'next/navigation';
-import { collection, query, where, onSnapshot } from 'firebase/firestore';
+import { collection, query, where, onSnapshot, doc } from 'firebase/firestore';
 import { db, auth } from '@/lib/firebase/config';
 import { signInWithEmailAndPassword, type User as FirebaseUser } from 'firebase/auth';
 import type { Employee } from '@/app/dashboard/finanzas/empleados/types';
@@ -20,13 +20,8 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { FichajeEmpleadoTab } from '@/app/dashboard/finanzas/empleados/fichaje-empleado-tab';
 import { EmployeePayslipList } from '@/app/dashboard/finanzas/empleados/employee-payslip-list';
 import { Calendar } from '@/components/ui/calendar';
-import { es } from 'date-fns/locale';
 import { isSameDay } from 'date-fns';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { useContext, useEffect, useState } from 'react';
 import { AuthContext } from '@/context/auth-context';
-import { db } from '@/lib/firebase/config';
-import { doc, onSnapshot } from 'firebase/firestore';
 import type { Holiday } from '@/lib/firebase/user-settings-actions';
 
 function EmployeeHolidayCalendar({ employee }: { employee: Employee }) {
