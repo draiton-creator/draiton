@@ -8,7 +8,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Sparkles, Loader2, Lightbulb, UserCheck, Milestone } from 'lucide-react';
-import { generateBusinessIdeasAction, type Idea } from './actions';
+import type { Idea } from './actions';
 import { useToast } from '@/hooks/use-toast';
 
 const containerVariants = {
@@ -51,16 +51,32 @@ export function BusinessIdeaGenerator() {
     setIsLoading(true);
     setIdeas([]);
 
-    const result = await generateBusinessIdeasAction({ sector, skills, interests });
+    try {
+      const response = await fetch('/api/business-ideas', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ sector, skills, interests }),
+      });
 
-    if (result.error) {
+      const result = await response.json();
+
+      if (result.error) {
         toast({
-            variant: "destructive",
-            title: "Error de la IA",
-            description: result.error,
+          variant: "destructive",
+          title: "Error de la IA",
+          description: result.error,
         });
-    } else if (result.ideas) {
+      } else if (result.ideas) {
         setIdeas(result.ideas);
+      }
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error de conexión",
+        description: "Hubo un problema al conectar con el servicio de generación de ideas.",
+      });
     }
 
     setIsLoading(false);
