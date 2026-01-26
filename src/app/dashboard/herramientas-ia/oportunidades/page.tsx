@@ -4,8 +4,8 @@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Lightbulb, Newspaper, Users } from 'lucide-react';
 import { motion } from 'framer-motion';
+import { BusinessIdeaGenerator } from './business-idea-generator';
 // Placeholder components - I will create these next
-// import { BusinessIdeaGenerator } from './business-idea-generator';
 // import { GrantFinder } from './grant-finder';
 // import { ClientFinder } from './client-finder';
 
@@ -60,8 +60,7 @@ export default function OportunidadesPage() {
                         </TabsTrigger>
                     </TabsList>
                     <TabsContent value="ideas" className="mt-8">
-                        <PlaceholderContent title="Generador de Ideas de Negocio" />
-                        {/* <BusinessIdeaGenerator /> */}
+                        <BusinessIdeaGenerator />
                     </TabsContent>
                     <TabsContent value="ayudas" className="mt-8">
                         <PlaceholderContent title="Buscador de Ayudas y Subvenciones" />
