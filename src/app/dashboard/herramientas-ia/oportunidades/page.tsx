@@ -2,12 +2,11 @@
 'use client';
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Lightbulb, Newspaper, Users } from 'lucide-react';
+import { Lightbulb, Newspaper, Users, Bookmark } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { BusinessIdeaGenerator } from './business-idea-generator';
-// Placeholder components - I will create these next
-// import { GrantFinder } from './grant-finder';
-// import { ClientFinder } from './client-finder';
+import { GrantFinder } from './components/grant-finder';
+import { SavedGrantsLibrary } from './components/saved-grants-library';
 
 const PageHeader = () => (
     <motion.div
@@ -48,12 +47,15 @@ export default function OportunidadesPage() {
                 transition={{ duration: 0.5, delay: 0.2 }}
             >
                 <Tabs defaultValue="ideas" className="w-full">
-                    <TabsList className="grid w-full grid-cols-3 max-w-2xl mx-auto h-14 p-2 rounded-2xl bg-gray-100/80 dark:bg-gray-800/80">
+                    <TabsList className="grid w-full grid-cols-4 max-w-3xl mx-auto h-14 p-2 rounded-2xl bg-gray-100/80 dark:bg-gray-800/80">
                         <TabsTrigger value="ideas" className="rounded-xl h-full text-sm font-bold flex items-center gap-2">
                             <Lightbulb className="h-4 w-4" /> Generador de Ideas
                         </TabsTrigger>
                         <TabsTrigger value="ayudas" className="rounded-xl h-full text-sm font-bold flex items-center gap-2">
                             <Newspaper className="h-4 w-4" /> Buscador de Ayudas
+                        </TabsTrigger>
+                        <TabsTrigger value="biblioteca" className="rounded-xl h-full text-sm font-bold flex items-center gap-2">
+                            <Bookmark className="h-4 w-4" /> Biblioteca
                         </TabsTrigger>
                         <TabsTrigger value="clientes" className="rounded-xl h-full text-sm font-bold flex items-center gap-2">
                             <Users className="h-4 w-4" /> Buscador de Clientes
@@ -63,8 +65,10 @@ export default function OportunidadesPage() {
                         <BusinessIdeaGenerator />
                     </TabsContent>
                     <TabsContent value="ayudas" className="mt-8">
-                        <PlaceholderContent title="Buscador de Ayudas y Subvenciones" />
-                        {/* <GrantFinder /> */}
+                        <GrantFinder />
+                    </TabsContent>
+                    <TabsContent value="biblioteca" className="mt-8">
+                        <SavedGrantsLibrary />
                     </TabsContent>
                     <TabsContent value="clientes" className="mt-8">
                         <PlaceholderContent title="Buscador de Clientes Potenciales" />
