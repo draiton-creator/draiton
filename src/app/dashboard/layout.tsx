@@ -237,8 +237,8 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
               {!isEmployee && (
                 <SidebarMenuItem id="tour-ia">
-                  <Link href="/dashboard/gestor-ia">
-                    <SidebarMenuButton isActive={isActive('/dashboard/gestor-ia')} tooltip="Herramientas IA">
+                  <Link href="/dashboard/herramientas-ia/oportunidades">
+                    <SidebarMenuButton isActive={isActive('/dashboard/herramientas-ia/oportunidades')} tooltip="Herramientas IA">
                       <FlaskConical />
                       <span>Herramientas IA</span>
                     </SidebarMenuButton>
