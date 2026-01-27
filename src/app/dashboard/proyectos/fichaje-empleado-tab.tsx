@@ -170,134 +170,24 @@ export function FichajeEmpleadoTab() {
     }, [user?.uid]);
 
     // Use the New Utility for logic - Updated to match modal calculation
+    // Calculate time worked considering real-time updates
     const { dailyWorkedMinutes, weeklyWorkedMinutes, weeklyWorkedSeconds, isStale } = useMemo(() => {
-        // Agrupar fichajes por día
-        const fichajesByDay = allFichajes.reduce((acc, fichaje) => {
-            const dayKey = format(fichaje.timestamp, 'yyyy-MM-dd');
-            if (!acc[dayKey]) {
-                acc[dayKey] = [];
-            }
-            acc[dayKey].push(fichaje);
-            return acc;
-        }, {} as Record<string, Fichaje[]>);
+        // Use the existing utility function that handles real-time calculations
+        const processedData = processFichajes(allFichajes, currentTime);
 
-        // Calcular horas trabajadas para el día actual
-        const todayKey = format(currentTime, 'yyyy-MM-dd');
-        const todayFichajes = fichajesByDay[todayKey] || [];
+        // Calculate daily worked minutes for today
+        const dailySeconds = getDailySeconds(processedData.dailyStats, currentTime);
+        const dailyWorkedMinutes = Math.floor(dailySeconds / 60);
 
-        // Calcular horas trabajadas para la semana actual
-        const weekStart = startOfWeek(currentTime, { weekStartsOn: 1 }); // Lunes
-        const weekEnd = endOfWeek(currentTime, { weekStartsOn: 1 }); // Domingo
-
-        const weekDays = eachDayOfInterval({ start: weekStart, end: weekEnd });
-        let weeklyTotal = 0;
-
-        // Calcular horas trabajadas por día
-        const calculateDailyHours = (dayFichajes: Fichaje[]) => {
-            if (!dayFichajes || dayFichajes.length === 0) return { hours: 0, minutes: 0, seconds: 0 };
-
-            // Ordenar fichajes por hora
-            const sortedFichajes = [...dayFichajes].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
-
-            const entries = sortedFichajes.filter(f => f.type === 'Entrada');
-            const exits = sortedFichajes.filter(f => f.type === 'Salida');
-
-            // Separar pausas
-            const breaks = sortedFichajes.filter(f => f.type === 'Inicio Descanso' || f.type === 'Fin Descanso');
-
-            // Calcular horas trabajadas considerando posibles múltiples sesiones
-            let totalMinutes = 0;
-
-            // Crear una lista combinada y ordenada cronológicamente
-            const allEvents = [
-                ...entries.map(e => ({ ...e, eventType: 'entry' })),
-                ...exits.map(e => ({ ...e, eventType: 'exit' })),
-                ...breaks.map(b => ({ ...b, eventType: b.type === 'Inicio Descanso' ? 'break_start' : 'break_end' }))
-            ].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
-
-            // Procesar eventos secuencialmente para emparejar entradas y salidas correctamente
-            let currentSessionStart: Fichaje | null = null;
-            let currentBreakStart: Fichaje | null = null;
-            let sessionBreakTotal = 0;
-
-            for (const event of allEvents) {
-                if (event.eventType === 'entry') {
-                    // Si ya hay una sesión en curso, terminarla antes de iniciar una nueva
-                    if (currentSessionStart) {
-                        const sessionDuration = (event.timestamp.getTime() - currentSessionStart.timestamp.getTime()) / (1000 * 60);
-                        // En este caso, solo tomamos el tiempo hasta el nuevo evento de entrada
-                        const netSessionDuration = Math.max(0, sessionDuration - sessionBreakTotal);
-                        totalMinutes += netSessionDuration;
-
-                        // Reiniciar variables para nueva sesión
-                        currentSessionStart = null;
-                        currentBreakStart = null;
-                        sessionBreakTotal = 0;
-                    }
-
-                    // Iniciar nueva sesión
-                    currentSessionStart = event;
-                    sessionBreakTotal = 0; // Reiniciar contador de pausas para esta sesión
-                } else if (event.eventType === 'exit' && currentSessionStart) {
-                    // Finalizar sesión actual
-                    const sessionDuration = (event.timestamp.getTime() - currentSessionStart.timestamp.getTime()) / (1000 * 60);
-                    const netSessionDuration = Math.max(0, sessionDuration - sessionBreakTotal);
-                    totalMinutes += netSessionDuration;
-
-                    // Reiniciar variables para próxima sesión
-                    currentSessionStart = null;
-                    currentBreakStart = null;
-                    sessionBreakTotal = 0;
-                } else if (event.eventType === 'break_start' && currentSessionStart && !currentBreakStart) {
-                    // Iniciar pausa dentro de una sesión activa
-                    currentBreakStart = event;
-                } else if (event.eventType === 'break_end' && currentSessionStart && currentBreakStart) {
-                    // Finalizar pausa y sumar al total de pausas de la sesión actual
-                    const breakDuration = (event.timestamp.getTime() - currentBreakStart.timestamp.getTime()) / (1000 * 60);
-                    sessionBreakTotal += breakDuration;
-
-                    // Reiniciar pausa actual
-                    currentBreakStart = null;
-                }
-            }
-
-            // Si hay una sesión en curso al finalizar la lista de eventos, no se contabiliza
-            // ya que no tiene salida correspondiente
-
-            const hours = Math.floor(totalMinutes / 60);
-            const minutes = Math.floor(totalMinutes % 60);
-            const seconds = Math.floor((totalMinutes % 1) * 60);
-
-            return {
-                hours,
-                minutes,
-                seconds
-            };
-        };
-
-        // Calcular horas para el día actual
-        const dailyHours = calculateDailyHours(todayFichajes);
-        const dailyWorkedMinutes = dailyHours.hours * 60 + dailyHours.minutes;
-
-        // Calcular horas totales de la semana
-        weekDays.forEach(day => {
-            const dayKey = format(day, 'yyyy-MM-dd');
-            const dayFichajes = fichajesByDay[dayKey] || [];
-            const dailyHours = calculateDailyHours(dayFichajes);
-            weeklyTotal += dailyHours.hours * 60 + dailyHours.minutes;
-        });
-
-        // Determinar si hay sesión obsoleta (stale)
-        const lastFichaje = allFichajes.length > 0 ? allFichajes[0] : null;
-        const isStale = lastFichaje &&
-                       lastFichaje.type === 'Entrada' &&
-                       differenceInHours(currentTime, lastFichaje.timestamp) > 16;
+        // Calculate weekly worked minutes for current week
+        const weeklySeconds = getWeeklySeconds(processedData.dailyStats, currentTime);
+        const weeklyWorkedMinutes = Math.floor(weeklySeconds / 60);
 
         return {
-            dailyWorkedMinutes: dailyWorkedMinutes,
-            weeklyWorkedMinutes: weeklyTotal,
-            weeklyWorkedSeconds: weeklyTotal * 60,
-            isStale: isStale
+            dailyWorkedMinutes,
+            weeklyWorkedMinutes,
+            weeklyWorkedSeconds: weeklySeconds,
+            isStale: processedData.isStale
         };
     }, [allFichajes, currentTime, status, breakStatus]);
 
