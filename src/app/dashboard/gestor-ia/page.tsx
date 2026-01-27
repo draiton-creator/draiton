@@ -17,6 +17,7 @@ import MarketingIAPage from '../marketing-ia/page';
 import AutomatizacionesPage from '../automatizaciones/page';
 import { BuscarClientesForm } from './buscar-clientes/buscar-clientes-form';
 import { findPotentialClientsAction } from './buscar-clientes/actions';
+import { SavedGrantsLibrary } from './biblioteca/saved-grants-library';
 
 
 function ProFeatureLock() {
@@ -66,6 +67,7 @@ export default function GestorIAPage() {
                              <TabsTrigger value="ideas">Ideas de Negocio</TabsTrigger>
                              <TabsTrigger value="ayudas">Buscador de Ayudas</TabsTrigger>
                              <TabsTrigger value="buscar-clientes">Buscar Clientes</TabsTrigger>
+                             <TabsTrigger value="biblioteca">Biblioteca</TabsTrigger>
                         </TabsList>
                         <TabsContent value="ideas" className="mt-4">
                             <Card>
@@ -97,6 +99,17 @@ export default function GestorIAPage() {
                                 </CardHeader>
                                 <CardContent>
                                     <BuscarClientesForm action={findPotentialClientsAction} />
+                                </CardContent>
+                            </Card>
+                        </TabsContent>
+                        <TabsContent value="biblioteca" className="mt-4">
+                            <Card>
+                                <CardHeader>
+                                    <CardTitle>Biblioteca de Ayudas Guardadas</CardTitle>
+                                    <CardDescription>Consulta y gestiona las ayudas y subvenciones que has guardado previamente.</CardDescription>
+                                </CardHeader>
+                                <CardContent>
+                                    <SavedGrantsLibrary />
                                 </CardContent>
                             </Card>
                         </TabsContent>

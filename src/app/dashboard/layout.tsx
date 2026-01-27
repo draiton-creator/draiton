@@ -162,7 +162,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
     if (isActive('/dashboard/finanzas')) return 'Finanzas';
     if (isActive('/dashboard/proyectos')) return 'Operaciones';
     if (isActive('/dashboard/asistente-ia')) return 'Asistente IA';
-    if (isActive('/dashboard/gestor-ia') || isActive('/dashboard/herramientas-ia')) return 'Herramientas IA';
+    if (isActive('/dashboard/gestor-ia')) return 'Herramientas IA';
     if (isActive('/dashboard/conexiones')) return 'Conexiones';
     if (isActive('/dashboard/configuracion') || isActive('/dashboard/mi-perfil')) return 'Configuración';
     if (isActive('/admin/dashboard')) return 'Administración';
@@ -237,8 +237,8 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
 
               {!isEmployee && (
                 <SidebarMenuItem id="tour-ia">
-                  <Link href="/dashboard/herramientas-ia/oportunidades">
-                    <SidebarMenuButton isActive={isActive('/dashboard/herramientas-ia/oportunidades')} tooltip="Herramientas IA">
+                  <Link href="/dashboard/gestor-ia">
+                    <SidebarMenuButton isActive={isActive('/dashboard/gestor-ia')} tooltip="Herramientas IA">
                       <FlaskConical />
                       <span>Herramientas IA</span>
                     </SidebarMenuButton>
