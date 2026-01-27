@@ -107,13 +107,14 @@ export async function addTagToGrant(grantId: string, tag: string): Promise<void>
 }
 
 // Eliminar una ayuda
-export async function deleteGrant(grantId: string): Promise<void> {
+export async function deleteGrant(grantId: string): Promise<{ success: boolean; error?: string }> {
   try {
     const grantRef = doc(db, 'savedGrants', grantId);
     await deleteDoc(grantRef);
+    return { success: true };
   } catch (error) {
     console.error('Error deleting grant:', error);
-    throw error;
+    return { success: false, error: (error as Error).message };
   }
 }
 
@@ -158,6 +159,27 @@ export async function isGrantSavedByUser(userId: string, sourceLink: string): Pr
 
     const querySnapshot = await getDocs(q);
     return !querySnapshot.empty;
+  } catch (error) {
+    console.error('Error checking if grant is saved:', error);
+    throw error;
+  }
+}
+
+// Verificar si una ayuda está guardada (devuelve tanto el ID como si está guardada)
+export async function isGrantSaved(userId: string, sourceLink: string): Promise<{ saved: boolean; grantId?: string }> {
+  try {
+    const q = query(
+      collection(db, 'savedGrants'),
+      where('ownerId', '==', userId),
+      where('sourceLink', '==', sourceLink)
+    );
+
+    const querySnapshot = await getDocs(q);
+    if (!querySnapshot.empty) {
+      const doc = querySnapshot.docs[0];
+      return { saved: true, grantId: doc.id };
+    }
+    return { saved: false };
   } catch (error) {
     console.error('Error checking if grant is saved:', error);
     throw error;
