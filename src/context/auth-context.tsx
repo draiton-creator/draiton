@@ -172,7 +172,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
     // Si el usuario está autenticado y está en una página de autenticación, redirigir al dashboard
     else if (user && isAuthPage) {
-      router.push('/dashboard');
+      if (roles.isEmployee) {
+        router.push('/dashboard/proyectos');
+      } else {
+        router.push('/dashboard');
+      }
     }
 
   }, [user, loading, pathname, router]);

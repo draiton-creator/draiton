@@ -15,7 +15,7 @@ import { StartBreakModal } from './start-break-modal';
 import { SelectWorkModalityModal } from './select-work-modality-modal';
 import { AuthContext } from '@/context/auth-context';
 import { TimeProgressCards } from '@/app/dashboard/finanzas/empleados/time-control/progress-cards';
-import { WeeklyTimesheet } from '@/app/dashboard/finanzas/empleados/time-control/weekly-timesheet';
+import { DetailedWeeklyTimesheet } from './components/detailed-weekly-timesheet';
 import { processFichajes, getDailySeconds, getWeeklySeconds } from '@/lib/time-tracking'; // Importing new utility
 import { RequestChangeModal } from './request-change-modal'; // Local import for Proyectos
 import { WeeklyFichajesModal } from '@/app/dashboard/finanzas/empleados/weekly-fichajes-modal';
@@ -299,7 +299,7 @@ export function FichajeEmpleadoTab() {
             weeklyWorkedSeconds: weeklyTotal * 60,
             isStale: isStale
         };
-    }, [allFichajes, currentTime]);
+    }, [allFichajes, currentTime, status, breakStatus]);
 
     // Update local stale state based on calculation
     useEffect(() => {
@@ -589,7 +589,7 @@ export function FichajeEmpleadoTab() {
                             dailyTargetMinutes={dailyTargetMinutes}
                             weeklyTargetMinutes={weeklyTargetMinutes}
                         />
-                        <WeeklyTimesheet
+                        <DetailedWeeklyTimesheet
                             fichajes={allFichajes}
                             currentDate={new Date()}
                             employee={currentEmployee!}

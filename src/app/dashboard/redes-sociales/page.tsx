@@ -103,39 +103,50 @@ export default function RedesSocialesPage() {
     return () => unsubscribe();
   }, [user]);
 
-  // Cargar historial de facturas como publicaciones anteriores
+  // Cargar historial de publicaciones (posts ya publicados o pasados)
   useEffect(() => {
     if (!user) return;
 
-    const historicalInvoicesQuery = query(collection(db, 'invoices'), where('ownerId', '==', user.uid));
+    // Query para posts cuya fecha programada ya pasó.
+    const historicalPostsQuery = query(
+      collection(db, 'scheduledPosts'), 
+      where('ownerId', '==', user.uid),
+      where('scheduledAt', '<=', new Date()) // Filtro para posts "históricos"
+    );
 
-    const unsubscribe = onSnapshot(historicalInvoicesQuery, (snapshot) => {
+    const unsubscribe = onSnapshot(historicalPostsQuery, (snapshot) => {
       const historicalPostsList: HistoricalPost[] = [];
 
       snapshot.docs.forEach(doc => {
         const data = doc.data();
         const basePost = {
           id: doc.id,
-          content: data.descripcion || data.concepto || `Factura ${data.numero || ''}`,
-          hashtags: [], // No hay hashtags en facturas
-          callToAction: '', // No hay call to action en facturas
-          imageUrl: null, // No hay imagen asociada a facturas
-          status: data.estado || 'published',
-          createdAt: data.fechaCreacion ? data.fechaCreacion.toDate() : new Date(),
-          date: data.fechaEmision ? data.fechaEmision.toDate() : new Date(), // Usar fechaEmision como fecha
+          content: data.content,
+          hashtags: data.hashtags || [],
+          callToAction: data.callToAction || '',
+          imageUrl: data.imageUrl || '',
+          status: data.status || 'published', // O usar el status real si existe
+          createdAt: data.createdAt ? data.createdAt.toDate() : new Date(),
+          date: data.scheduledAt ? data.scheduledAt.toDate() : new Date(), 
         };
 
-        // Crear entradas para cada factura como publicación histórica
-        // Determinar plataforma basada en el tipo de cliente o descripción
-        let platform: 'facebook' | 'instagram' | 'linkedin' = 'facebook'; // Valor por defecto
-        if (data.cliente?.toLowerCase().includes('social') || data.descripcion?.toLowerCase().includes('publicidad')) {
-          platform = 'instagram'; // Asignar a Instagram si parece relacionado con redes sociales
-        } else if (data.cliente?.toLowerCase().includes('b2b') || data.descripcion?.toLowerCase().includes('empresa')) {
-          platform = 'linkedin'; // Asignar a LinkedIn si parece B2B
+        // Similar al otro useEffect, creamos una entrada por plataforma
+        if (data.platforms?.facebook) {
+          historicalPostsList.push({ ...basePost, platform: 'facebook' });
         }
-
-        historicalPostsList.push({ ...basePost, platform });
+        if (data.platforms?.instagram) {
+          historicalPostsList.push({ ...basePost, platform: 'instagram' });
+        }
+        if (data.platforms?.linkedin) {
+          historicalPostsList.push({ ...basePost, platform: 'linkedin' });
+        }
+        if (!data.platforms || (!data.platforms.facebook && !data.platforms.instagram && !data.platforms.linkedin)) {
+           historicalPostsList.push({ ...basePost, platform: 'facebook' }); // Valor por defecto
+        }
       });
+
+      // Ordenar por fecha más reciente primero
+      historicalPostsList.sort((a, b) => b.date.getTime() - a.date.getTime());
 
       setHistoricalPosts(historicalPostsList);
     });
