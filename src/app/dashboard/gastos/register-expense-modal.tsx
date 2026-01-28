@@ -33,20 +33,8 @@ import { checkForExpenseDuplicates } from '@/lib/expense-duplicate-checker';
 import { processCsvExpensesAction, processPdfExpensesAction } from '@/lib/firebase/expense-actions';
 import { detectDuplicateExpenses } from '@/lib/smart-expense-processor';
 
-// Definir el tipo Expense para que coincida con el tipo en page.tsx
-export type Expense = {
-  id: string;
-  ownerId: string;
-  fecha: Date;
-  categoria: string;
-  proveedor: string;
-  descripcion: string;
-  importe: number;
-  metodoPago: string;
-  fechaCreacion: Date;
-  impuestos?: number; // Campo opcional para impuestos (IVA)
-  numeroFactura?: string; // Campo opcional para el número de factura del gasto
-};
+// Importar el tipo Expense desde la página principal de gastos
+import type { Expense } from './page';
 
 
 interface RegisterExpenseModalProps {
@@ -159,7 +147,7 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
       setDescripcion(initialData.description || '');
       setImporte(initialData.totalAmount?.toString() || '');
       // Establecer número de factura si está disponible en los datos iniciales
-      setNumeroFactura((initialData as any).invoiceNumber || ''); // Suponiendo que el modelo de IA podría extraer esto
+      setNumeroFactura((initialData as any)?.invoiceNumber || ''); // Suponiendo que el modelo de IA podría extraer esto
 
       // Establecer impuestos si está disponible en los datos iniciales
       if (initialData.taxAmount !== undefined) {
@@ -279,7 +267,7 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
 
         // Añadir el número de factura si existe
         if (numeroFactura.trim() !== '') {
-            expenseData.numeroFactura = numeroFactura.trim();
+            (expenseData as any).numeroFactura = numeroFactura.trim();
         }
 
         try {
