@@ -253,7 +253,7 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
         }
 
         // Definir el objeto de datos del gasto con todas las propiedades posibles
-        const expenseData: any = {
+        const expenseDataBase = {
             ownerId: user.uid,
             fecha: date,
             categoria: category,
@@ -265,10 +265,10 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
             fechaCreacion: serverTimestamp(),
         };
 
-        // Añadir el número de factura si existe
-        if (numeroFactura.trim() !== '') {
-            (expenseData as any).numeroFactura = numeroFactura.trim();
-        }
+        // Construir el objeto final dependiendo de si hay número de factura
+        const expenseData = numeroFactura.trim() !== ''
+            ? { ...expenseDataBase, numeroFactura: numeroFactura.trim() }
+            : expenseDataBase;
 
         try {
             await addDoc(collection(db, "expenses"), expenseData);
