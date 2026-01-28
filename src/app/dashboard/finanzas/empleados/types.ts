@@ -29,28 +29,28 @@ export type WorkSchedule = {
 
 export type Employee = {
     id: string;
-    ownerId: string;
+    ownerId?: string;
     name: string;
     email: string;
     phone?: string;
     position: string;
-    professionalGroup: string;
+    professionalGroup?: string;
     nif: string;
     socialSecurityNumber: string;
     contractType: 'Indefinido' | 'Temporal' | 'Formación' | 'Prácticas';
-    workModality: 'Presencial' | 'Mixto' | 'Teletrabajo';
+    workModality?: 'Presencial' | 'Mixto' | 'Teletrabajo';
     presencialPercentage?: number;
     remotePercentage?: number;
-    paymentFrequency: 'Mensual' | 'Diario' | 'Semanal' | 'Quincenal' | 'Personalizar';
+    paymentFrequency?: 'Mensual' | 'Diario' | 'Semanal' | 'Quincenal' | 'Personalizar';
     salaryType?: 'Bruto Anual' | 'Neto Anual' | 'Según Convenio';
     convenio?: 'Personalizado' | 'Según convenio';
     grossAnnualSalary: number;
     weeklyHours?: number;
     annualHours?: number;
     vacationDays?: number;
-    proratedExtraPays: boolean;
+    proratedExtraPays?: boolean;
     extraPaysConfig?: string;
-    hireDate?: Date;
+    hireDate?: Date | Timestamp;
     avatar?: string;
     employeePortalActive?: boolean;
     employeePortalId?: string;
@@ -63,6 +63,18 @@ export type Employee = {
     workSchedule?: WorkSchedule;
     strictSchedule?: boolean;
     courtesyMargin?: number;
+    // Nuevos campos agregados
+    birthDate?: Date;
+    nationality?: string;
+    educationLevel?: string;
+    addressMunicipality?: string;
+    addressPostalCode?: string;
+    addressCountry?: string;
+    workAddress?: string;
+    gender?: 'hombre' | 'mujer' | 'no_definido';
+    workAddressPostalCode?: string;
+    maritalStatus?: 'soltero' | 'casado' | 'divorciado' | 'viudo';
+    numberOfChildren?: number;
 };
 
 export type BreakType = 'personal' | 'split_shift' | 'justified';
@@ -96,7 +108,7 @@ export type Fichaje = {
     id: string;
     employeeId: string;
     employeeName: string;
-    ownerId: string;
+    ownerId?: string;
     type: 'Entrada' | 'Salida' | 'Inicio Descanso' | 'Fin Descanso';
     timestamp: Date;
     requestChangeReason?: string;
@@ -116,7 +128,7 @@ export type AbsenceStatus = 'Aprobada' | 'Pendiente' | 'Rechazada';
 export interface Absence {
     id: string;
     employeeId: string;
-    ownerId: string;
+    ownerId?: string;
     type: AbsenceType;
     startDate: Date;
     endDate: Date;

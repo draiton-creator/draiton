@@ -101,10 +101,21 @@ export function WorkScheduleForm({ initialSchedule, onChange }: WorkScheduleForm
     })
   }
 
+  // Colores pastel para cada día de la semana
+  const dayColors: { [key: string]: string } = {
+    monday: 'bg-pink-100 border-pink-200 dark:bg-pink-900/20 dark:border-pink-800',
+    tuesday: 'bg-blue-100 border-blue-200 dark:bg-blue-900/20 dark:border-blue-800',
+    wednesday: 'bg-green-100 border-green-200 dark:bg-green-900/20 dark:border-green-800',
+    thursday: 'bg-yellow-100 border-yellow-200 dark:bg-yellow-900/20 dark:border-yellow-800',
+    friday: 'bg-purple-100 border-purple-200 dark:bg-purple-900/20 dark:border-purple-800',
+    saturday: 'bg-indigo-100 border-indigo-200 dark:bg-indigo-900/20 dark:border-indigo-800',
+    sunday: 'bg-orange-100 border-orange-200 dark:bg-orange-900/20 dark:border-orange-800',
+  };
+
   return (
     <div className="space-y-4">
       {daysOfWeek.map(day => (
-        <div key={day} className="p-4 border rounded-lg space-y-3">
+        <div key={day} className={`p-4 border rounded-lg space-y-3 ${dayColors[day]}`}>
           <div className="flex items-center justify-between">
             <Label className="font-semibold">{dayLabels[day]}</Label>
             <Select value={schedule[day]?.type || 'no-laboral'} onValueChange={(value: WorkDayType) => handleDayTypeChange(day, value)}>
@@ -118,20 +129,20 @@ export function WorkScheduleForm({ initialSchedule, onChange }: WorkScheduleForm
                 </SelectContent>
             </Select>
           </div>
-          
+
           {schedule[day]?.type !== 'no-laboral' && (
              <div className="space-y-2 pl-4 border-l-2 ml-2">
                 {schedule[day].timeSlots.map((slot, index) => (
                     <div key={index} className="flex items-center gap-2">
                         <Label className="text-xs w-12">{index === 0 ? 'Turno 1' : 'Turno 2'}</Label>
-                        <Input 
-                            type="time" 
-                            value={slot.start} 
+                        <Input
+                            type="time"
+                            value={slot.start}
                             onChange={(e) => handleTimeChange(day, index, 'start', e.target.value)}
                         />
                         <span>-</span>
-                        <Input 
-                            type="time" 
+                        <Input
+                            type="time"
                             value={slot.end}
                              onChange={(e) => handleTimeChange(day, index, 'end', e.target.value)}
                         />

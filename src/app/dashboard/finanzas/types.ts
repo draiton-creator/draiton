@@ -55,6 +55,18 @@ export interface Employee {
   employeePortalId?: string;
   rgpdTrainingProgress?: number;
   rgpdTrainingCompletedAt?: Timestamp;
+  // Nuevos campos agregados
+  birthDate?: Date;
+  nationality?: string;
+  educationLevel?: string;
+  addressMunicipality?: string;
+  addressPostalCode?: string;
+  addressCountry?: string;
+  workAddress?: string;
+  gender?: 'hombre' | 'mujer' | 'no_definido';
+  workAddressPostalCode?: string;
+  maritalStatus?: 'soltero' | 'casado' | 'divorciado' | 'viudo';
+  numberOfChildren?: number;
 }
 
 export interface Fichaje {

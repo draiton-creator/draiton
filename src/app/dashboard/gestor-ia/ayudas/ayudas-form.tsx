@@ -16,7 +16,7 @@ import type { GenerateGrantTutorialOutput } from '@/ai/flows/generate-grant-tuto
 import { getGrantTutorialAction, getGrantsAndNewsAction } from './actions';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Separator } from '@/components/ui/separator';
-import { useAuth } from '@/context/auth-context';
+import { useAuth } from '@/context/use-auth-client';
 import { saveGrant, isGrantSaved, deleteGrant } from '@/lib/firestore/saved-grants';
 import { useToast } from '@/hooks/use-toast';
 

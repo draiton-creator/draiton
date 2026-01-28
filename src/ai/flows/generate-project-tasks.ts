@@ -76,7 +76,7 @@ const generateProjectTasksFlow = ai.defineFlow(
   async (input: GenerateProjectTasksInput) => {
     try {
       const { output } = await prompt(input, {
-        model: googleAI.model('gemini-2.5-flash-lite'),
+        model: googleAI.model('gemini-2.5-flash'),
       });
 
       const parsed = GenerateProjectTasksOutputSchema.safeParse(output);

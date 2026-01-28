@@ -102,6 +102,14 @@ export async function createEmployeeUser(employeeData: {
   extraPaysConfig: string;
   salaryType: string;
   convenio: string;
+  // Nuevos campos
+  birthDate?: Date;
+  nationality?: string;
+  educationLevel?: string;
+  addressMunicipality?: string;
+  addressPostalCode?: string;
+  addressCountry?: string;
+  workAddress?: string;
 }): Promise<{ uid?: string; tempPassword?: string; message: string; error?: boolean }> {
   const validatedData = createEmployeeSchema.safeParse(employeeData);
 
@@ -115,7 +123,10 @@ export async function createEmployeeUser(employeeData: {
     email, name, phone, ownerId, position, professionalGroup, nif,
     socialSecurityNumber, contractType, workModality, weeklyHours, annualHours,
     vacationDays, grossAnnualSalary, hireDate, paymentFrequency,
-    proratedExtraPays, extraPaysConfig, salaryType, convenio
+    proratedExtraPays, extraPaysConfig, salaryType, convenio,
+    // Nuevos campos
+    birthDate, nationality, educationLevel, addressMunicipality, addressPostalCode,
+    addressCountry, workAddress
   } = validatedData.data;
 
   // Authorize the caller using the Admin SDK
@@ -211,7 +222,15 @@ export async function createEmployeeUser(employeeData: {
         sunday: { type: 'no-laboral', timeSlots: [] }
       },
       strictSchedule: true,
-      courtesyMargin: 10
+      courtesyMargin: 10,
+      // Nuevos campos
+      birthDate,
+      nationality,
+      educationLevel,
+      addressMunicipality,
+      addressPostalCode,
+      addressCountry,
+      workAddress
     });
 
     await batch.commit();

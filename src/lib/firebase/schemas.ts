@@ -35,7 +35,7 @@ export const createEmployeeSchema = z.object({
   extraPaysConfig: z.string().min(1, { message: 'Se requiere la configuración de pagas extras.' }),
   salaryType: z.string().min(1, { message: 'Se requiere el tipo de salario.' }),
   convenio: z.string().min(1, { message: 'Se requiere el convenio.' }),
-  
+
   // Nuevos campos basados en la estructura de la DB
   courtesyMargin: z.number().int().min(0).optional(),
   presencialPercentage: z.number().int().min(0).max(100).optional(),
@@ -50,6 +50,15 @@ export const createEmployeeSchema = z.object({
     saturday: dayScheduleSchema,
     sunday: dayScheduleSchema,
   }).optional(),
+
+  // Nuevos campos agregados
+  birthDate: z.date().optional(),
+  nationality: z.string().optional(),
+  educationLevel: z.string().optional(),
+  addressMunicipality: z.string().optional(),
+  addressPostalCode: z.string().optional(),
+  addressCountry: z.string().optional(),
+  workAddress: z.string().optional(),
 });
 
 // Tipo inferido del esquema para usar en el código

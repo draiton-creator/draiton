@@ -167,7 +167,7 @@ const generatePayrollFlow = ai.defineFlow(
       };
 
       const { output } = await prompt(promptInput, {
-        model: googleAI.model('gemini-2.5-flash-lite'),
+        model: googleAI.model('gemini-2.5-flash'),
       });
 
       const parsed = GeneratePayrollOutputSchema.safeParse(output);

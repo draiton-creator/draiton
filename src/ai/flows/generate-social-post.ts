@@ -63,7 +63,7 @@ const generateSocialPostFlow = ai.defineFlow(
     try {
       // 1. Llamamos al prompt especificando el modelo
       const { output } = await prompt(input, {
-        model: googleAI.model('gemini-2.5-flash-lite'), // Modelo añadido aquí
+        model: googleAI.model('gemini-2.5-flash'), // Modelo cambiado a gemini-2.5
       });
 
       // 2. Validamos la salida con safeParse

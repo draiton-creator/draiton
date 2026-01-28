@@ -79,7 +79,7 @@ const taxAssistantFlow = ai.defineFlow(
 
     try {
       const response = await ai.generate({
-        model: googleAI.model('gemini-2.5-flash-lite'),
+        model: googleAI.model('gemini-2.5-flash'),
         messages: history,
       });
 

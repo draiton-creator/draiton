@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Calendar as CalendarIcon, Percent, AlertTriangle } from 'lucide-react';
+import { Loader2, Calendar as CalendarIcon, Percent, AlertTriangle, User, Mail, Phone, Briefcase, GraduationCap, IdCard, Shield, Flag, Globe, Home, MapPin, Building } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 import { Timestamp } from 'firebase/firestore';
 import type { Employee, WorkSchedule } from '../types';
@@ -57,6 +57,22 @@ export function EditEmployeeForm({ onClose, employee }: EditEmployeeFormProps) {
   const [workSchedule, setWorkSchedule] = useState<WorkSchedule | undefined>(employee.workSchedule);
   const [strictSchedule, setStrictSchedule] = useState(employee.strictSchedule ?? true);
   const [courtesyMargin, setCourtesyMargin] = useState(String(employee.courtesyMargin || 10));
+  // Nuevos campos
+  const [birthDate, setBirthDate] = useState<Date | undefined>(() => {
+    if (!employee.birthDate) return undefined;
+    const date = employee.birthDate instanceof Timestamp ? employee.birthDate.toDate() : new Date(employee.birthDate);
+    return isValid(date) ? date : undefined;
+  });
+  const [nationality, setNationality] = useState(employee.nationality || '');
+  const [educationLevel, setEducationLevel] = useState(employee.educationLevel || '');
+  const [addressMunicipality, setAddressMunicipality] = useState(employee.addressMunicipality || '');
+  const [addressPostalCode, setAddressPostalCode] = useState(employee.addressPostalCode || '');
+  const [addressCountry, setAddressCountry] = useState(employee.addressCountry || '');
+  const [workAddress, setWorkAddress] = useState(employee.workAddress || '');
+  const [gender, setGender] = useState<'hombre' | 'mujer' | 'no_definido' | undefined>(employee.gender || undefined);
+  const [workAddressPostalCode, setWorkAddressPostalCode] = useState(employee.workAddressPostalCode || '');
+  const [maritalStatus, setMaritalStatus] = useState<'soltero' | 'casado' | 'divorciado' | 'viudo' | undefined>(employee.maritalStatus || undefined);
+  const [numberOfChildren, setNumberOfChildren] = useState<number>(employee.numberOfChildren || 0);
 
 
   const [hireDate, setHireDate] = useState<Date | undefined>(() => {
@@ -91,6 +107,22 @@ export function EditEmployeeForm({ onClose, employee }: EditEmployeeFormProps) {
     setWorkSchedule(employee.workSchedule);
     setStrictSchedule(employee.strictSchedule ?? true);
     setCourtesyMargin(String(employee.courtesyMargin || 10));
+    // Actualizar nuevos campos
+    setBirthDate(() => {
+      if (!employee.birthDate) return undefined;
+      const date = employee.birthDate instanceof Timestamp ? employee.birthDate.toDate() : new Date(employee.birthDate);
+      return isValid(date) ? date : undefined;
+    });
+    setNationality(employee.nationality || '');
+    setEducationLevel(employee.educationLevel || '');
+    setAddressMunicipality(employee.addressMunicipality || '');
+    setAddressPostalCode(employee.addressPostalCode || '');
+    setAddressCountry(employee.addressCountry || '');
+    setWorkAddress(employee.workAddress || '');
+    setGender(employee.gender || undefined);
+    setWorkAddressPostalCode(employee.workAddressPostalCode || '');
+    setMaritalStatus(employee.maritalStatus || undefined);
+    setNumberOfChildren(employee.numberOfChildren || 0);
     if (employee.hireDate) {
       const date = employee.hireDate instanceof Timestamp ? employee.hireDate.toDate() : new Date(employee.hireDate);
        if (isValid(date)) {
@@ -163,6 +195,18 @@ export function EditEmployeeForm({ onClose, employee }: EditEmployeeFormProps) {
         workSchedule: workSchedule,
         strictSchedule,
         courtesyMargin: parseInt(courtesyMargin, 10),
+        // Nuevos campos
+        birthDate,
+        nationality,
+        educationLevel,
+        addressMunicipality,
+        addressPostalCode,
+        addressCountry,
+        workAddress,
+        gender,
+        workAddressPostalCode,
+        maritalStatus,
+        numberOfChildren,
       };
 
       if (workModality === 'Mixto') {
@@ -191,51 +235,301 @@ export function EditEmployeeForm({ onClose, employee }: EditEmployeeFormProps) {
   const hoursMatch = totalScheduledHours === parseFloat(weeklyHours);
 
   return (
-    <form onSubmit={handleUpdate} className="space-y-4">
-        <Accordion type="multiple" className="w-full" defaultValue={['item-1']}>
+    <form onSubmit={handleUpdate} className="space-y-4 bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-gray-800 dark:to-gray-900 p-4 rounded-xl">
+        <Accordion type="multiple" className="w-full space-y-4">
             <AccordionItem value="item-1">
-                <AccordionTrigger>Datos Personales de {name}</AccordionTrigger>
+                <AccordionTrigger className="bg-gradient-to-r from-blue-100 to-indigo-100 dark:from-blue-900/30 dark:to-indigo-900/30 p-4 rounded-lg border border-blue-200 dark:border-blue-800">
+                    <div className="flex items-center justify-between w-full pr-2">
+                        <span className="font-semibold text-blue-700 dark:text-blue-300">Datos Personales de {name}</span>
+                    </div>
+                </AccordionTrigger>
                 <AccordionContent className="space-y-4 pt-4">
-                    <div className="space-y-2">
-                        <Label htmlFor="edit-name">Nombre Completo</Label>
-                        <Input id="edit-name" value={name} onChange={(e) => setName(e.target.value)} required />
+                    <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                        <div className="flex items-center gap-2">
+                          <User className="h-4 w-4 text-blue-500" />
+                          <Label htmlFor="edit-name" className="font-semibold text-gray-800 dark:text-gray-200">Nombre Completo</Label>
+                        </div>
+                        <Input
+                          id="edit-name"
+                          value={name}
+                          onChange={(e) => setName(e.target.value)}
+                          required
+                          className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                        />
                     </div>
                     <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                        <Label htmlFor="edit-email">Correo Electrónico</Label>
-                        <Input id="edit-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+                        <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                          <div className="flex items-center gap-2">
+                            <Mail className="h-4 w-4 text-blue-500" />
+                            <Label htmlFor="edit-email" className="font-semibold text-gray-800 dark:text-gray-200">Correo Electrónico</Label>
+                          </div>
+                          <Input
+                            id="edit-email"
+                            type="email"
+                            value={email}
+                            onChange={(e) => setEmail(e.target.value)}
+                            required
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                          />
                         </div>
-                        <div className="space-y-2">
-                        <Label htmlFor="edit-phone">Teléfono</Label>
-                        <Input id="edit-phone" type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />
+
+                        <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                          <div className="flex items-center gap-2">
+                            <Phone className="h-4 w-4 text-blue-500" />
+                            <Label htmlFor="edit-phone" className="font-semibold text-gray-800 dark:text-gray-200">Teléfono</Label>
+                          </div>
+                          <Input
+                            id="edit-phone"
+                            type="tel"
+                            value={phone}
+                            onChange={(e) => setPhone(e.target.value)}
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                          />
                         </div>
                     </div>
-                        <div className="space-y-2">
-                        <Label htmlFor="edit-position">Puesto</Label>
-                        <Input id="edit-position" value={position} onChange={(e) => setPosition(e.target.value)} required />
+                        <div className="grid grid-cols-2 gap-4">
+                          <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                            <div className="flex items-center gap-2">
+                              <Briefcase className="h-4 w-4 text-blue-500" />
+                              <Label htmlFor="edit-position" className="font-semibold text-gray-800 dark:text-gray-200">Puesto</Label>
+                            </div>
+                            <Input
+                              id="edit-position"
+                              value={position}
+                              onChange={(e) => setPosition(e.target.value)}
+                              required
+                              className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                            />
+                          </div>
+
+                          <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                            <div className="flex items-center gap-2">
+                              <GraduationCap className="h-4 w-4 text-blue-500" />
+                              <Label htmlFor="education-level" className="font-semibold text-gray-800 dark:text-gray-200">Nivel Formativo</Label>
+                            </div>
+                            <Input
+                              id="education-level"
+                              value={educationLevel}
+                              onChange={(e) => setEducationLevel(e.target.value)}
+                              className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                            />
+                          </div>
+                        </div>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                          <div className="flex items-center gap-2">
+                            <IdCard className="h-4 w-4 text-blue-500" />
+                            <Label htmlFor="edit-nif" className="font-semibold text-gray-800 dark:text-gray-200">NIF/DNI/NIE</Label>
+                          </div>
+                          <Input
+                            id="edit-nif"
+                            value={nif}
+                            onChange={(e) => setNif(e.target.value)}
+                            required
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                          />
+                        </div>
+
+                        <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                          <div className="flex items-center gap-2">
+                            <Shield className="h-4 w-4 text-blue-500" />
+                            <Label htmlFor="edit-ssn" className="font-semibold text-gray-800 dark:text-gray-200">Nº Seg. Social</Label>
+                          </div>
+                          <Input
+                            id="edit-ssn"
+                            value={socialSecurityNumber}
+                            onChange={(e) => setSocialSecurityNumber(e.target.value)}
+                            required
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                          />
+                        </div>
+                    </div>
+
+                    {/* Nuevos campos - Datos personales adicionales */}
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                          <div className="flex items-center gap-2">
+                            <Flag className="h-4 w-4 text-blue-500" />
+                            <Label htmlFor="nationality" className="font-semibold text-gray-800 dark:text-gray-200">Nacionalidad</Label>
+                          </div>
+                          <Input
+                            id="nationality"
+                            value={nationality}
+                            onChange={(e) => setNationality(e.target.value)}
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                          />
+                        </div>
+
+                        <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                          <div className="flex items-center gap-2">
+                            <Globe className="h-4 w-4 text-blue-500" />
+                            <Label htmlFor="address-country" className="font-semibold text-gray-800 dark:text-gray-200">País Domicilio</Label>
+                          </div>
+                          <Input
+                            id="address-country"
+                            value={addressCountry}
+                            onChange={(e) => setAddressCountry(e.target.value)}
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                          />
+                        </div>
                     </div>
                     <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="edit-nif">NIF</Label>
-                            <Input id="edit-nif" value={nif} onChange={(e) => setNif(e.target.value)} required />
+                        <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                          <div className="flex items-center gap-2">
+                            <Home className="h-4 w-4 text-blue-500" />
+                            <Label htmlFor="address-municipality" className="font-semibold text-gray-800 dark:text-gray-200">Municipio del Domicilio</Label>
+                          </div>
+                          <Input
+                            id="address-municipality"
+                            value={addressMunicipality}
+                            onChange={(e) => setAddressMunicipality(e.target.value)}
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                          />
                         </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="edit-ssn">Nº Seg. Social</Label>
-                            <Input id="edit-ssn" value={socialSecurityNumber} onChange={(e) => setSocialSecurityNumber(e.target.value)} required />
+
+                        <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                          <div className="flex items-center gap-2">
+                            <MapPin className="h-4 w-4 text-blue-500" />
+                            <Label htmlFor="address-postal-code" className="font-semibold text-gray-800 dark:text-gray-200">Código Postal</Label>
+                          </div>
+                          <Input
+                            id="address-postal-code"
+                            value={addressPostalCode}
+                            onChange={(e) => setAddressPostalCode(e.target.value)}
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                          />
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                          <div className="flex items-center gap-2">
+                            <Building className="h-4 w-4 text-blue-500" />
+                            <Label htmlFor="work-address" className="font-semibold text-gray-800 dark:text-gray-200">Dirección Centro de Trabajo</Label>
+                          </div>
+                          <Input
+                            id="work-address"
+                            value={workAddress}
+                            onChange={(e) => setWorkAddress(e.target.value)}
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                          />
+                        </div>
+
+                        <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                          <div className="flex items-center gap-2">
+                            <MapPin className="h-4 w-4 text-blue-500" />
+                            <Label htmlFor="work-address-postal-code" className="font-semibold text-gray-800 dark:text-gray-200">Código Postal Centro de Trabajo</Label>
+                          </div>
+                          <Input
+                            id="work-address-postal-code"
+                            value={workAddressPostalCode}
+                            onChange={(e) => setWorkAddressPostalCode(e.target.value)}
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                          />
+                        </div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                          <div className="flex items-center gap-2">
+                            <CalendarIcon className="h-4 w-4 text-blue-500" />
+                            <Label htmlFor="birth-date" className="font-semibold text-gray-800 dark:text-gray-200">Fecha de Nacimiento</Label>
+                          </div>
+                          <Popover>
+                            <PopoverTrigger asChild>
+                              <Button
+                                variant={"outline"}
+                                className={cn("w-full justify-start text-left font-normal border-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700", !birthDate && "text-muted-foreground")}
+                              >
+                                <CalendarIcon className="mr-2 h-4 w-4" />
+                                {birthDate ? format(birthDate, "PPP", { locale: es }) : <span>Selecciona una fecha</span>}
+                              </Button>
+                            </PopoverTrigger>
+                            <PopoverContent className="w-auto p-0">
+                              <Calendar
+                                mode="single"
+                                selected={birthDate}
+                                onSelect={setBirthDate}
+                                initialFocus
+                                fromYear={1900}
+                                toYear={new Date().getFullYear()}
+                                captionLayout="dropdown-buttons"
+                                locale={es}
+                              />
+                            </PopoverContent>
+                          </Popover>
+                        </div>
+
+                        <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                          <div className="flex items-center gap-2">
+                            <User className="h-4 w-4 text-blue-500" />
+                            <Label htmlFor="gender" className="font-semibold text-gray-800 dark:text-gray-200">Sexo</Label>
+                          </div>
+                          <Select value={gender} onValueChange={(v: any) => setGender(v as 'hombre' | 'mujer' | 'no_definido')}>
+                            <SelectTrigger className="border-gray-300 focus:border-blue-500 focus:ring-blue-500">
+                              <SelectValue placeholder="Selecciona sexo" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="hombre">Hombre</SelectItem>
+                              <SelectItem value="mujer">Mujer</SelectItem>
+                              <SelectItem value="no_definido">No Definido</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                          <div className="flex items-center gap-2">
+                            <User className="h-4 w-4 text-blue-500" />
+                            <Label htmlFor="marital-status" className="font-semibold text-gray-800 dark:text-gray-200">Casado/a</Label>
+                          </div>
+                          <Select value={maritalStatus} onValueChange={(v: any) => setMaritalStatus(v as 'soltero' | 'casado' | 'divorciado' | 'viudo')}>
+                            <SelectTrigger className="border-gray-300 focus:border-blue-500 focus:ring-blue-500">
+                              <SelectValue placeholder="Selecciona estado civil" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="soltero">Soltero/a</SelectItem>
+                              <SelectItem value="casado">Casado/a</SelectItem>
+                              <SelectItem value="divorciado">Divorciado/a</SelectItem>
+                              <SelectItem value="viudo">Viudo/a</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                          <div className="flex items-center gap-2">
+                            <User className="h-4 w-4 text-blue-500" />
+                            <Label htmlFor="number-of-children" className="font-semibold text-gray-800 dark:text-gray-200">Número de Hijos</Label>
+                          </div>
+                          <Input
+                            id="number-of-children"
+                            type="number"
+                            value={numberOfChildren}
+                            onChange={(e) => setNumberOfChildren(parseInt(e.target.value) || 0)}
+                            min="0"
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                          />
                         </div>
                     </div>
                 </AccordionContent>
             </AccordionItem>
             <AccordionItem value="item-2">
-                <AccordionTrigger>Datos del Contrato</AccordionTrigger>
+                <AccordionTrigger className="bg-gradient-to-r from-blue-100 to-indigo-100 dark:from-blue-900/30 dark:to-indigo-900/30 p-4 rounded-lg border border-blue-200 dark:border-blue-800">
+                    <div className="flex items-center justify-between w-full pr-2">
+                        <span className="font-semibold text-blue-700 dark:text-blue-300">Datos del Contrato</span>
+                    </div>
+                </AccordionTrigger>
                 <AccordionContent className="space-y-4 pt-4">
-                    <div className="space-y-2">
-                        <Label htmlFor="hire-date">Fecha de Contratación</Label>
+                    <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                        <div className="flex items-center gap-2">
+                          <CalendarIcon className="h-4 w-4 text-blue-500" />
+                          <Label htmlFor="hire-date" className="font-semibold text-gray-800 dark:text-gray-200">Fecha de Contratación</Label>
+                        </div>
                         <Popover>
                             <PopoverTrigger asChild>
                                 <Button
                                     variant={"outline"}
-                                    className={cn("w-full justify-start text-left font-normal", !hireDate && "text-muted-foreground")}
+                                    className={cn("w-full justify-start text-left font-normal border-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700", !hireDate && "text-muted-foreground")}
                                 >
                                     <CalendarIcon className="mr-2 h-4 w-4" />
                                     {hireDate ? format(hireDate, "PPP", { locale: es }) : <span>Selecciona una fecha</span>}
@@ -280,10 +574,13 @@ export function EditEmployeeForm({ onClose, employee }: EditEmployeeFormProps) {
                         </Popover>
                     </div>
                     <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="edit-contract-type">Tipo de Contrato</Label>
+                        <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                            <div className="flex items-center gap-2">
+                              <Briefcase className="h-4 w-4 text-blue-500" />
+                              <Label htmlFor="edit-contract-type" className="font-semibold text-gray-800 dark:text-gray-200">Tipo de Contrato</Label>
+                            </div>
                             <Select value={contractType} onValueChange={(v) => setContractType(v as any)} required>
-                                <SelectTrigger><SelectValue placeholder="Selecciona un tipo" /></SelectTrigger>
+                                <SelectTrigger className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"><SelectValue placeholder="Selecciona un tipo" /></SelectTrigger>
                                 <SelectContent>
                                 <SelectItem value="Indefinido">Indefinido</SelectItem>
                                 <SelectItem value="Temporal">Temporal</SelectItem>
@@ -292,10 +589,13 @@ export function EditEmployeeForm({ onClose, employee }: EditEmployeeFormProps) {
                                 </SelectContent>
                             </Select>
                         </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="work-modality">Modalidad de Trabajo</Label>
+                        <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                            <div className="flex items-center gap-2">
+                              <User className="h-4 w-4 text-blue-500" />
+                              <Label htmlFor="work-modality" className="font-semibold text-gray-800 dark:text-gray-200">Modalidad de Trabajo</Label>
+                            </div>
                             <Select value={workModality} onValueChange={(v) => setWorkModality(v as any)} required>
-                                <SelectTrigger><SelectValue /></SelectTrigger>
+                                <SelectTrigger className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="Presencial">Presencial</SelectItem>
                                     <SelectItem value="Mixto">Mixto</SelectItem>
@@ -305,33 +605,45 @@ export function EditEmployeeForm({ onClose, employee }: EditEmployeeFormProps) {
                         </div>
                     </div>
                     {workModality === 'Mixto' && (
-                        <div className="p-4 border rounded-md space-y-4">
+                        <div className="p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm space-y-4">
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="space-y-2">
                                     <Label htmlFor="presencial-percentage">Presencial (%)</Label>
                                     <div className="relative">
-                                        <Input id="presencial-percentage" type="number" value={presencialPercentage} onChange={e => handlePresencialPercentageChange(e.target.value)} className="pr-8" />
+                                        <Input id="presencial-percentage" type="number" value={presencialPercentage} onChange={e => handlePresencialPercentageChange(e.target.value)} className="pr-8 border-gray-300 focus:border-blue-500 focus:ring-blue-500" />
                                         <Percent className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                                     </div>
                                 </div>
                                 <div className="space-y-2">
                                     <Label htmlFor="remote-percentage">Teletrabajo (%)</Label>
                                     <div className="relative">
-                                        <Input id="remote-percentage" type="number" value={remotePercentage} onChange={e => handleRemotePercentageChange(e.target.value)} className="pr-8" />
+                                        <Input id="remote-percentage" type="number" value={remotePercentage} onChange={e => handleRemotePercentageChange(e.target.value)} className="pr-8 border-gray-300 focus:border-blue-500 focus:ring-blue-500" />
                                         <Percent className="absolute right-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                                     </div>
                                 </div>
                             </div>
                         </div>
                     )}
-                    <div className="space-y-2">
-                        <Label htmlFor="professionalGroup">Categoría Profesional</Label>
-                        <Input id="professionalGroup" value={professionalGroup} onChange={(e) => setProfessionalGroup(e.target.value)} required />
+                    <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                        <div className="flex items-center gap-2">
+                          <User className="h-4 w-4 text-blue-500" />
+                          <Label htmlFor="professionalGroup" className="font-semibold text-gray-800 dark:text-gray-200">Categoría Profesional</Label>
+                        </div>
+                        <Input
+                          id="professionalGroup"
+                          value={professionalGroup}
+                          onChange={(e) => setProfessionalGroup(e.target.value)}
+                          required
+                          className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                        />
                     </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="payment-frequency">Frecuencia de Pago</Label>
-                            <Select value={paymentFrequency} onValueChange={setPaymentFrequency} required>
-                            <SelectTrigger><SelectValue /></SelectTrigger>
+                    <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                        <div className="flex items-center gap-2">
+                          <User className="h-4 w-4 text-blue-500" />
+                          <Label htmlFor="payment-frequency" className="font-semibold text-gray-800 dark:text-gray-200">Frecuencia de Pago</Label>
+                        </div>
+                        <Select value={paymentFrequency} onValueChange={(value) => setPaymentFrequency(value as "Mensual" | "Diario" | "Semanal" | "Quincenal" | "Personalizar")} required>
+                            <SelectTrigger className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"><SelectValue /></SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="Mensual">Mensual</SelectItem>
                                 <SelectItem value="Diario">Diario</SelectItem>
@@ -341,10 +653,13 @@ export function EditEmployeeForm({ onClose, employee }: EditEmployeeFormProps) {
                             </SelectContent>
                         </Select>
                     </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="convenio">Convenio del Trabajador</Label>
+                    <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                        <div className="flex items-center gap-2">
+                          <User className="h-4 w-4 text-blue-500" />
+                          <Label htmlFor="convenio" className="font-semibold text-gray-800 dark:text-gray-200">Convenio del Trabajador</Label>
+                        </div>
                         <Select value={convenio} onValueChange={(v) => setConvenio(v as Employee['convenio'])} required>
-                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectTrigger className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"><SelectValue /></SelectTrigger>
                             <SelectContent>
                                 <SelectItem value="Personalizado">Personalizado</SelectItem>
                                 <SelectItem value="Según convenio">Según convenio</SelectItem>
@@ -352,10 +667,13 @@ export function EditEmployeeForm({ onClose, employee }: EditEmployeeFormProps) {
                         </Select>
                     </div>
                     <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="salary-type">Tipo de Salario</Label>
+                        <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                            <div className="flex items-center gap-2">
+                              <User className="h-4 w-4 text-blue-500" />
+                              <Label htmlFor="salary-type" className="font-semibold text-gray-800 dark:text-gray-200">Tipo de Salario</Label>
+                            </div>
                             <Select value={salaryType} onValueChange={(v) => setSalaryType(v as Employee['salaryType'])} required>
-                                <SelectTrigger><SelectValue /></SelectTrigger>
+                                <SelectTrigger className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="Bruto Anual">Bruto Anual</SelectItem>
                                     <SelectItem value="Neto Anual">Neto Anual</SelectItem>
@@ -363,33 +681,67 @@ export function EditEmployeeForm({ onClose, employee }: EditEmployeeFormProps) {
                                 </SelectContent>
                             </Select>
                         </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="edit-salary">Salario Anual (€)</Label>
-                            <Input 
-                                id="edit-salary" 
-                                type="number" 
-                                value={grossAnnualSalary} 
-                                onChange={(e) => setGrossAnnualSalary(e.target.value)} 
+                        <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                            <div className="flex items-center gap-2">
+                              <User className="h-4 w-4 text-blue-500" />
+                              <Label htmlFor="edit-salary" className="font-semibold text-gray-800 dark:text-gray-200">Salario Anual (€)</Label>
+                            </div>
+                            <Input
+                                id="edit-salary"
+                                type="number"
+                                value={grossAnnualSalary}
+                                onChange={(e) => setGrossAnnualSalary(e.target.value)}
                                 required={salaryType !== 'Según Convenio'}
                                 disabled={salaryType === 'Según Convenio'}
+                                className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
                             />
                         </div>
                     </div>
                     <div className="grid grid-cols-2 gap-4">
-                        <div className="space-y-2">
-                            <Label htmlFor="edit-weekly-hours">Horas Semanales</Label>
-                            <Input id="edit-weekly-hours" type="number" value={weeklyHours} onChange={(e) => setWeeklyHours(e.target.value)} required />
+                        <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                            <div className="flex items-center gap-2">
+                              <User className="h-4 w-4 text-blue-500" />
+                              <Label htmlFor="edit-weekly-hours" className="font-semibold text-gray-800 dark:text-gray-200">Horas Semanales</Label>
+                            </div>
+                            <Input
+                                id="edit-weekly-hours"
+                                type="number"
+                                value={weeklyHours}
+                                onChange={(e) => setWeeklyHours(e.target.value)}
+                                required
+                                className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                            />
                         </div>
-                        <div className="space-y-2">
-                            <Label htmlFor="edit-annual-hours">Jornada Anual (horas)</Label>
-                            <Input id="edit-annual-hours" type="number" value={annualHours} onChange={(e) => setAnnualHours(e.target.value)} required />
+                        <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                            <div className="flex items-center gap-2">
+                              <User className="h-4 w-4 text-blue-500" />
+                              <Label htmlFor="edit-annual-hours" className="font-semibold text-gray-800 dark:text-gray-200">Jornada Anual (horas)</Label>
+                            </div>
+                            <Input
+                                id="edit-annual-hours"
+                                type="number"
+                                value={annualHours}
+                                onChange={(e) => setAnnualHours(e.target.value)}
+                                required
+                                className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                            />
                         </div>
                     </div>
-                    <div className="space-y-2">
-                        <Label htmlFor="vacation-days">Días de Vacaciones Anuales laborables</Label>
-                        <Input id="vacation-days" type="number" value={vacationDays} onChange={(e) => setVacationDays(e.target.value)} required />
+                    <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                        <div className="flex items-center gap-2">
+                          <User className="h-4 w-4 text-blue-500" />
+                          <Label htmlFor="vacation-days" className="font-semibold text-gray-800 dark:text-gray-200">Días de Vacaciones Anuales laborables</Label>
+                        </div>
+                        <Input
+                          id="vacation-days"
+                          type="number"
+                          value={vacationDays}
+                          onChange={(e) => setVacationDays(e.target.value)}
+                          required
+                          className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                        />
                     </div>
-                    <div className="space-y-4 pt-2">
+                    <div className="space-y-4 pt-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
                         <div className="flex items-center space-x-2">
                             <Checkbox id="edit-prorated-pays" checked={proratedExtraPays} onCheckedChange={(checked) => setProratedExtraPays(checked as boolean)} />
                             <Label htmlFor="edit-prorated-pays" className="text-sm font-normal">Prorratear pagas extra</Label>
@@ -397,7 +749,7 @@ export function EditEmployeeForm({ onClose, employee }: EditEmployeeFormProps) {
                         <div className="space-y-2">
                             <Label htmlFor="extra-pays-config">Configuración de Pagas Extra</Label>
                             <Select value={extraPaysConfig} onValueChange={(v) => setExtraPaysConfig(v as any)}>
-                                <SelectTrigger id="extra-pays-config">
+                                <SelectTrigger id="extra-pays-config" className="border-gray-300 focus:border-blue-500 focus:ring-blue-500">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -410,9 +762,9 @@ export function EditEmployeeForm({ onClose, employee }: EditEmployeeFormProps) {
                 </AccordionContent>
             </AccordionItem>
             <AccordionItem value="item-3">
-                <AccordionTrigger>
+                <AccordionTrigger className="bg-gradient-to-r from-blue-100 to-indigo-100 dark:from-blue-900/30 dark:to-indigo-900/30 p-4 rounded-lg border border-blue-200 dark:border-blue-800">
                     <div className="flex items-center justify-between w-full pr-2">
-                        <span>Horario Semanal de Trabajo</span>
+                        <span className="font-semibold text-blue-700 dark:text-blue-300">Horario Semanal de Trabajo</span>
                         {!hoursMatch && (
                             <div className="flex items-center gap-2 text-yellow-600 dark:text-yellow-400 text-xs">
                                 <AlertTriangle className="h-4 w-4"/>
@@ -421,41 +773,58 @@ export function EditEmployeeForm({ onClose, employee }: EditEmployeeFormProps) {
                         )}
                     </div>
                 </AccordionTrigger>
-                <AccordionContent className="pt-4 space-y-4">
-                     <div className="p-3 bg-muted rounded-md flex justify-between items-center text-sm">
-                        <span className="font-semibold">Horas contratadas:</span>
-                        <span className="font-bold">{weeklyHours}h / semana</span>
-                        <span className="font-semibold">Horas planificadas:</span>
-                        <span className={cn("font-bold", hoursMatch ? "text-green-600" : "text-destructive")}>
-                            {totalScheduledHours.toFixed(2)}h / semana
-                        </span>
+                <AccordionContent className="pt-4 space-y-4 bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 p-4 rounded-b-lg">
+                    <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                        <div className="flex items-center gap-2">
+                          <CalendarIcon className="h-4 w-4 text-blue-500" />
+                          <Label className="font-semibold text-gray-800 dark:text-gray-200">Horas contratadas vs planificadas</Label>
+                        </div>
+                        <div className="p-4 bg-gradient-to-r from-blue-100 to-indigo-100 dark:from-blue-900/50 dark:to-indigo-900/50 rounded-xl flex justify-between items-center text-sm border border-blue-200 dark:border-blue-800 shadow-sm">
+                            <span className="font-semibold text-blue-700 dark:text-blue-300">Horas contratadas:</span>
+                            <span className="font-bold text-blue-800 dark:text-blue-200">{weeklyHours}h / semana</span>
+                            <span className="font-semibold text-blue-700 dark:text-blue-300">Horas planificadas:</span>
+                            <span className={cn("font-bold", hoursMatch ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400")}>
+                                {totalScheduledHours.toFixed(2)}h / semana
+                            </span>
+                        </div>
                     </div>
-                    <WorkScheduleForm initialSchedule={workSchedule} onChange={setWorkSchedule} />
-                    <Separator className="my-4"/>
-                    <div className="space-y-4">
-                         <div className="flex items-center justify-between rounded-lg border p-4">
-                            <div className="space-y-0.5">
-                                <Label htmlFor="strict-schedule" className="font-medium">
+                    <div className="p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                        <WorkScheduleForm initialSchedule={workSchedule} onChange={setWorkSchedule} />
+                    </div>
+                    <Separator className="my-4 bg-blue-200 dark:bg-blue-800"/>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                            <div className="flex items-center gap-2">
+                                <User className="h-4 w-4 text-blue-500" />
+                                <Label htmlFor="strict-schedule" className="font-semibold text-gray-800 dark:text-gray-200">
                                     Ser estricto con el horario en fichajes
                                 </Label>
-                                <p className="text-xs text-muted-foreground">
-                                    Alertar sobre fichajes fuera de horario y registrar la incidencia.
-                                </p>
                             </div>
-                            <Switch
-                                id="strict-schedule"
-                                checked={strictSchedule}
-                                onCheckedChange={setStrictSchedule}
-                            />
+                            <div className="flex items-center justify-between rounded-lg border p-4">
+                                <div className="space-y-0.5">
+                                    <p className="text-xs text-gray-600 dark:text-gray-400">
+                                        Alertar sobre fichajes fuera de horario y registrar la incidencia.
+                                    </p>
+                                </div>
+                                <Switch
+                                    id="strict-schedule"
+                                    checked={strictSchedule}
+                                    onCheckedChange={setStrictSchedule}
+                                />
+                            </div>
                         </div>
-                        <div className="space-y-2 rounded-lg border p-4">
-                             <Label htmlFor="courtesy-margin">Margen de cortesía (minutos)</Label>
-                             <Input 
-                                id="courtesy-margin" 
+                        <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                            <div className="flex items-center gap-2">
+                                <User className="h-4 w-4 text-blue-500" />
+                                <Label htmlFor="courtesy-margin" className="font-semibold text-gray-800 dark:text-gray-200">Margen de cortesía (minutos)</Label>
+                            </div>
+                            <Input
+                                id="courtesy-margin"
                                 type="number"
                                 value={courtesyMargin}
                                 onChange={(e) => setCourtesyMargin(e.target.value)}
                                 disabled={!strictSchedule}
+                                className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
                             />
                         </div>
                     </div>

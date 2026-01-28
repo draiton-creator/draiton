@@ -25,6 +25,14 @@ export async function createEmployee(formData: FormData) {
       extraPaysConfig: formData.get('extraPaysConfig') as string,
       salaryType: formData.get('salaryType') as string,
       convenio: formData.get('convenio') as string,
+      // Nuevos campos
+      birthDate: formData.get('birthDate') ? new Date(formData.get('birthDate') as string) : undefined,
+      nationality: (formData.get('nationality') as string) || undefined,
+      educationLevel: (formData.get('educationLevel') as string) || undefined,
+      addressMunicipality: (formData.get('addressMunicipality') as string) || undefined,
+      addressPostalCode: (formData.get('addressPostalCode') as string) || undefined,
+      addressCountry: (formData.get('addressCountry') as string) || undefined,
+      workAddress: (formData.get('workAddress') as string) || undefined,
     };
 
     const result = await createEmployeeUserServer(employeeData);
