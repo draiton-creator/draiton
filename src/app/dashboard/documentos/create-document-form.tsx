@@ -131,7 +131,8 @@ export function CreateDocumentForm({ onClose, documentType, initialData, documen
     if (initialData) return;
 
     // Obtener todas las series para este tipo de documento
-    const allSeries = user?.company?.invoiceSeries?.[docType] || [];
+    const rawSeries = user?.company?.invoiceSeries?.[docType];
+    const allSeries = Array.isArray(rawSeries) ? rawSeries : [];
 
     // Encontrar la serie por defecto o tomar la primera si existe
     const defaultSeries = allSeries.find((series: any) => series.isDefault) || allSeries[0];
@@ -189,7 +190,8 @@ export function CreateDocumentForm({ onClose, documentType, initialData, documen
 
   // Añadir efecto para actualizar las series disponibles
   useEffect(() => {
-    const allSeries = user?.company?.invoiceSeries?.[docType] || [];
+    const rawSeries = user?.company?.invoiceSeries?.[docType];
+    const allSeries = Array.isArray(rawSeries) ? rawSeries : [];
     setAvailableSeries(allSeries);
 
     // Si solo hay una serie, usarla automáticamente sin mostrar selector
@@ -209,7 +211,8 @@ export function CreateDocumentForm({ onClose, documentType, initialData, documen
     setSelectedSeriesId(seriesId);
 
     // Actualizar el número de documento según la serie seleccionada
-    const allSeries = user?.company?.invoiceSeries?.[docType] || [];
+    const rawSeries = user?.company?.invoiceSeries?.[docType];
+    const allSeries = Array.isArray(rawSeries) ? rawSeries : [];
     const selectedSeries = allSeries.find((series: any) => series.id === seriesId);
 
     if (selectedSeries) {
@@ -666,10 +669,10 @@ export function CreateDocumentForm({ onClose, documentType, initialData, documen
                 <SelectValue placeholder="Seleccionar tipo de documento" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="factura">Factura</SelectItem>
-                <SelectItem value="presupuesto">Presupuesto</SelectItem>
-                <SelectItem value="nota-credito">Nota de Crédito</SelectItem>
-                <SelectItem value="recurrente">Factura Recurrente</SelectItem>
+                <SelectItem key="invoice" value="factura">Factura</SelectItem>
+                <SelectItem key="budget" value="presupuesto">Presupuesto</SelectItem>
+                <SelectItem key="credit-note" value="nota-credito">Nota de Crédito</SelectItem>
+                <SelectItem key="recurring" value="recurrente">Factura Recurrente</SelectItem>
               </SelectContent>
             </Select>
 
@@ -1016,14 +1019,14 @@ export function CreateDocumentForm({ onClose, documentType, initialData, documen
                     <SelectValue placeholder="Estado" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="Borrador">Borrador</SelectItem>
-                    <SelectItem value="Emitido">Emitido</SelectItem>
-                    <SelectItem value="Enviado">Enviado</SelectItem>
-                    <SelectItem value="Pagado">Pagado</SelectItem>
-                    <SelectItem value="Vencido">Vencido</SelectItem>
-                    <SelectItem value="Impagada">Impagada</SelectItem>
-                    <SelectItem value="Aceptado">Aceptado</SelectItem>
-                    <SelectItem value="Rechazado">Rechazado</SelectItem>
+                    <SelectItem key="draft" value="Borrador">Borrador</SelectItem>
+                    <SelectItem key="issued" value="Emitido">Emitido</SelectItem>
+                    <SelectItem key="sent" value="Enviado">Enviado</SelectItem>
+                    <SelectItem key="paid" value="Pagado">Pagado</SelectItem>
+                    <SelectItem key="overdue" value="Vencido">Vencido</SelectItem>
+                    <SelectItem key="unpaid" value="Impagada">Impagada</SelectItem>
+                    <SelectItem key="accepted" value="Aceptado">Aceptado</SelectItem>
+                    <SelectItem key="rejected" value="Rechazado">Rechazado</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

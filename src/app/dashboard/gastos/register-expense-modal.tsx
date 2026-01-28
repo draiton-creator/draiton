@@ -26,12 +26,27 @@ import { useToast } from '@/hooks/use-toast';
 import { type ExtractReceiptDataOutput } from '@/ai/flows/extract-receipt-data';
 import { scanReceiptAction } from './actions';
 import { AuthContext } from '@/context/auth-context';
-import { collection, addDoc, serverTimestamp, query, where, getDocs } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, query, where, getDocs, type FieldValue } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { checkForExpenseDuplicates } from '@/lib/expense-duplicate-checker';
 import { processCsvExpensesAction, processPdfExpensesAction } from '@/lib/firebase/expense-actions';
 import { detectDuplicateExpenses } from '@/lib/smart-expense-processor';
+
+// Definir el tipo Expense para que coincida con el tipo en page.tsx
+export type Expense = {
+  id: string;
+  ownerId: string;
+  fecha: Date;
+  categoria: string;
+  proveedor: string;
+  descripcion: string;
+  importe: number;
+  metodoPago: string;
+  fechaCreacion: Date;
+  impuestos?: number; // Campo opcional para impuestos (IVA)
+  numeroFactura?: string; // Campo opcional para el número de factura del gasto
+};
 
 
 interface RegisterExpenseModalProps {
@@ -144,7 +159,7 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
       setDescripcion(initialData.description || '');
       setImporte(initialData.totalAmount?.toString() || '');
       // Establecer número de factura si está disponible en los datos iniciales
-      setNumeroFactura(initialData.invoiceNumber || ''); // Suponiendo que el modelo de IA podría extraer esto
+      setNumeroFactura((initialData as any).invoiceNumber || ''); // Suponiendo que el modelo de IA podría extraer esto
 
       // Establecer impuestos si está disponible en los datos iniciales
       if (initialData.taxAmount !== undefined) {
@@ -249,7 +264,8 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
             }
         }
 
-        const expenseData = {
+        // Definir el objeto de datos del gasto con todas las propiedades posibles
+        const expenseData: any = {
             ownerId: user.uid,
             fecha: date,
             categoria: category,
@@ -606,12 +622,22 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && handleClose()}>
-      <DialogContent className="sm:max-w-md max-h-[90vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle>Registrar/Importar Gastos</DialogTitle>
-           <DialogDescription>
-            Añade un gasto manualmente, escanéalo con IA o importa múltiples gastos desde un CSV.
-          </DialogDescription>
+      <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-gray-800 dark:to-gray-900">
+        <div className="absolute top-0 left-0 right-0 h-1 bg-gradient-to-r from-blue-500 to-purple-500"></div>
+        <DialogHeader className="pb-4 border-b border-gray-200 dark:border-gray-700">
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-lg">
+              <Terminal className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+            </div>
+            <div>
+              <DialogTitle className="text-2xl font-bold text-gray-900 dark:text-white">
+                Registrar/Importar Gastos
+              </DialogTitle>
+              <DialogDescription className="text-gray-600 dark:text-gray-400 mt-1">
+                Añade un gasto manualmente, escanéalo con IA o importa múltiples gastos desde un CSV.
+              </DialogDescription>
+            </div>
+          </div>
         </DialogHeader>
 
         <Tabs value={view} onValueChange={(v) => setView(v as any)} className="w-full">
@@ -620,7 +646,7 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
                 <TabsTrigger value="camera">Escanear Ticket</TabsTrigger>
                 <TabsTrigger value="multi-upload">Importar Archivo</TabsTrigger>
             </TabsList>
-            <TabsContent value="form" className="pt-4 space-y-4 max-h-[60vh] overflow-y-auto pr-2">
+            <TabsContent value="form" className="pt-4 space-y-4 max-h-[60vh] overflow-y-auto -mr-6 pr-6">
                 {scanError && (
                     <Alert variant="destructive">
                         <Terminal className="h-4 w-4" />
@@ -628,14 +654,20 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
                         <AlertDescription>{scanError}</AlertDescription>
                     </Alert>
                 )}
-                
-                <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="date" className="text-right">Fecha *</Label>
+
+                <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                    <div className="flex items-center gap-2">
+                        <CalendarIcon className="h-4 w-4 text-blue-500" />
+                        <Label htmlFor="date" className="font-semibold text-gray-800 dark:text-gray-200">Fecha *</Label>
+                    </div>
                     <Popover>
                         <PopoverTrigger asChild>
-                            <Button variant={"outline"} className={cn("w-full col-span-3 justify-start text-left font-normal", !date && "text-muted-foreground")}>
+                            <Button
+                                variant={"outline"}
+                                className={cn("w-full justify-start text-left font-normal border-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700", !date && "text-muted-foreground")}
+                            >
                                 <CalendarIcon className="mr-2 h-4 w-4" />
-                                {date ? format(date, "PPP", {locale: es}) : <span>Elige una fecha</span>}
+                                {date ? format(date, "PPP", { locale: es }) : <span>Elige una fecha</span>}
                             </Button>
                         </PopoverTrigger>
                         <PopoverContent className="w-auto p-0">
@@ -644,6 +676,10 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
                               selected={date}
                               onSelect={setDate}
                               initialFocus
+                              fromYear={2020}
+                              toYear={new Date().getFullYear() + 1}
+                              captionLayout="dropdown-buttons"
+                              locale={es}
                               // Añadir estilos personalizados para mejorar la presentación
                               classNames={{
                                 months: "flex flex-col sm:flex-row space-y-4 sm:space-x-4 sm:space-y-0",
@@ -672,63 +708,128 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
                         </PopoverContent>
                     </Popover>
                 </div>
-                
-                <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="category" className="text-right">Categoría *</Label>
-                    <Select value={category} onValueChange={setCategory}>
-                        <SelectTrigger className="col-span-3">
-                            <SelectValue placeholder="Selecciona una categoría" />
-                        </SelectTrigger>
-                        <SelectContent>
-                            <SelectItem value="Software">Software</SelectItem>
-                            <SelectItem value="Oficina">Oficina</SelectItem>
-                            <SelectItem value="Marketing">Marketing</SelectItem>
-                            <SelectItem value="Viajes">Viajes</SelectItem>
-                            <SelectItem value="Suministros">Suministros</SelectItem>
-                            <SelectItem value="Otros">Otros</SelectItem>
-                        </SelectContent>
-                    </Select>
-                </div>
-                
-                <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="proveedor" className="text-right">Proveedor *</Label>
-                    <Input id="proveedor" placeholder="Ej: Amazon, Ferretería Paco" className="col-span-3" value={proveedor} onChange={(e) => setProveedor(e.target.value)} />
+
+                <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                        <div className="flex items-center gap-2">
+                            <ScanLine className="h-4 w-4 text-blue-500" />
+                            <Label htmlFor="category" className="font-semibold text-gray-800 dark:text-gray-200">Categoría *</Label>
+                        </div>
+                        <Select value={category} onValueChange={setCategory}>
+                            <SelectTrigger>
+                                <SelectValue placeholder="Selecciona una categoría" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="Software">Software</SelectItem>
+                                <SelectItem value="Oficina">Oficina</SelectItem>
+                                <SelectItem value="Marketing">Marketing</SelectItem>
+                                <SelectItem value="Viajes">Viajes</SelectItem>
+                                <SelectItem value="Suministros">Suministros</SelectItem>
+                                <SelectItem value="Otros">Otros</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                        <div className="flex items-center gap-2">
+                            <Terminal className="h-4 w-4 text-blue-500" />
+                            <Label htmlFor="proveedor" className="font-semibold text-gray-800 dark:text-gray-200">Proveedor *</Label>
+                        </div>
+                        <Input
+                            id="proveedor"
+                            placeholder="Ej: Amazon, Ferretería Paco"
+                            value={proveedor}
+                            onChange={(e) => setProveedor(e.target.value)}
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                        />
+                    </div>
                 </div>
 
-                <div className="grid grid-cols-4 items-start gap-4">
-                    <Label htmlFor="descripcion" className="text-right pt-2">Descripción</Label>
-                    <Textarea id="descripcion" placeholder="Detalles del gasto..." className="col-span-3" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} />
-                </div>
-
-                <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="numero-factura" className="text-right">Número de Factura</Label>
-                    <Input
-                        id="numero-factura"
-                        className="col-span-3"
-                        value={numeroFactura}
-                        onChange={(e) => setNumeroFactura(e.target.value)}
-                        placeholder="Número de factura del proveedor (opcional)"
+                <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                    <div className="flex items-center gap-2">
+                        <Terminal className="h-4 w-4 text-blue-500" />
+                        <Label htmlFor="descripcion" className="font-semibold text-gray-800 dark:text-gray-200">Descripción</Label>
+                    </div>
+                    <Textarea
+                        id="descripcion"
+                        placeholder="Detalles del gasto..."
+                        value={descripcion}
+                        onChange={(e) => setDescripcion(e.target.value)}
+                        className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
                     />
                 </div>
 
-                <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="importe" className="text-right">Importe (€) *</Label>
-                    <Input id="importe" type="number" placeholder="Ej: 75.50" className="col-span-3" value={importe} onChange={(e) => setImporte(e.target.value)} />
+                <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                        <div className="flex items-center gap-2">
+                            <FileSpreadsheet className="h-4 w-4 text-blue-500" />
+                            <Label htmlFor="numero-factura" className="font-semibold text-gray-800 dark:text-gray-200">Número de Factura</Label>
+                        </div>
+                        <Input
+                            id="numero-factura"
+                            value={numeroFactura}
+                            onChange={(e) => setNumeroFactura(e.target.value)}
+                            placeholder="Número de factura del proveedor (opcional)"
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                        />
+                    </div>
+
+                    <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                        <div className="flex items-center gap-2">
+                            <Terminal className="h-4 w-4 text-blue-500" />
+                            <Label htmlFor="importe" className="font-semibold text-gray-800 dark:text-gray-200">Importe (€) *</Label>
+                        </div>
+                        <Input
+                            id="importe"
+                            type="number"
+                            placeholder="Ej: 75.50"
+                            value={importe}
+                            onChange={(e) => setImporte(e.target.value)}
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                        />
+                    </div>
                 </div>
 
-                <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="porcentaje-iva" className="text-right">IVA (%)</Label>
-                    <Input id="porcentaje-iva" type="number" placeholder="Ej: 21" className="col-span-3" value={porcentajeIva} onChange={handlePorcentajeIvaChange} />
-                </div>
-                <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="impuestos" className="text-right">Impuestos (€)</Label>
-                    <Input id="impuestos" type="number" placeholder="Ej: 21.00 (21%)" className="col-span-3" value={impuestos} onChange={handleImpuestosChange} readOnly />
+                <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                        <div className="flex items-center gap-2">
+                            <Terminal className="h-4 w-4 text-blue-500" />
+                            <Label htmlFor="porcentaje-iva" className="font-semibold text-gray-800 dark:text-gray-200">IVA (%)</Label>
+                        </div>
+                        <Input
+                            id="porcentaje-iva"
+                            type="number"
+                            placeholder="Ej: 21"
+                            value={porcentajeIva}
+                            onChange={handlePorcentajeIvaChange}
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                        />
+                    </div>
+
+                    <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                        <div className="flex items-center gap-2">
+                            <Terminal className="h-4 w-4 text-blue-500" />
+                            <Label htmlFor="impuestos" className="font-semibold text-gray-800 dark:text-gray-200">Impuestos (€)</Label>
+                        </div>
+                        <Input
+                            id="impuestos"
+                            type="number"
+                            placeholder="Ej: 21.00 (21%)"
+                            value={impuestos}
+                            onChange={handleImpuestosChange}
+                            readOnly
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500 bg-gray-50 dark:bg-gray-700"
+                        />
+                    </div>
                 </div>
 
-                <div className="grid grid-cols-4 items-center gap-4">
-                    <Label htmlFor="metodo-pago" className="text-right">Método Pago *</Label>
+                <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                    <div className="flex items-center gap-2">
+                        <Terminal className="h-4 w-4 text-blue-500" />
+                        <Label htmlFor="metodo-pago" className="font-semibold text-gray-800 dark:text-gray-200">Método Pago *</Label>
+                    </div>
                     <Select value={metodoPago} onValueChange={setMetodoPago}>
-                        <SelectTrigger className="col-span-3">
+                        <SelectTrigger>
                             <SelectValue placeholder="Selecciona un método" />
                         </SelectTrigger>
                         <SelectContent>
@@ -741,7 +842,9 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
                     </Select>
                 </div>
                  <DialogFooter className="pt-4">
-                    <Button variant="outline" onClick={handleClose} disabled={isSaving}>Cancelar</Button>
+                    <Button type="button" variant="outline" onClick={handleClose} disabled={isSaving}>
+                        Cancelar
+                    </Button>
                     <Button onClick={handleRegister} disabled={isSaving}>
                         {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                         {isSaving ? 'Guardando...' : 'Registrar Gasto'}
@@ -749,59 +852,68 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
                 </DialogFooter>
             </TabsContent>
             <TabsContent value="camera" className="pt-4 space-y-4">
-                <div className="relative aspect-video bg-muted rounded-md flex items-center justify-center overflow-hidden">
-                    <video ref={videoRef} className={cn("w-full h-full object-cover", hasCameraPermission === null || hasCameraPermission === false ? 'hidden' : 'block')} autoPlay muted playsInline />
-                    <canvas ref={canvasRef} className="hidden" />
-                    {hasCameraPermission === false && (
-                        <div className="absolute flex flex-col items-center text-muted-foreground p-4 text-center">
-                            <VideoOff className="h-12 w-12" />
-                            <p className="mt-2 text-sm">Cámara no disponible.</p>
-                             <p className="text-xs mt-1">Asegúrate de haber concedido permisos en tu navegador.</p>
-                        </div>
-                    )}
-                     {hasCameraPermission === null && (
-                        <div className="absolute flex flex-col items-center text-muted-foreground">
-                            <Loader2 className="h-8 w-8 animate-spin" />
-                            <p className="mt-2 text-sm">Accediendo a la cámara...</p>
-                        </div>
-                    )}
-                </div>
-                <Button className="w-full" disabled={!hasCameraPermission || isScanning} onClick={handleCaptureAndScan}>
-                    {isScanning ? (
-                        <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Escaneando...</>
-                    ) : (
-                        <><ScanLine className="mr-2 h-4 w-4" /> Capturar y escanear</>
-                    )}
-                </Button>
-            </TabsContent>
-             <TabsContent value="multi-upload" className="pt-4 space-y-4">
-                <div className="space-y-2">
-                <Label htmlFor="multi-file-upload">Seleccionar Archivo (CSV, PDF)</Label>
-                <Input
-                    id="multi-file-upload"
-                    type="file"
-                    onChange={handleMultiFileChange}
-                    accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel, application/pdf"
-                    className="file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
-                />
-                </div>
-                {isUploadingMulti && (
-                    <div className="space-y-2">
-                        <div className="w-full bg-gray-200 rounded-full h-2.5">
-                            <div
-                                className="bg-blue-600 h-2.5 rounded-full transition-all duration-300 ease-in-out"
-                                style={{ width: `${uploadProgress}%` }}
-                            ></div>
-                        </div>
-                        {uploadStatus && (
-                            <p className="text-sm text-muted-foreground text-center">{uploadStatus}</p>
+                <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                    <div className="flex items-center gap-2">
+                        <VideoOff className="h-4 w-4 text-blue-500" />
+                        <Label className="font-semibold text-gray-800 dark:text-gray-200">Cámara</Label>
+                    </div>
+                    <div className="relative aspect-video bg-muted rounded-md flex items-center justify-center overflow-hidden">
+                        <video ref={videoRef} className={cn("w-full h-full object-cover", hasCameraPermission === null || hasCameraPermission === false ? 'hidden' : 'block')} autoPlay muted playsInline />
+                        <canvas ref={canvasRef} className="hidden" />
+                        {hasCameraPermission === false && (
+                            <div className="absolute flex flex-col items-center text-muted-foreground p-4 text-center">
+                                <VideoOff className="h-12 w-12" />
+                                <p className="mt-2 text-sm">Cámara no disponible.</p>
+                                 <p className="text-xs mt-1">Asegúrate de haber concedido permisos en tu navegador.</p>
+                            </div>
+                        )}
+                         {hasCameraPermission === null && (
+                            <div className="absolute flex flex-col items-center text-muted-foreground">
+                                <Loader2 className="h-8 w-8 animate-spin" />
+                                <p className="mt-2 text-sm">Accediendo a la cámara...</p>
+                            </div>
                         )}
                     </div>
-                )}
-                <Button onClick={handleMultiImport} className="w-full" disabled={!multiFile || isUploadingMulti}>
-                {isUploadingMulti ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileSpreadsheet className="mr-2 h-4 w-4" />}
-                {isUploadingMulti ? 'Procesando...' : `Iniciar Importación`}
-                </Button>
+                    <Button className="w-full" disabled={!hasCameraPermission || isScanning} onClick={handleCaptureAndScan}>
+                        {isScanning ? (
+                            <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Escaneando...</>
+                        ) : (
+                            <><ScanLine className="mr-2 h-4 w-4" /> Capturar y escanear</>
+                        )}
+                    </Button>
+                </div>
+            </TabsContent>
+             <TabsContent value="multi-upload" className="pt-4 space-y-4">
+                <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                    <div className="flex items-center gap-2">
+                        <FileSpreadsheet className="h-4 w-4 text-blue-500" />
+                        <Label htmlFor="multi-file-upload" className="font-semibold text-gray-800 dark:text-gray-200">Importar Archivo (CSV, PDF)</Label>
+                    </div>
+                    <Input
+                        id="multi-file-upload"
+                        type="file"
+                        onChange={handleMultiFileChange}
+                        accept=".csv, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel, application/pdf"
+                        className="file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-primary/10 file:text-primary hover:file:bg-primary/20 border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                    />
+                    {isUploadingMulti && (
+                        <div className="space-y-2 pt-2">
+                            <div className="w-full bg-gray-200 rounded-full h-2.5">
+                                <div
+                                    className="bg-blue-600 h-2.5 rounded-full transition-all duration-300 ease-in-out"
+                                    style={{ width: `${uploadProgress}%` }}
+                                ></div>
+                            </div>
+                            {uploadStatus && (
+                                <p className="text-sm text-muted-foreground text-center">{uploadStatus}</p>
+                            )}
+                        </div>
+                    )}
+                    <Button onClick={handleMultiImport} className="w-full mt-2" disabled={!multiFile || isUploadingMulti}>
+                    {isUploadingMulti ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <FileSpreadsheet className="mr-2 h-4 w-4" />}
+                    {isUploadingMulti ? 'Procesando...' : `Iniciar Importación`}
+                    </Button>
+                </div>
                  <DialogFooter className="pt-4">
                     <Button variant="outline" onClick={handleClose}>Cerrar</Button>
                 </DialogFooter>
