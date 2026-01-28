@@ -23,7 +23,10 @@ export function findDuplicateInvoices(newInvoice: Partial<Document>, existingInv
     const sameAmount = amountDiff < tolerance;
     
     // Comparar fecha (mismo día)
-    const sameDate = existingInvoice.fechaEmision.toDateString() === newInvoice.fechaEmision?.toDateString();
+    // Convertir a objeto Date si es necesario
+    const existingDate = existingInvoice.fechaEmision instanceof Date ? existingInvoice.fechaEmision : new Date(existingInvoice.fechaEmision);
+    const newDate = newInvoice.fechaEmision instanceof Date ? newInvoice.fechaEmision : new Date(newInvoice.fechaEmision);
+    const sameDate = existingDate.toDateString() === newDate.toDateString();
     
     // Comparar número de factura (si existe)
     const sameNumber = !newInvoice.numero || 
