@@ -121,22 +121,80 @@ service cloud.firestore {
 
       // Lectura + Admin
       allow read: if request.auth != null && (
-         resource.data.ownerId == request.auth.uid || 
-         resource.data.companyOwnerId == request.auth.uid || 
+         resource.data.ownerId == request.auth.uid ||
+         resource.data.companyOwnerId == request.auth.uid ||
          request.auth.uid == employeeId ||
          isAdmin()
       );
 
-      allow update, delete: if request.auth != null && (
-         resource.data.ownerId == request.auth.uid || 
+      // Actualización: Dueño de la empresa, admin, O el propio empleado para ciertos campos
+      allow update: if request.auth != null && (
+         resource.data.ownerId == request.auth.uid ||
+         resource.data.companyOwnerId == request.auth.uid ||
+         isAdmin() ||
+         // Permitir al empleado actualizar ciertos campos de su propio perfil
+         (request.auth.uid == employeeId &&
+          // Verificar que todos los campos que se están actualizando estén en la lista permitida
+          request.writeFields.hasOnly([
+            'phone',
+            'educationLevel',
+            'nationality',
+            'addressCountry',
+            'addressMunicipality',
+            'addressPostalCode',
+            'workAddress',
+            'birthDate',
+            'gender',
+            'numberOfChildren',
+            'socialSecurityNumber', // Número de la Seguridad Social
+            'nif', // NIF
+            'updatedAt' // Permitir actualización de timestamps
+          ]))
+      );
+
+      allow delete: if request.auth != null && (
+         resource.data.ownerId == request.auth.uid ||
          resource.data.companyOwnerId == request.auth.uid ||
          isAdmin()
       );
 
       allow list: if request.auth != null && (
-         request.query.where.ownerId == request.auth.uid || 
+         request.query.where.ownerId == request.auth.uid ||
          request.query.where.companyOwnerId == request.auth.uid ||
          isAdmin()
+      );
+    }
+
+    // --- Users (Empresas) ---
+    match /users/{userId} {
+      // 1. Registro normal: El usuario se crea a sí mismo
+      allow create: if request.auth != null &&
+                    request.resource.data.uid == request.auth.uid &&
+                    !request.resource.data.keys().hasAny(['companyOwnerId']);
+
+      // 2. Creación de empleado: Una empresa crea el perfil
+      // (Optimizada para evitar errores si falta el campo uid dentro del objeto)
+      allow create: if request.auth != null &&
+                    request.resource.data.companyOwnerId == request.auth.uid;
+
+      // Lectura: El propio usuario, su jefe, empleados de la empresa o el ADMIN
+      allow read: if request.auth != null && (
+          request.auth.uid == userId ||
+          resource.data.companyOwnerId == request.auth.uid ||
+          isAdmin()
+      );
+
+      // Edición/Borrado: El propio usuario o el ADMIN (para cambiar roles/bloquear)
+      allow update, delete: if request.auth != null && (
+          request.auth.uid == userId ||
+          isAdmin()
+      );
+
+      // Listado: Propio usuario, empleados de empresa, o ADMIN
+      allow list: if request.auth != null && (
+          request.query.where.uid == request.auth.uid ||
+          request.query.where.companyOwnerId == request.auth.uid ||
+          isAdmin()
       );
     }
 

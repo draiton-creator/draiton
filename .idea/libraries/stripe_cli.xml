@@ -1,0 +1,9 @@
+<component name="libraryTable">
+  <library name="stripe_cli">
+    <CLASSES>
+      <root url="jar://$PROJECT_DIR$/stripe_cli.zip!/" />
+    </CLASSES>
+    <JAVADOC />
+    <SOURCES />
+  </library>
+</component>
