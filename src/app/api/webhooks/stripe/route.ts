@@ -1,11 +1,12 @@
 import { headers } from 'next/headers';
 import { NextResponse } from 'next/server';
-import { Stripe, Webhook } from 'stripe';
+import Stripe from 'stripe';
 import { adminDb } from '@/lib/firebase-admin';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 
 const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
-  apiVersion: '2023-10-16',
+  apiVersion: '2025-11-17.clover' as any,
+  typescript: true,
 });
 
 // Mapa de IDs de precios de Stripe a roles
@@ -80,7 +81,7 @@ export async function POST(req: Request) {
   let event: any;
 
   try {
-    event = Webhook.constructEvent(body, signature, webhookSecret);
+    event = stripe.webhooks.constructEvent(body, signature, webhookSecret);
   } catch (err: any) {
     console.error('❌ WEBHOOK SIGNATURE ERROR:', {
       message: err.message,
