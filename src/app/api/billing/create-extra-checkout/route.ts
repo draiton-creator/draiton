@@ -40,10 +40,21 @@ export async function POST(req: Request) {
         }
 
         const extraSubId = userData.stripeExtraEmployeesSubscriptionId;
-        const host = (await headers()).get('host') || 'localhost:3000';
-        const protocol = host.includes('localhost') ? 'http' : 'https';
-        const successUrl = `${protocol}://${host}/dashboard/finanzas?success=extra_seats`;
-        const cancelUrl = `${protocol}://${host}/dashboard/finanzas?canceled=true`;
+        // 3. Determinar URL base correcta (evitar internal cloud run urls)
+        const headerList = await headers();
+        const origin = headerList.get('origin');
+        const forwardedHost = headerList.get('x-forwarded-host');
+        const host = headerList.get('host') || 'localhost:3000';
+
+        // Prioridad: Origin (exacto del navegador) > Forwarded Host (proxies) > Host (directo)
+        let baseUrl = origin;
+        if (!baseUrl) {
+            const protocol = (host.includes('localhost') || host.includes('127.0.0.1')) ? 'http' : 'https';
+            baseUrl = `${protocol}://${forwardedHost || host}`;
+        }
+
+        const successUrl = `${baseUrl}/dashboard/finanzas?success=extra_seats`;
+        const cancelUrl = `${baseUrl}/dashboard/finanzas?canceled=true`;
 
         // 3. Crear Checkout Session
         // NOTA: Si ya tiene suscripción, lo ideal sería actualizarla, pero Checkout es para NUEVAS suscripciones o pagos unicos.

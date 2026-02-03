@@ -72,8 +72,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       setSimulatedRole(null);
       // Forzar redirección a la página principal
       router.push('/');
-      // Recargar la página para asegurar limpieza completa de estado
-      window.location.reload();
     } catch (error) {
       console.error("Error during logout:", error);
       // Asegurar limpieza incluso si hay error
