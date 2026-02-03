@@ -1,8 +1,20 @@
 import { headers } from 'next/headers';
 import { NextResponse } from 'next/server';
-import { stripe, PRICE_ROLE_MAP } from '@/lib/stripe';
+import { Stripe, Webhook } from 'stripe';
 import { adminDb } from '@/lib/firebase-admin';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+
+const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
+  apiVersion: '2023-10-16',
+});
+
+// Mapa de IDs de precios de Stripe a roles
+const PRICE_ROLE_MAP: Record<string, string> = {
+  'price_1SdamoDaJWPk1oF9vTeHa0g4': 'pro',      // Plan Pro (Autónomo) mes a mes
+  'price_1Sdam5DaJWPk1oF9IQyia1Ui': 'pro',      // Plan Pro (Autónomo) anual
+  'price_1SdanqDaJWPk1oF94oQKfJ4c': 'empresa',  // Plan empresa mes a mes
+  'price_1Sdan8DaJWPk1oF9fRGdppbU': 'empresa',  // Plan empresa anual
+};
 
 const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET;
 
@@ -68,7 +80,7 @@ export async function POST(req: Request) {
   let event: any;
 
   try {
-    event = stripe.webhooks.constructEvent(body, signature, webhookSecret);
+    event = Webhook.constructEvent(body, signature, webhookSecret);
   } catch (err: any) {
     console.error('❌ WEBHOOK SIGNATURE ERROR:', {
       message: err.message,
@@ -103,48 +115,72 @@ export async function POST(req: Request) {
       }
 
       try {
-        const subscription = await stripe.subscriptions.retrieve(
-          session.subscription as string
-        );
+        // Obtener el ID de suscripción de la sesión
+        const subscriptionId = session.subscription;
 
-        const priceItem = subscription.items.data[0]?.price;
-        if (!priceItem) {
-          throw new Error('No price item found in subscription');
+        // Si no hay ID de suscripción, puede ser un pago único
+        if (!subscriptionId) {
+          // Para pagos únicos, simplemente actualizamos el rol basado en el precio
+          const priceId = session.line_items?.data[0]?.price?.id;
+
+          if (priceId && PRICE_ROLE_MAP[priceId]) {
+            const newRole = PRICE_ROLE_MAP[priceId];
+
+            // Actualizar usuario con el nuevo rol
+            await adminDb.collection('users').doc(userId).update({
+              role: newRole,
+              planPending: FieldValue.delete(), // Eliminar el plan pendiente
+              updatedAt: FieldValue.serverTimestamp(),
+            });
+
+            console.log(
+              `✅ Checkout completed (one-time): user=${userId}, role=${newRole}`
+            );
+          }
+        } else {
+          // Para suscripciones, obtenemos los detalles completos
+          const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+
+          const priceItem = subscription.items.data[0]?.price;
+          if (!priceItem) {
+            throw new Error('No price item found in subscription');
+          }
+
+          const priceId = priceItem.id;
+          const amount = priceItem.unit_amount ? priceItem.unit_amount / 100 : 0;
+          const interval = priceItem.recurring?.interval || 'month';
+          const newRole = PRICE_ROLE_MAP[priceId] || 'pro';
+
+          // Stripe envía current_period_end en segundos UNIX
+          const rawEnd = (subscription as any).current_period_end;
+          const endSeconds = Number(rawEnd) || 0;
+          const endDate = Timestamp.fromMillis(endSeconds * 1000);
+
+          // Actualizar usuario
+          await adminDb.collection('users').doc(userId).update({
+            role: newRole,
+            planPending: FieldValue.delete(), // Eliminar el plan pendiente
+            planPrice: amount,
+            planInterval: interval,
+            currentPeriodEnd: endDate,
+            subscriptionStatus: subscription.status,
+            stripeSubscriptionId: subscription.id,
+            stripeCustomerId: subscription.customer as string,
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+
+          // Registrar evento
+          await logPaymentEvent('checkout.success', userId, {
+            session_id: session.id,
+            subscription_id: subscription.id,
+            amount,
+            role: newRole,
+          });
+
+          console.log(
+            `✅ Checkout completed: user=${userId}, role=${newRole}, amount=${amount}€`
+          );
         }
-
-        const priceId = priceItem.id;
-        const amount = priceItem.unit_amount ? priceItem.unit_amount / 100 : 0;
-        const interval = priceItem.recurring?.interval || 'month';
-        const newRole = PRICE_ROLE_MAP[priceId] || 'pro';
-
-        // Stripe envía current_period_end en segundos UNIX
-        const rawEnd = (subscription as any).current_period_end;
-        const endSeconds = Number(rawEnd) || 0;
-        const endDate = Timestamp.fromMillis(endSeconds * 1000);
-
-        // Actualizar usuario
-        await adminDb.collection('users').doc(userId).update({
-          role: newRole,
-          planPrice: amount,
-          planInterval: interval,
-          currentPeriodEnd: endDate,
-          subscriptionStatus: subscription.status,
-          stripeSubscriptionId: subscription.id,
-          stripeCustomerId: subscription.customer as string,
-          updatedAt: FieldValue.serverTimestamp(),
-        });
-
-        // Registrar evento
-        await logPaymentEvent('checkout.success', userId, {
-          session_id: session.id,
-          subscription_id: subscription.id,
-          amount,
-          role: newRole,
-        });
-
-        console.log(
-          `✅ Checkout completed: user=${userId}, role=${newRole}, amount=${amount}€`
-        );
       } catch (error) {
         console.error('❌ Error processing checkout:', error);
         await logPaymentEvent('checkout.processing_error', userId, {
@@ -232,6 +268,8 @@ export async function POST(req: Request) {
             subscriptionStatus: 'canceled',
             planPrice: 0,
             currentPeriodEnd: null,
+            stripeSubscriptionId: FieldValue.delete(),
+            stripeCustomerId: FieldValue.delete(),
             updatedAt: FieldValue.serverTimestamp(),
           });
 

@@ -1,5 +1,12 @@
 
 
+/*
+ * Aplicación: Draiton
+ * Desarrollador: Diego Gómez Marín
+ * Año: 2026
+ * Descripción: Componente principal del dashboard del empleado con funcionalidades de edición de datos personales y descarga de PDF
+ */
+
 'use client';
 
 import { useState, useEffect, useContext } from 'react';

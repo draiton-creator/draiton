@@ -106,7 +106,7 @@ export function Footer() {
         </div>
         <div className="mt-8 border-t pt-8">
              <p className="text-center text-sm text-muted-foreground">
-                © {new Date().getFullYear()} Draiton. Todos los derechos reservados. Aplicación creada por Search and Make S.L.
+                © {new Date().getFullYear()} Draiton. Todos los derechos reservados. Aplicación creada por Diego Gómez Marín.
             </p>
         </div>
       </div>

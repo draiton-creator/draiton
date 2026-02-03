@@ -1,3 +1,10 @@
+/*
+ * Aplicación: Draiton
+ * Desarrollador: Diego Gómez Marín
+ * Año: 2026
+ * Descripción: Función para generar PDF con los datos del empleado
+ */
+
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import { Employee } from '../finanzas/empleados/types';

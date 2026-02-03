@@ -1,0 +1,67 @@
+# Informe de Errores Encontrados en la Aplicación Draiton
+
+## 1. Errores en el Contexto de Autenticación
+
+**Archivo:** `src/context/auth-context.tsx`
+**Línea:** 182
+**Descripción:** Se hace referencia a `roles.isEmployee` pero esta variable no está definida en el ámbito donde se usa. La variable `isEmployee` se define en el hook `useMemo` y se desestructura en el valor del contexto, pero en la línea 182 se intenta acceder como si fuera una propiedad del objeto `roles`.
+
+**Solución recomendada:** Cambiar `roles.isEmployee` por `isEmployee` directamente, ya que se desestructura del hook `useMemo`.
+
+## 2. Problemas con la Configuración de Next.js
+
+**Archivos:** `next.config.mjs` y `next.config.ts`
+**Descripción:** Existen dos archivos de configuración de Next.js con configuraciones diferentes. Además, ambos tienen configuraciones que ocultan errores importantes:
+- `next.config.mjs` tiene `ignoreBuildErrors: true`
+- `next.config.ts` tiene `ignoreBuildErrors: true` y `ignoreDuringBuilds: true`
+
+**Solución recomendada:** 
+- Decidir cuál archivo usar y eliminar el otro
+- Eliminar las opciones que ocultan errores para poder detectar problemas durante la compilación
+
+## 3. Archivo Temporal Sin Usar
+
+**Archivo:** `src/app/layout.tsx_temp`
+**Descripción:** Existe un archivo de layout temporal que parece ser una versión alternativa del layout principal. Esto puede causar confusión y duplicidad de código.
+
+**Solución recomendada:** Determinar si este archivo es necesario o eliminarlo si es una copia duplicada o una versión obsoleta.
+
+## 4. Directorios con Nombres Extraños
+
+**Directorios:** `[DIR] -ErrorAction` y `[DIR] SilentlyContinue`
+**Descripción:** Estos nombres de directorios sugieren que hubo problemas con comandos de PowerShell o scripts que no se ejecutaron correctamente, dejando directorios con caracteres especiales.
+
+**Solución recomendada:** Revisar cómo se crearon estos directorios y eliminarlos si son artefactos de errores de script.
+
+## 5. Variables de Entorno Sensibles en Configuración Pública
+
+**Archivo:** `apphosting.yaml`
+**Descripción:** Las claves API públicas de Firebase están expuestas en el archivo de configuración, lo que no representa un riesgo de seguridad grave (ya que son públicas), pero es mejor práctica mantenerlas separadas.
+
+**Solución recomendada:** Considerar si estas claves deberían estar en un archivo de entorno diferente o si se están usando correctamente.
+
+## 6. Posible Problema con la Lógica de Roles
+
+**Archivo:** `src/context/auth-context.tsx`
+**Línea:** 182
+**Descripción:** La lógica de redirección condicional basada en roles puede fallar debido al error mencionado anteriormente con `roles.isEmployee`.
+
+## 7. Archivos Vacíos
+
+**Archivos:** `tmp_route.ts`, `temp_modal.txt`, `temp-stripe-extension.ts`
+**Descripción:** Estos archivos existen pero están completamente vacíos, lo que sugiere que fueron creados temporalmente pero nunca se utilizaron.
+
+**Solución recomendada:** Eliminar estos archivos si no tienen propósito.
+
+## 8. Consistencia en las Reglas de Firestore
+
+**Archivo:** `firestore.rules`
+**Descripción:** En las reglas de Firestore, hay una duplicación de la definición de la colección `users` (líneas 30-62 y 85-117), lo que puede causar conflictos.
+
+**Solución recomendada:** Fusionar las reglas duplicadas en una sola definición de la colección `users`.
+
+## Conclusión
+
+La aplicación tiene varios errores estructurales y de configuración que deben corregirse para garantizar un funcionamiento óptimo. Los errores más críticos son el problema de acceso a variables en el contexto de autenticación y la duplicidad de archivos de configuración de Next.js que ocultan errores importantes.
+
+Se recomienda priorizar la corrección de los errores más críticos antes de continuar con el desarrollo o despliegue de la aplicación.

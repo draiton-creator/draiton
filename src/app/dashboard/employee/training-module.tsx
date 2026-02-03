@@ -1,4 +1,11 @@
 
+/*
+ * Aplicación: Draiton
+ * Desarrollador: Diego Gómez Marín
+ * Año: 2026
+ * Descripción: Módulo de formación obligatoria para empleados
+ */
+
 'use client';
 
 import { useState, useEffect } from 'react';

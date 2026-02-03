@@ -13,21 +13,22 @@ import { Badge } from '@/components/ui/badge';
 import { AuthContext } from '@/context/auth-context';
 import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
+import { createCheckoutSession } from '@/lib/stripe-extension';
 
-// --- COMPONENTE CORREGIDO ---
-// Ahora acepta 'planType' y 'billingCycle' explícitamente
-const SubscriptionButton = ({ 
-    planId, 
-    user, 
-    disabled, 
-    planType, 
-    billingCycle 
-}: { 
-    planId: string, 
-    user: any, 
-    disabled: boolean, 
-    planType: string, 
-    billingCycle: string 
+// --- COMPONENTE ACTUALIZADO ---
+// Ahora usa la extensión de Firebase para Stripe
+const SubscriptionButton = ({
+    planId,
+    user,
+    disabled,
+    planType,
+    billingCycle
+}: {
+    planId: string,
+    user: any,
+    disabled: boolean,
+    planType: string,
+    billingCycle: string
 }) => {
     const [loading, setLoading] = useState(false);
     const { toast } = useToast();
@@ -35,7 +36,7 @@ const SubscriptionButton = ({
 
     const handleCheckout = async () => {
         setLoading(true);
-        
+
         if (!user) {
             // CORRECCIÓN: Construimos la URL limpia directamente (ej: pro_anual)
             // Esto encajará perfecto con el código de RegisterPage
@@ -45,29 +46,24 @@ const SubscriptionButton = ({
             return;
         }
 
-        // Si ya está logueado, iniciamos pago directo
+        // Si ya está logueado, iniciamos pago directo usando la extensión
         try {
-            const res = await fetch('/api/checkout', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    priceId: planId,
-                    userEmail: user.email,
-                    userId: user.uid,
-                }),
-            });
-            const data = await res.json();
-            if (data.url) {
-                window.location.href = data.url;
-            } else {
-                throw new Error(data.error || 'No se pudo iniciar el pago.');
-            }
+            // URL de éxito y cancelación
+            const successUrl = `${window.location.origin}/dashboard?payment_success=true`;
+            const cancelUrl = `${window.location.origin}/register?canceled=true`;
+
+            // Llamamos a la función que interactúa con la extensión de Firebase
+            await createCheckoutSession(user.uid, planId, successUrl, cancelUrl);
         } catch (error: any) {
-            toast({ variant: 'destructive', title: 'Error', description: error.message });
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: error.message || 'No se pudo iniciar el proceso de pago.'
+            });
             setLoading(false);
         }
     };
-    
+
     return (
         <Button onClick={handleCheckout} disabled={loading || disabled} className="w-full">
             {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Elegir Plan'}
@@ -171,7 +167,7 @@ export default function SeleccionarPlanPage() {
             Selecciona el plan que mejor se adapte a tus necesidades. Puedes cambiarlo más adelante.
             </p>
         </div>
-        
+
         <div className="flex justify-center items-center gap-4 mb-10">
             <Label htmlFor="billing-cycle" className={billingCycle === 'mensual' ? 'text-primary font-semibold' : 'text-muted-foreground'}>
               Pago Mensual
@@ -217,9 +213,9 @@ export default function SeleccionarPlanPage() {
                   </Button>
                 ) : (
                   // AQUÍ PASAMOS LOS DATOS CORRECTAMENTE:
-                  <SubscriptionButton 
-                      planId={plan.priceId!} 
-                      user={user} 
+                  <SubscriptionButton
+                      planId={plan.priceId!}
+                      user={user}
                       disabled={!plan.priceId}
                       planType={plan.plan} // 'pro' o 'empresa'
                       billingCycle={billingCycle} // 'anual' o 'mensual'

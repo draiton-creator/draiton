@@ -1,5 +1,12 @@
 
 
+/*
+ * Aplicación: Draiton
+ * Desarrollador: Diego Gómez Marín
+ * Año: 2026
+ * Descripción: Definición de tipos para la gestión de empleados
+ */
+
 'use client';
 
 import type { Timestamp } from 'firebase/firestore';

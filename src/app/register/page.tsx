@@ -15,6 +15,7 @@ import { AuthContext } from '@/context/auth-context';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import Image from 'next/image';
 import { GoogleIcon } from '../dashboard/conexiones/google-icon';
+import { createCheckoutSession } from '@/lib/stripe-extension';
 
 // 1. TUS PRECIOS DE STRIPE (Los que me pasaste)
 const STRIPE_PRICES: Record<string, string> = {
@@ -67,7 +68,7 @@ function RegisterForm() {
   }, [user, authLoading, router, isPaymentRedirecting, loading, googleLoading, facebookLoading, isPaidPlan]);
 
 
-  // --- FUNCIÓN QUE CONECTA CON STRIPE (AQUÍ ESTÁ EL CHIVATO) ---
+  // --- FUNCIÓN ACTUALIZADA PARA USAR LA EXTENSIÓN DE FIREBASE ---
   const handlePostRegistration = async (user: any) => {
     console.log("Procesando post-registro. Plan:", planKey);
 
@@ -77,41 +78,25 @@ function RegisterForm() {
       return;
     }
 
-    // Si es de pago, iniciamos Stripe
+    // Si es de pago, iniciamos Stripe usando la extensión
     setIsPaymentRedirecting(true);
     setError(null);
 
     try {
       const priceId = STRIPE_PRICES[planKey];
-      console.log("Intentando conectar con Stripe. ID Precio:", priceId);
+      console.log("Intentando conectar con Stripe a través de la extensión. ID Precio:", priceId);
 
-      const response = await fetch('/api/checkout', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          priceId: priceId,
-          userEmail: user.email,
-          userId: user.uid
-        })
-      });
+      // URL de éxito y cancelación
+      const successUrl = `${window.location.origin}/dashboard?payment_success=true`;
+      const cancelUrl = `${window.location.origin}/register?canceled=true`;
 
-      const data = await response.json();
+      // Llamamos a la función que interactúa con la extensión de Firebase
+      await createCheckoutSession(user.uid, priceId, successUrl, cancelUrl);
 
-      if (data.url) {
-        // ÉXITO: Nos vamos a Stripe
-        window.location.href = data.url; 
-      } else {
-        // ERROR: Mostramos alerta para saber qué pasa
-        console.error('Error devuelto por API Checkout:', data);
-        setIsPaymentRedirecting(false); 
-        // 🛑 AQUÍ SALDRÁ EL ERROR EN PANTALLA 🛑
-        alert(`ERROR AL INICIAR PAGO:\n${data.error || JSON.stringify(data)}`);
-      }
-
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error de red/fetch:', err);
       setIsPaymentRedirecting(false);
-      alert('ERROR DE CONEXIÓN CON EL SERVIDOR. Revisa la consola (F12).');
+      alert(`ERROR DE CONEXIÓN CON EL SERVIDOR: ${err.message || 'Revisa la consola (F12).'}`);
     }
   };
 

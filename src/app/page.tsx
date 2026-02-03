@@ -1,3 +1,10 @@
+/*
+ * Aplicación: Draiton
+ * Desarrollador: Diego Gómez Marín
+ * Año: 2026
+ * Descripción: Página principal de la aplicación
+ */
+
 import { Header } from '@/components/landing/header';
 import { Hero } from '@/components/landing/hero';
 import { Features } from '@/components/landing/features';

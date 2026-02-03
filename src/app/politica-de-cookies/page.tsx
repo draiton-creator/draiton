@@ -14,7 +14,7 @@ export default function PoliticaDeCookiesPage() {
             <strong>Última actualización:</strong> 10 de diciembre de 2025
           </p>
           <p>
-            En la web y la aplicación de Draiton (titularidad de Search and Make S.L.), utilizamos cookies para garantizar el funcionamiento de nuestra plataforma, analizar el tráfico y mejorar tu experiencia de usuario.
+            En la web y la aplicación de Draiton (titularidad de Diego Gómez Marín), utilizamos cookies para garantizar el funcionamiento de nuestra plataforma, analizar el tráfico y mejorar tu experiencia de usuario.
           </p>
           <h2>1. ¿Qué son las Cookies?</h2>
           <p>

@@ -62,7 +62,14 @@ const nextConfig = {
     ],
   },
   experimental: {
-    // Este bloque experimental se queda como lo tenías (vacío o con lo que tuviera)
+    // Disable any experimental features that might cause Turbopack issues
+    turbo: {
+      rules: {
+        '*.svg': {
+          loaders: ['@svgr/webpack'],
+        },
+      }
+    }
   },
 };
 

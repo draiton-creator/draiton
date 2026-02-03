@@ -1,3 +1,11 @@
+/*
+ * ARCHIVO COMENTADO PARA IMPLEMENTACIÓN DE EXTENSIÓN DE FIREBASE
+ * Mantenido como respaldo durante la implementación de la extensión "Run Payments with Stripe"
+ *
+ * Código original:
+ */
+
+/*
 import { stripe, PRICE_ROLE_MAP } from '@/lib/stripe';
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
@@ -11,7 +19,7 @@ const CheckoutSchema = z.object({
 export async function POST(req: Request) {
   try {
     const body = await req.json();
-    
+
     // Validar con Zod
     const { priceId, userEmail, userId } = CheckoutSchema.parse(body);
 
@@ -47,7 +55,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ url: session.url });
   } catch (error: any) {
     console.error('❌ Checkout error:', error);
-    
+
     if (error instanceof z.ZodError) {
       return NextResponse.json(
         { error: error.errors[0].message },
@@ -61,3 +69,6 @@ export async function POST(req: Request) {
     );
   }
 }
+*/
+
+// Archivo temporalmente vacío durante la transición a la extensión de Firebase

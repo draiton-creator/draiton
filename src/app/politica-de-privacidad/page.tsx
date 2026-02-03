@@ -17,7 +17,7 @@ export default function PoliticaDePrivacidadPage() {
           <h2>1. Responsable del Tratamiento</h2>
           <p>¿Quién es el responsable legal de tus datos?</p>
           <ul>
-            <li><strong>Identidad:</strong> Search and Make S.L. (en adelante, "Draiton" o "el Responsable").</li>
+            <li><strong>Identidad:</strong> Diego Gómez Marín (en adelante, "Draiton" o "el Responsable").</li>
             <li><strong>NIF:</strong> B45786787</li>
             <li><strong>Dirección Postal:</strong> Calle Conquistadores 8, CP 45500, Torrijos (Toledo), España.</li>
             <li><strong>Correo electrónico:</strong> info@draiton.es</li>

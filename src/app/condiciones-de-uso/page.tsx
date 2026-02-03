@@ -19,7 +19,7 @@ export default function CondicionesDeUsoPage() {
             En cumplimiento de la Ley 34/2002, de 11 de julio, de Servicios de la Sociedad de la Información y de Comercio Electrónico (LSSI-CE), se informa que el titular de esta aplicación es:
           </p>
           <ul>
-            <li><strong>Razón Social:</strong> Search and Make S.L. (en adelante, "Draiton" o "el Responsable").</li>
+            <li><strong>Razón Social:</strong> Diego Gómez Marín (en adelante, "Draiton" o "el Responsable").</li>
             <li><strong>NIF:</strong> B45786787</li>
             <li><strong>Domicilio Social:</strong> Calle Conquistadores 8, 45500, Torrijos (Toledo), España.</li>
             <li><strong>Email de contacto:</strong> info@draiton.es</li>
@@ -43,19 +43,19 @@ export default function CondicionesDeUsoPage() {
             <li>No utilizar la plataforma para blanqueo de capitales o actividades delictivas.</li>
             <li>Ser el legítimo titular (o tener autorización) de la documentación que sube a la plataforma.</li>
           </ul>
-          <p>Search and Make S.L. se reserva el derecho a suspender o cancelar la cuenta de cualquier usuario que incumpla estas normas sin previo aviso.</p>
+          <p>Diego Gómez Marín se reserva el derecho a suspender o cancelar la cuenta de cualquier usuario que incumpla estas normas sin previo aviso.</p>
           <h2>5. Propiedad Intelectual e Industrial</h2>
           <p>
-            Todos los derechos sobre el software de la aplicación Draiton, así como su diseño, logotipos, código fuente, bases de datos y textos (marca "Draiton" y "Search and Make S.L.") son propiedad exclusiva de Search and Make S.L. o de sus licenciantes. El usuario tiene una licencia de uso limitada, no exclusiva e intransferible únicamente para utilizar la app conforme a estos términos. Queda prohibida la ingeniería inversa, descompilación o copia de la app.
+            Todos los derechos sobre el software de la aplicación Draiton, así como su diseño, logotipos, código fuente, bases de datos y textos (marca "Draiton" y "Diego Gómez Marín") son propiedad exclusiva de Diego Gómez Marín o de sus licenciantes. El usuario tiene una licencia de uso limitada, no exclusiva e intransferible únicamente para utilizar la app conforme a estos términos. Queda prohibida la ingeniería inversa, descompilación o copia de la app.
           </p>
           <h2>6. Régimen de Responsabilidad (Cláusula de "Blindaje")</h2>
           <p>Esta es la sección más importante para limitar tu riesgo legal:</p>
           <h3>6.1. Fallos Técnicos</h3>
-          <p>Search and Make S.L. trabaja para que la app esté disponible 24/7, pero no garantiza la inexistencia de interrupciones, errores o caídas del servidor (alojado en Google Cloud), ni se hace responsable de los perjuicios que estas puedan causar.</p>
+          <p>Diego Gómez Marín trabaja para que la app esté disponible 24/7, pero no garantiza la inexistencia de interrupciones, errores o caídas del servidor (alojado en Google Cloud), ni se hace responsable de los perjuicios que estas puedan causar.</p>
           <h3>6.2. Veracidad de los Datos</h3>
           <p>Draiton no valida ni audita la documentación subida por el usuario. No somos responsables de sanciones, multas o inspecciones derivadas de datos incorrectos, facturas falsas o presentaciones de impuestos erróneas generadas por mal uso de la herramienta por parte del usuario.</p>
           <h3>6.3. Pérdida de Datos</h3>
-          <p>Aunque realizamos copias de seguridad regulares, recomendamos al usuario mantener siempre un respaldo propio de sus documentos originales. Search and Make S.L. no será responsable por la pérdida accidental de datos debida a causas de fuerza mayor o ataques informáticos externos.</p>
+          <p>Aunque realizamos copias de seguridad regulares, recomendamos al usuario mantener siempre un respaldo propio de sus documentos originales. Diego Gómez Marín no será responsable por la pérdida accidental de datos debida a causas de fuerza mayor o ataques informáticos externos.</p>
           <h2>7. Precios y Suscripciones (Si aplica)</h2>
           <p>
             El uso de determinadas funcionalidades de Draiton puede estar sujeto al pago de una suscripción. Las condiciones económicas, precios y periodicidad se mostrarán claramente en la pantalla de contratación antes del pago. Draiton se reserva el derecho a modificar las tarifas, notificando al usuario con antelación suficiente.
@@ -66,7 +66,7 @@ export default function CondicionesDeUsoPage() {
           </p>
           <h2>9. Legislación Aplicable y Jurisdicción</h2>
           <p>
-            La relación entre Search and Make S.L. y el USUARIO se regirá por la normativa española vigente. Para la resolución de cualquier conflicto o discrepancia, ambas partes se someten expresamente a los Juzgados y Tribunales de Torrijos (Toledo), renunciando a cualquier otro fuero que pudiera corresponderles, salvo que la ley de consumidores y usuarios disponga imperativamente lo contrario.
+            La relación entre Diego Gómez Marín y el USUARIO se regirá por la normativa española vigente. Para la resolución de cualquier conflicto o discrepancia, ambas partes se someten expresamente a los Juzgados y Tribunales de Torrijos (Toledo), renunciando a cualquier otro fuero que pudiera corresponderles, salvo que la ley de consumidores y usuarios disponga imperativamente lo contrario.
           </p>
         </div>
       </main>

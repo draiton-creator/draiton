@@ -1,4 +1,11 @@
 
+/*
+ * Aplicación: Draiton
+ * Desarrollador: Diego Gómez Marín
+ * Año: 2026
+ * Descripción: Componente principal de la sección de finanzas
+ */
+
 'use client';
 
 import { useContext, useState, useEffect } from 'react';

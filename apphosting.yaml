@@ -61,25 +61,25 @@ env:
     availability:
       - BUILD
       - RUNTIME
-  
+
   - variable: NEXT_PUBLIC_STRIPE_PRO_PRICE_ID_MENSUAL
     value: "price_1SdamoDaJWPk1oF9vTeHa0g4"
     availability:
       - BUILD
       - RUNTIME
-  
+
   - variable: NEXT_PUBLIC_STRIPE_PRO_PRICE_ID_ANUAL
     value: "price_1Sdam5DaJWPk1oF9IQyia1Ui"
     availability:
       - BUILD
       - RUNTIME
-  
+
   - variable: NEXT_PUBLIC_STRIPE_EMPRESA_PRICE_ID_MENSUAL
     value: "price_1SdanqDaJWPk1oF94oQKfJ4c"
     availability:
       - BUILD
       - RUNTIME
-  
+
   - variable: NEXT_PUBLIC_STRIPE_EMPRESA_PRICE_ID_ANUAL
     value: "price_1Sdan8DaJWPk1oF9fRGdppbU"
     availability:

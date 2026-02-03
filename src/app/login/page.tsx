@@ -55,6 +55,9 @@ export default function LoginPage() {
         setError("Este dominio no está autorizado. Por favor, añade el dominio de esta página de vista previa a la lista de 'Dominios autorizados' en la configuración de Authentication de tu consola de Firebase.");
       } else if (err.code === 'auth/invalid-credential') {
         setError('Credenciales inválidas. Por favor, inténtalo de nuevo.');
+      } else if (err.code === 'auth/popup-closed-by-user') {
+        // No mostramos error cuando el usuario cierra el popup intencionadamente
+        console.log('Usuario cerró el popup de autenticación');
       } else {
         setError('Ocurrió un error al iniciar sesión.');
       }
@@ -82,6 +85,9 @@ export default function LoginPage() {
     } catch (err: any) {
        if (err.code === 'auth/unauthorized-domain') {
         setError("Este dominio no está autorizado. Por favor, añade el dominio de esta página de vista previa a la lista de 'Dominios autorizados' en la configuración de Authentication de tu consola de Firebase.");
+      } else if (err.code === 'auth/popup-closed-by-user') {
+        // No mostramos error cuando el usuario cierra el popup intencionadamente
+        console.log('Usuario cerró el popup de Google');
       } else {
         setError('No se pudo iniciar sesión con Google. Inténtalo más tarde.');
       }
@@ -109,6 +115,9 @@ export default function LoginPage() {
     } catch (err: any) {
        if (err.code === 'auth/unauthorized-domain') {
         setError("Este dominio no está autorizado. Por favor, añade el dominio de esta página de vista previa a la lista de 'Dominios autorizados' en la configuración de Authentication de tu consola de Firebase.");
+      } else if (err.code === 'auth/popup-closed-by-user') {
+        // No mostramos error cuando el usuario cierra el popup intencionadamente
+        console.log('Usuario cerró el popup de Facebook');
       } else {
         setError('No se pudo iniciar sesión con Facebook. Inténtalo más tarde.');
       }

@@ -19,6 +19,7 @@ import { useToast } from '@/hooks/use-toast';
 import { FichajesHistoryTable } from './fichajes-history-table';
 import { TimeControlDashboard } from './time-control-dashboard';
 import type { Absence } from './types';
+
 import { PendingApprovalsWidget } from './pending-approvals-widget';
 import { getInitials } from './utils';
 import { PendingRequestsList } from './pending-requests-list';

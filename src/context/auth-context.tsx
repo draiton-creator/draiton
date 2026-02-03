@@ -1,4 +1,11 @@
 
+/*
+ * Aplicación: Draiton
+ * Desarrollador: Diego Gómez Marín
+ * Año: 2026
+ * Descripción: Contexto de autenticación para la aplicación
+ */
+
 'use client';
 
 import { createContext, useState, useEffect, useContext, ReactNode, useMemo } from 'react';
@@ -9,6 +16,7 @@ import { onAuthStateChanged } from 'firebase/auth';
 import type { CompanySettings } from '@/lib/firebase/user-settings-actions';
 import { usePathname, useRouter } from 'next/navigation';
 import { Loader2 } from 'lucide-react';
+import { useIsBrowser } from '@/hooks/useIsBrowser';
 
 export type UserRole = 'free' | 'pro' | 'admin' | 'empresa' | 'employee';
 
@@ -53,6 +61,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const [simulatedRole, setSimulatedRole] = useState<UserRole | null>(null);
   const router = useRouter();
   const pathname = usePathname();
+  const isBrowser = useIsBrowser();
 
   const logout = async () => {
     try {
@@ -154,33 +163,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return () => unsubscribe();
   }, []);
 
-  useEffect(() => {
-    if (loading) return;
-
-    const isAuthPage = pathname === '/login' || pathname === '/register';
-    const isProtected = pathname.startsWith('/dashboard') || pathname.startsWith('/admin') || pathname.startsWith('/portal-empleado');
-
-    // Si el usuario no está autenticado y está en una ruta protegida, redirigir a login
-    if (!user && isProtected && !pathname.startsWith('/portal-empleado')) {
-      // Para rutas específicas de dashboard/admin, redirigir a la raíz
-      if (pathname.startsWith('/dashboard') || pathname.startsWith('/admin')) {
-        router.push('/');
-      } else {
-        // Para otras rutas protegidas, redirigir a login
-        router.push('/login');
-      }
-    }
-    // Si el usuario está autenticado y está en una página de autenticación, redirigir al dashboard
-    else if (user && isAuthPage) {
-      if (roles.isEmployee) {
-        router.push('/dashboard/proyectos');
-      } else {
-        router.push('/dashboard');
-      }
-    }
-
-  }, [user, loading, pathname, router]);
-
   const effectiveRole = simulatedRole ?? user?.role;
 
   const roles = useMemo(() => {
@@ -192,8 +174,37 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     return { isPro, isAdmin, isFree, isEmpresa, isEmployee };
   }, [effectiveRole]);
 
+  useEffect(() => {
+    if (loading || !isBrowser) return;
+
+    const currentPath = window.location.pathname;
+    const isAuthPage = currentPath === '/login' || currentPath === '/register';
+    const isProtected = currentPath.startsWith('/dashboard') || currentPath.startsWith('/admin') || currentPath.startsWith('/portal-empleado');
+
+    // Si el usuario no está autenticado y está en una ruta protegida, redirigir a login
+    if (!user && isProtected && !currentPath.startsWith('/portal-empleado')) {
+      // Para rutas específicas de dashboard/admin, redirigir a la raíz
+      if (currentPath.startsWith('/dashboard') || currentPath.startsWith('/admin')) {
+        router.push('/');
+      } else {
+        // Para otras rutas protegidas, redirigir a login
+        router.push('/login');
+      }
+    }
+    // Si el usuario está autenticado y está en una página de autenticación, redirigir al dashboard
+    else if (user && isAuthPage) {
+      if (roles.isEmployee) {
+        // Los empleados deben ir a su portal específico o a proyectos si no tienen portal asignado
+        // Buscar si el empleado tiene un portal asignado
+        router.push('/dashboard/proyectos');
+      } else {
+        router.push('/dashboard');
+      }
+    }
+  }, [user, loading, isBrowser, router, roles.isEmployee]);
+
   // Si está cargando y no hay usuario en rutas protegidas, mostrar loader
-  if (loading && !user && (pathname.startsWith('/dashboard') || pathname.startsWith('/admin'))) {
+  if (loading && !user && isBrowser && (window.location.pathname.startsWith('/dashboard') || window.location.pathname.startsWith('/admin'))) {
     return (
       <div className="flex h-screen w-screen items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />
@@ -202,7 +213,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }
 
   // Si no hay usuario y estamos en rutas protegidas, no renderizar children
-  if (!loading && !user && (pathname.startsWith('/dashboard') || pathname.startsWith('/admin'))) {
+  if (!loading && !user && isBrowser && (window.location.pathname.startsWith('/dashboard') || window.location.pathname.startsWith('/admin'))) {
     // Mostrar loader mientras se redirige (la redirección se maneja en el efecto)
     return (
       <div className="flex h-screen w-screen items-center justify-center">
@@ -212,7 +223,29 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   }
 
   // Si el usuario está autenticado pero no tiene datos completos aún, mostrar loader
-  if (!loading && user && !user.role) {
+  if (!loading && user && !user.role && isBrowser && (window.location.pathname.startsWith('/dashboard') || window.location.pathname.startsWith('/admin'))) {
+    return (
+      <div className="flex h-screen w-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  // Solución definitiva para evitar problemas de hidratación:
+  // Si estamos en el cliente y aún no se ha completado la sincronización inicial,
+  // mostramos un loader universal para evitar discrepancias
+  if (isBrowser && loading) {
+    return (
+      <div className="flex h-screen w-screen items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  // Estrategia definitiva para evitar problemas de hidratación:
+  // Renderizamos un loader universal mientras se resuelve el estado de autenticación
+  // tanto en cliente como en servidor para garantizar consistencia
+  if (loading) {
     return (
       <div className="flex h-screen w-screen items-center justify-center">
         <Loader2 className="h-8 w-8 animate-spin text-primary" />

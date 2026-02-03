@@ -13,7 +13,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
 import type { DateRange } from 'react-day-picker';
-import { RequestChangeModal } from '../../proyectos/request-change-modal';
+import { RequestFichajeChangeModal } from './request-fichaje-change-modal';
 import { ViewFichajeModal } from '../../proyectos/view-fichaje-modal';
 import { EditFichajeModal } from './edit-fichaje-modal';
 import { useContext } from 'react';
@@ -129,7 +129,7 @@ export function FichajeHistory({ allFichajes }: FichajeHistoryProps) {
   return (
     <>
       {fichajeToChange && (
-        <RequestChangeModal
+        <RequestFichajeChangeModal
           isOpen={!!fichajeToChange}
           onClose={() => setFichajeToChange(null)}
           fichaje={fichajeToChange}

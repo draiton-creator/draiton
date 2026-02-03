@@ -200,52 +200,62 @@ service cloud.firestore {
 
     // --- Time Clocking (Fichajes) ---
     match /fichajes/{fichajeId} {
-    // Crear: Empleado, Owner/Empresa o Admin
        allow create: if request.auth.uid == request.resource.data.employeeId || 
                    request.auth.uid == request.resource.data.ownerId ||
                    isAdmin();
 
-    // Leer: Owner/Empresa, Empleado mismo o Admin
        allow read: if isResourceOwner() || 
               request.auth.uid == resource.data.employeeId || 
               isAdmin();
 
-    // Editar: Empleado, Owner/Empresa o Admin
-       allow update: if request.auth.uid == resource.data.employeeId || 
-                   isResourceOwner() || 
-                   isAdmin();
+       allow update: if isResourceOwner() || isAdmin();
+       
+       allow update: if request.auth.uid == resource.data.employeeId &&
+                      request.writeFields.hasAll(['requestStatus', 'requestedTimestamp']);
 
-     // Borrar: Owner/Empresa o Admin
-        allow delete: if isResourceOwner() || isAdmin();
+       allow delete: if isResourceOwner() || isAdmin();
 
-     // Listar: Owner/Empresa, Empleado o Admin
-        allow list: if request.auth != null && (
+       allow list: if request.auth != null && (
            request.query.where.ownerId == request.auth.uid || 
            request.query.where.employeeId == request.auth.uid || 
            isAdmin()
          );
      }
+     
+    // --- Fichaje Change Requests ---
+    match /fichajeChangeRequests/{requestId} {
+      allow create: if request.auth.uid == request.resource.data.employeeId;
+      
+      allow read: if request.auth.uid == resource.data.employeeId ||
+                   request.auth.uid == resource.data.ownerId ||
+                   isAdmin();
+                   
+      allow update: if request.auth.uid == resource.data.ownerId || isAdmin();
+      
+      allow delete: if request.auth.uid == resource.data.ownerId || isAdmin();
+      
+      allow list: if request.auth != null && (
+          request.query.where.ownerId == request.auth.uid ||
+          request.query.where.employeeId == request.auth.uid ||
+          isAdmin()
+      );
+    }
 
     
     // --- Absences ---
     match /absences/{absenceId} {
-    // Crear: Empleado, Owner/Empresa o Admin
        allow create: if request.auth.uid == request.resource.data.employeeId || 
                    request.auth.uid == request.resource.data.ownerId ||
                    isAdmin();
 
-     // Leer: Owner/Empresa, Empleado mismo o Admin
         allow read: if isResourceOwner() || 
               request.auth.uid == resource.data.employeeId || 
               isAdmin();
 
-     // Editar: Owner/Empresa o Admin (solo los que pueden verificar)
          allow update: if isResourceOwner() || isAdmin();
 
-     // Borrar: Owner/Empresa o Admin
          allow delete: if isResourceOwner() || isAdmin();
 
-     // Listar: Owner/Empresa, Empleado o Admin
          allow list: if request.auth != null && (
             request.query.where.ownerId == request.auth.uid || 
             request.query.where.employeeId == request.auth.uid || 
@@ -255,11 +265,9 @@ service cloud.firestore {
     
     // Invitations
     match /invitations/{invitationId} {
-      // Permitir al empleado leer sus propias invitaciones
       allow read: if request.auth != null && resource.data.employeeId == request.auth.uid;
       allow list: if request.auth != null && request.query.where.employeeId == request.auth.uid;
       
-      // Permitir a la empresa leer las invitaciones que ha enviado
       allow read: if request.auth != null && resource.data.companyId == request.auth.uid;
       allow list: if request.auth != null && request.query.where.companyId == request.auth.uid;
     }
@@ -292,16 +300,12 @@ service cloud.firestore {
 
     // --- Tax Alerts ---
     match /tax_alerts/{alertId} {
-      // Solo el propietario puede leer sus alertas
       allow read: if request.auth != null && resource.data.userId == request.auth.uid;
 
-      // Solo el propietario puede crear alertas para sí mismo
       allow create: if request.auth != null && request.resource.data.userId == request.auth.uid;
 
-      // Solo el propietario puede actualizar sus alertas
       allow update: if request.auth != null && resource.data.userId == request.auth.uid;
 
-      // Solo el propietario puede eliminar sus alertas
       allow delete: if request.auth != null && resource.data.userId == request.auth.uid;
     }
 
@@ -323,20 +327,36 @@ service cloud.firestore {
 
     // --- Saved Grants ---
     match /savedGrants/{grantId} {
-      // Crear: Usuario autenticado crea ayuda para sí mismo
       allow create: if request.auth != null && request.auth.uid == request.resource.data.ownerId;
       
-      // Leer: Solo el propietario o admin
       allow read: if request.auth != null && (request.auth.uid == resource.data.ownerId || isAdmin());
       
-      // Actualizar: Solo el propietario o admin
       allow update: if request.auth != null && (request.auth.uid == resource.data.ownerId || isAdmin());
       
-      // Eliminar: Solo el propietario o admin
       allow delete: if request.auth != null && (request.auth.uid == resource.data.ownerId || isAdmin());
       
-      // Listar: Solo las ayudas del usuario o admin
       allow list: if request.auth != null && (request.query.where.ownerId == request.auth.uid || isAdmin());
+    }
+
+    // --- Stripe Customers (Extension) ---
+    match /customers/{uid} {
+      allow read, write: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      
+      match /checkout_sessions/{id} {
+        allow read, write: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      }
+      
+      match /subscriptions/{id} {
+        allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      }
+      
+      match /payments/{id} {
+        allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      }
+      
+      match /portal_links/{id} {
+         allow read, write: if request.auth != null && (request.auth.uid == uid || isAdmin());
+      }
     }
   }
 }
