@@ -3,7 +3,7 @@
 
 import { useState, useContext, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { PlusCircle, Users, Sparkles } from 'lucide-react';
+import { PlusCircle, Users, Sparkles, Loader2 } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { cn } from '@/lib/utils';
 import { AddEmployeeModal } from './nominas/add-employee-modal';
@@ -13,16 +13,48 @@ import type { Employee } from './empleados/types';
 import { collection, onSnapshot, query, where } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
 import { useToast } from '@/hooks/use-toast';
+import { BuyExtraSeatsModal } from './nominas/buy-extra-seats-modal';
+import { Badge } from '@/components/ui/badge';
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle
+} from '@/components/ui/alert-dialog';
 
 export function NominasTab() {
     const [isAddEmployeeModalOpen, setIsAddEmployeeModalOpen] = useState(false);
+    const [isBuyExtraSeatsModalOpen, setIsBuyExtraSeatsModalOpen] = useState(false);
     const { user, isEmpresa } = useContext(AuthContext);
     const { toast } = useToast();
     const [employees, setEmployees] = useState<Employee[]>([]);
     const [loading, setLoading] = useState(true);
 
-    const employeeLimit = 5;
-    const canAddEmployee = isEmpresa ? employees.length < employeeLimit : user?.role === 'admin';
+    // Obtener asientos extra del usuario (asegurarse de que AuthContext lo tenga o lo leamos de DB)
+    // Por ahora asumimos que user object se actualiza o forzamos lectura
+    const extraSeats = (user as any)?.extraSeats || 0;
+    const baseLimit = 5;
+    const totalLimit = baseLimit + extraSeats;
+
+    const employeesCount = employees.length;
+
+    // Permitir añadir si: admin O (es empresa Y no ha llegado al total comprado)
+    const canAddWithoutPaying = isEmpresa
+        ? employeesCount < totalLimit
+        : user?.role === 'admin';
+
+    const handleAddClick = () => {
+        if (canAddWithoutPaying) {
+            setIsAddEmployeeModalOpen(true);
+        } else {
+            // Necesita comprar más asientos
+            setIsBuyExtraSeatsModalOpen(true);
+        }
+    }
 
     useEffect(() => {
         if (!user) {
@@ -59,6 +91,12 @@ export function NominasTab() {
                 onClose={() => setIsAddEmployeeModalOpen(false)}
                 onEmployeeAdded={() => { /* Could trigger a refetch if needed */ }}
             />
+
+            <BuyExtraSeatsModal
+                isOpen={isBuyExtraSeatsModalOpen}
+                onClose={() => setIsBuyExtraSeatsModalOpen(false)}
+            />
+
             <div className="space-y-8">
                 <div className="bg-white rounded-[32px] p-8 border border-gray-100 shadow-xl shadow-gray-200/50 relative overflow-hidden">
                     {/* Elementos decorativos de fondo */}
@@ -85,28 +123,33 @@ export function NominasTab() {
 
                         <div className="flex flex-col gap-4 min-w-[280px]">
                             <Button
-                                onClick={() => setIsAddEmployeeModalOpen(true)}
-                                disabled={!canAddEmployee}
+                                onClick={handleAddClick}
                                 className="h-12 px-6 rounded-2xl shadow-lg shadow-primary/20 hover:scale-[1.02] transition-all font-bold gap-2"
                             >
                                 <PlusCircle className="h-5 w-5" />
-                                Añadir Nuevo Talento
+                                {canAddWithoutPaying ? 'Añadir Nuevo Talento' : 'Comprar Asientos Extra'}
                             </Button>
 
                             {isEmpresa && (
-                                <div className="space-y-2 px-1">
+                                <div className="space-y-3 px-1">
                                     <div className="flex items-center justify-between text-[11px] font-black uppercase tracking-widest text-muted-foreground">
-                                        <span>Cupo de Plantilla</span>
+                                        <span>Cupo Total</span>
                                         <span className={cn(
-                                            employees.length >= employeeLimit ? "text-rose-500" : "text-primary"
+                                            employees.length >= totalLimit ? "text-rose-500" : "text-primary"
                                         )}>
-                                            {employees.length} / {employeeLimit}
+                                            {employees.length} / {totalLimit}
                                         </span>
                                     </div>
                                     <Progress
-                                        value={(employees.length / employeeLimit) * 100}
+                                        value={(employees.length / totalLimit) * 100}
                                         className="h-1.5 rounded-full bg-gray-100"
                                     />
+                                    <div className="flex justify-between items-center text-[10px] font-bold text-gray-500 pt-1">
+                                        <span>Plan Base: {baseLimit}</span>
+                                        {extraSeats > 0 && <span className="text-amber-600">+ {extraSeats} Extra Comprados</span>}
+                                        {/* DEBUG - TODO: Remove later */}
+                                        <span className="text-[9px] text-gray-300 hidden">Inv: {extraSeats}</span>
+                                    </div>
                                 </div>
                             )}
                         </div>

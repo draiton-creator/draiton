@@ -102,7 +102,34 @@ export async function POST(req: Request) {
       const session = event.data.object as any;
       const userId = session.metadata?.userId;
 
-      // Validar userId
+      // --- NUEVO: Manejo de compra de "Asientos Extra" ---
+      console.log('🔍 Webhook Check:', {
+        type: session.metadata?.type,
+        metadata: session.metadata,
+        subscription: session.subscription
+      });
+
+      if (session.metadata?.type === 'extra_seats_purchase') {
+        console.log(`✅ Detectada compra de extra seats para user=${userId}`);
+
+        if (userId && session.subscription) {
+          // Obtenemos la suscripción para saber la cantidad total
+          const sub = await stripe.subscriptions.retrieve(session.subscription as string);
+          const qty = sub.items.data[0].quantity || 0;
+
+          await adminDb.collection('users').doc(userId).update({
+            stripeExtraEmployeesSubscriptionId: session.subscription,
+            extraSeats: qty, // Guardamos el total de asientos comprados
+            updatedAt: FieldValue.serverTimestamp(),
+          });
+          console.log(`✅ User ${userId} updated with ${qty} extra seats.`);
+        }
+        // Retornamos aquí, no procesamos como "compra de plan principal"
+        return NextResponse.json({ received: true }, { status: 200 });
+      }
+      // ---------------------------------------------------
+
+      // Validar userId (Lógica original de planes principales)
       if (!userId || !(await validateUserId(userId))) {
         console.error('❌ Invalid userId from checkout session:', userId);
         await logPaymentEvent('checkout.failed', userId || 'unknown', {
@@ -197,7 +224,10 @@ export async function POST(req: Request) {
       const subscription = event.data.object as any;
 
       try {
-        const snapshot = await adminDb
+        // ----------------------------------------------------------------
+        // CASO A: Suscripción PRINCIPAL (Plan Mensual/Anual)
+        // ----------------------------------------------------------------
+        let snapshot = await adminDb
           .collection('users')
           .where('stripeSubscriptionId', '==', subscription.id)
           .limit(1)
@@ -236,10 +266,54 @@ export async function POST(req: Request) {
             });
 
             console.log(
-              `✅ Subscription updated: user=${userId}, role=${newRole}`
+              `✅ Main Subscription updated: user=${userId}, role=${newRole}`
             );
           }
         }
+
+        // ----------------------------------------------------------------
+        // CASO B: Suscripción de EXTRAS (Asientos)
+        // ----------------------------------------------------------------
+        // Buscamos si esta subscripción tiene metadatos de "extra_seats"
+        const isExtraSeatsSub = subscription.metadata?.type === 'extra_seats_purchase';
+
+        if (isExtraSeatsSub) {
+          const userId = subscription.metadata?.userId;
+          if (userId) {
+            const qty = subscription.items.data[0].quantity || 0;
+
+            await adminDb.collection('users').doc(userId).update({
+              extraSeats: qty,
+              stripeExtraEmployeesSubscriptionId: subscription.id, // Aseguramos que se guarde el ID también aquí
+              updatedAt: FieldValue.serverTimestamp(),
+            });
+
+            console.log(`✅ Extra Seats Subscription updated (via metadata): user=${userId}, new_qty=${qty}`);
+          } else {
+            console.error('❌ Extra Seats Subscription missing userId in metadata');
+          }
+        }
+        // Si no tiene metadata, intentamos fallback por ID (por compatibilidad con antiguas)
+        else {
+          const extraSnapshot = await adminDb
+            .collection('users')
+            .where('stripeExtraEmployeesSubscriptionId', '==', subscription.id)
+            .limit(1)
+            .get();
+
+          if (!extraSnapshot.empty) {
+            const userId = extraSnapshot.docs[0].id;
+            const qty = subscription.items.data[0].quantity || 0;
+
+            await adminDb.collection('users').doc(userId).update({
+              extraSeats: qty,
+              updatedAt: FieldValue.serverTimestamp(),
+            });
+
+            console.log(`✅ Extra Seats Subscription updated (via ID lookup): user=${userId}, new_qty=${qty}`);
+          }
+        }
+
       } catch (error) {
         console.error('❌ Error processing subscription update:', error);
         await logPaymentEvent('subscription.update_error', 'unknown', {
