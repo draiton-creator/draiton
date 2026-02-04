@@ -15,142 +15,164 @@ import { useToast } from '@/hooks/use-toast';
 import { useRouter } from 'next/navigation';
 import { createCheckoutSession } from '@/lib/stripe-extension';
 
-// --- COMPONENTE ACTUALIZADO ---
-// Ahora usa la extensión de Firebase para Stripe
 const SubscriptionButton = ({
-    planId,
-    user,
-    disabled,
-    planType,
-    billingCycle
+  planId,
+  user,
+  disabled,
+  planType,
+  billingCycle
 }: {
-    planId: string,
-    user: any,
-    disabled: boolean,
-    planType: string,
-    billingCycle: string
+  planId: string,
+  user: any,
+  disabled: boolean,
+  planType: string,
+  billingCycle: string
 }) => {
-    const [loading, setLoading] = useState(false);
-    const { toast } = useToast();
-    const router = useRouter();
+  const [loading, setLoading] = useState(false);
+  const { toast } = useToast();
+  const router = useRouter();
 
-    const handleCheckout = async () => {
-        setLoading(true);
+  const handleCheckout = async () => {
+    setLoading(true);
 
-        if (!user) {
-            // CORRECCIÓN: Construimos la URL limpia directamente (ej: pro_anual)
-            // Esto encajará perfecto con el código de RegisterPage
-            const cleanPlanParam = `${planType}_${billingCycle}`;
-            console.log("Redirigiendo a registro con plan:", cleanPlanParam);
-            router.push(`/register?plan=${cleanPlanParam}`);
-            return;
-        }
+    if (!user) {
+      // CORRECCIÓN: Construimos la URL limpia directamente (ej: pro_anual)
+      // Esto encajará perfecto con el código de RegisterPage
+      const cleanPlanParam = `${planType}_${billingCycle}`;
+      console.log("Redirigiendo a registro con plan:", cleanPlanParam);
+      router.push(`/register?plan=${cleanPlanParam}`);
+      return;
+    }
 
-        // Si ya está logueado, iniciamos pago directo usando la extensión
-        try {
-            // URL de éxito y cancelación
-            const successUrl = `${window.location.origin}/dashboard?payment_success=true`;
-            const cancelUrl = `${window.location.origin}/register?canceled=true`;
+    // Si ya está logueado, iniciamos pago directo usando nuestra API
+    try {
+      // URL de éxito y cancelación
+      const successUrl = `${window.location.origin}/dashboard?payment_success=true`;
+      const cancelUrl = `${window.location.origin}/register?canceled=true`;
 
-            // Llamamos a la función que interactúa con la extensión de Firebase
-            await createCheckoutSession(user.uid, planId, successUrl, cancelUrl);
-        } catch (error: any) {
-            toast({
-                variant: 'destructive',
-                title: 'Error',
-                description: error.message || 'No se pudo iniciar el proceso de pago.'
-            });
-            setLoading(false);
-        }
-    };
+      // Llamar a nuestra API personalizada de checkout
+      const response = await fetch('/api/billing/create-checkout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          priceId: planId,
+          userId: user.uid,
+          successUrl,
+          cancelUrl,
+        }),
+      });
 
-    return (
-        <Button onClick={handleCheckout} disabled={loading || disabled} className="w-full">
-            {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Elegir Plan'}
-        </Button>
-    )
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Error al crear sesión de checkout');
+      }
+
+      if (data.url) {
+        // Redirigir a Stripe Checkout
+        window.location.assign(data.url);
+      } else {
+        throw new Error('No se recibió URL de checkout');
+      }
+    } catch (error: any) {
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: error.message || 'No se pudo iniciar el proceso de pago.'
+      });
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Button onClick={handleCheckout} disabled={loading || disabled} className="w-full">
+      {loading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Elegir Plan'}
+    </Button>
+  )
 }
 // --- FIN COMPONENTE ---
 
 
 const pricing = {
-    mensual: {
-        pro: 9.95,
-        empresa: 58,
-    },
-    anual: {
-        pro: 4.95,
-        empresa: 29,
-    }
+  mensual: {
+    pro: 9.95,
+    empresa: 58,
+  },
+  anual: {
+    pro: 4.95,
+    empresa: 29,
+  }
 };
 
 const plans = (billingCycle: 'anual' | 'mensual') => [
-    {
-        name: 'Gratis',
-        description: 'Ideal para empezar y probar la plataforma.',
-        price: '0€',
-        priceSuffix: '/mes',
-        icon: <User className="h-8 w-8 text-primary" />,
-        features: [
-            'Panel de control',
-            'Gestión básica de documentos y gastos',
-            'CRM limitado',
-            '1 Proyecto'
-        ],
-        plan: 'free',
-        buttonText: 'Empezar con el Plan Gratis',
-        buttonLink: '/register?plan=free',
-        priceId: ''
-    },
-    {
-        name: 'Autónomo (Pro)',
-        description: 'Perfecto para profesionales que quieren crecer.',
-        price: `${pricing[billingCycle].pro.toLocaleString('es-ES')}€`,
-        priceSuffix: '/mes',
-        icon: <Briefcase className="h-8 w-8 text-primary" />,
-        features: [
-            'Todo lo del plan Gratis',
-            'Documentos, gastos y proyectos ilimitados',
-            'Herramientas IA de Marketing y Web',
-            'Automatizaciones'
-        ],
-        plan: 'pro', // Este string es importante
-        buttonText: 'Elegir Plan Pro',
-        priceId: billingCycle === 'anual' ? process.env.NEXT_PUBLIC_STRIPE_PRO_PRICE_ID_ANUAL : process.env.NEXT_PUBLIC_STRIPE_PRO_PRICE_ID_MENSUAL,
-    },
-    {
-        name: 'Empresa',
-        description: 'Para negocios que necesitan herramientas de colaboración.',
-        price: `${pricing[billingCycle].empresa.toLocaleString('es-ES')}€`,
-        priceSuffix: '/mes',
-        icon: <Building className="h-8 w-8 text-primary" />,
-        features: [
-            'Todo lo del plan Pro',
-            'Gestión de Empleados',
-            'Generación de Nóminas',
-            'Control Horario (Fichajes)'
-        ],
-        plan: 'empresa', // Este string es importante
-        buttonText: 'Elegir Plan Empresa',
-        priceId: billingCycle === 'anual' ? process.env.NEXT_PUBLIC_STRIPE_EMPRESA_PRICE_ID_ANUAL : process.env.NEXT_PUBLIC_STRIPE_EMPRESA_PRICE_ID_MENSUAL,
-    },
-    {
-        name: 'Gestorías',
-        description: 'Una solución a medida para gestorías y asesorías.',
-        price: 'Personalizado',
-        priceSuffix: '',
-        icon: <Briefcase className="h-8 w-8 text-primary" />,
-        features: [
-            'Todo lo del plan Empresa',
-            'Gestión multi-cliente',
-            'Panel de control para gestor',
-            'Marca blanca y soporte dedicado'
-        ],
-        plan: 'gestoria',
-        buttonText: 'Contactar',
-        buttonLink: 'mailto:info@draiton.es?subject=Plan%20Gestor%C3%ADa',
-        priceId: ''
-    }
+  {
+    name: 'Gratis',
+    description: 'Ideal para empezar y probar la plataforma.',
+    price: '0€',
+    priceSuffix: '/mes',
+    icon: <User className="h-8 w-8 text-primary" />,
+    features: [
+      'Panel de control',
+      'Gestión básica de documentos y gastos',
+      'CRM limitado',
+      '1 Proyecto'
+    ],
+    plan: 'free',
+    buttonText: 'Empezar con el Plan Gratis',
+    buttonLink: '/register?plan=free',
+    priceId: ''
+  },
+  {
+    name: 'Autónomo (Pro)',
+    description: 'Perfecto para profesionales que quieren crecer.',
+    price: `${pricing[billingCycle].pro.toLocaleString('es-ES')}€`,
+    priceSuffix: '/mes',
+    icon: <Briefcase className="h-8 w-8 text-primary" />,
+    features: [
+      'Todo lo del plan Gratis',
+      'Documentos, gastos y proyectos ilimitados',
+      'Herramientas IA de Marketing y Web',
+      'Automatizaciones'
+    ],
+    plan: 'pro', // Este string es importante
+    buttonText: 'Elegir Plan Pro',
+    priceId: billingCycle === 'anual' ? process.env.NEXT_PUBLIC_STRIPE_PRO_PRICE_ID_ANUAL : process.env.NEXT_PUBLIC_STRIPE_PRO_PRICE_ID_MENSUAL,
+  },
+  {
+    name: 'Empresa',
+    description: 'Para negocios que necesitan herramientas de colaboración.',
+    price: `${pricing[billingCycle].empresa.toLocaleString('es-ES')}€`,
+    priceSuffix: '/mes',
+    icon: <Building className="h-8 w-8 text-primary" />,
+    features: [
+      'Todo lo del plan Pro',
+      'Gestión de Empleados',
+      'Generación de Nóminas',
+      'Control Horario (Fichajes)'
+    ],
+    plan: 'empresa', // Este string es importante
+    buttonText: 'Elegir Plan Empresa',
+    priceId: billingCycle === 'anual' ? process.env.NEXT_PUBLIC_STRIPE_EMPRESA_PRICE_ID_ANUAL : process.env.NEXT_PUBLIC_STRIPE_EMPRESA_PRICE_ID_MENSUAL,
+  },
+  {
+    name: 'Gestorías',
+    description: 'Una solución a medida para gestorías y asesorías.',
+    price: 'Personalizado',
+    priceSuffix: '',
+    icon: <Briefcase className="h-8 w-8 text-primary" />,
+    features: [
+      'Todo lo del plan Empresa',
+      'Gestión multi-cliente',
+      'Panel de control para gestor',
+      'Marca blanca y soporte dedicado'
+    ],
+    plan: 'gestoria',
+    buttonText: 'Contactar',
+    buttonLink: 'mailto:info@draiton.es?subject=Plan%20Gestor%C3%ADa',
+    priceId: ''
+  }
 ];
 
 export default function SeleccionarPlanPage() {
@@ -162,25 +184,25 @@ export default function SeleccionarPlanPage() {
       <Header />
       <main className="flex-1 px-4 sm:px-6 lg:px-8 py-12 md:py-20">
         <div className="mx-auto mb-12 max-w-2xl text-center">
-            <h1 className="text-3xl font-bold tracking-tighter sm:text-4xl">Elige tu Plan para Empezar</h1>
-            <p className="mt-4 text-muted-foreground">
+          <h1 className="text-3xl font-bold tracking-tighter sm:text-4xl">Elige tu Plan para Empezar</h1>
+          <p className="mt-4 text-muted-foreground">
             Selecciona el plan que mejor se adapte a tus necesidades. Puedes cambiarlo más adelante.
-            </p>
+          </p>
         </div>
 
         <div className="flex justify-center items-center gap-4 mb-10">
-            <Label htmlFor="billing-cycle" className={billingCycle === 'mensual' ? 'text-primary font-semibold' : 'text-muted-foreground'}>
-              Pago Mensual
-            </Label>
-            <Switch
-              id="billing-cycle"
-              checked={billingCycle === 'anual'}
-              onCheckedChange={(checked) => setBillingCycle(checked ? 'anual' : 'mensual')}
-            />
-            <Label htmlFor="billing-cycle" className={billingCycle === 'anual' ? 'text-primary font-semibold' : 'text-muted-foreground'}>
-              Pago Anual
-              <Badge variant="secondary" className="ml-2 bg-green-100 text-green-800">Oferta de lanzamiento 50% descuento</Badge>
-            </Label>
+          <Label htmlFor="billing-cycle" className={billingCycle === 'mensual' ? 'text-primary font-semibold' : 'text-muted-foreground'}>
+            Pago Mensual
+          </Label>
+          <Switch
+            id="billing-cycle"
+            checked={billingCycle === 'anual'}
+            onCheckedChange={(checked) => setBillingCycle(checked ? 'anual' : 'mensual')}
+          />
+          <Label htmlFor="billing-cycle" className={billingCycle === 'anual' ? 'text-primary font-semibold' : 'text-muted-foreground'}>
+            Pago Anual
+            <Badge variant="secondary" className="ml-2 bg-green-100 text-green-800">Oferta de lanzamiento 50% descuento</Badge>
+          </Label>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 max-w-7xl mx-auto">
@@ -214,11 +236,11 @@ export default function SeleccionarPlanPage() {
                 ) : (
                   // AQUÍ PASAMOS LOS DATOS CORRECTAMENTE:
                   <SubscriptionButton
-                      planId={plan.priceId!}
-                      user={user}
-                      disabled={!plan.priceId}
-                      planType={plan.plan} // 'pro' o 'empresa'
-                      billingCycle={billingCycle} // 'anual' o 'mensual'
+                    planId={plan.priceId!}
+                    user={user}
+                    disabled={!plan.priceId}
+                    planType={plan.plan} // 'pro' o 'empresa'
+                    billingCycle={billingCycle} // 'anual' o 'mensual'
                   />
                 )}
               </CardContent>
