@@ -19,9 +19,10 @@ interface FichajeEditableProps {
     icon: React.ReactNode;
     hasPendingRequest: boolean;
     requestedTime: Date | null;
+    onEditClick?: (fichaje: Fichaje) => void;
 }
 
-export const FichajeEditable: React.FC<FichajeEditableProps> = ({ fichaje, bgColor, textColor, icon, hasPendingRequest, requestedTime }) => {
+export const FichajeEditable: React.FC<FichajeEditableProps> = ({ fichaje, bgColor, textColor, icon, hasPendingRequest, requestedTime, onEditClick }) => {
     const { user } = useContext(AuthContext);
     const { toast } = useToast();
     const [isEditing, setIsEditing] = useState(false);
@@ -104,7 +105,7 @@ export const FichajeEditable: React.FC<FichajeEditableProps> = ({ fichaje, bgCol
                         </SelectContent>
                     </Select>
                     <Button
-                        size="xs"
+                        size="sm"
                         variant="ghost"
                         onClick={handleSaveEdit}
                         disabled={loading}
@@ -113,7 +114,7 @@ export const FichajeEditable: React.FC<FichajeEditableProps> = ({ fichaje, bgCol
                         <Save className="h-3 w-3" />
                     </Button>
                     <Button
-                        size="xs"
+                        size="sm"
                         variant="ghost"
                         onClick={() => setIsEditing(false)}
                         disabled={loading}
@@ -136,9 +137,15 @@ export const FichajeEditable: React.FC<FichajeEditableProps> = ({ fichaje, bgCol
                             </span>
                         )}
                         <Button
-                            size="xs"
+                            size="sm"
                             variant="ghost"
-                            onClick={() => setIsEditing(true)}
+                            onClick={() => {
+                                if (onEditClick) {
+                                    onEditClick(fichaje);
+                                } else {
+                                    setIsEditing(true);
+                                }
+                            }}
                             disabled={loading}
                             className="h-6 w-6 p-0 ml-1"
                         >

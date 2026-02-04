@@ -135,7 +135,7 @@ service cloud.firestore {
          // Permitir al empleado actualizar ciertos campos de su propio perfil
          (request.auth.uid == employeeId &&
           // Verificar que todos los campos que se están actualizando estén en la lista permitida
-          request.writeFields.hasOnly([
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'phone',
             'educationLevel',
             'nationality',
@@ -211,7 +211,7 @@ service cloud.firestore {
        allow update: if isResourceOwner() || isAdmin();
        
        allow update: if request.auth.uid == resource.data.employeeId &&
-                      request.writeFields.hasAll(['requestStatus', 'requestedTimestamp']);
+                      request.resource.data.diff(resource.data).affectedKeys().hasAll(['requestStatus', 'requestedTimestamp']);
 
        allow delete: if isResourceOwner() || isAdmin();
 
@@ -338,7 +338,13 @@ service cloud.firestore {
       allow list: if request.auth != null && (request.query.where.ownerId == request.auth.uid || isAdmin());
     }
 
-    // --- Stripe Customers (Extension) ---
+    // --- Stripe Products (Extension) ---
+    match /products/{id} {
+      allow read: if true;
+      match /prices/{id} { allow read: if true; }
+      match /tax_rates/{id} { allow read: if true; }
+    }
+
     match /customers/{uid} {
       allow read, write: if request.auth != null && (request.auth.uid == uid || isAdmin());
       

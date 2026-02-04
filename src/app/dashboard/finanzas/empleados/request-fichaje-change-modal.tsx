@@ -42,9 +42,9 @@ export function RequestFichajeChangeModal({ isOpen, onClose, fichaje }: RequestF
         setLoading(true);
         try {
             const newDateTime = new Date(`${date}T${time}`);
-            
+
             const requestData = {
-                employeeId: fichaje.employeeId,
+                employeeId: user.uid, // This must match request.auth.uid for security rules
                 fichajeId: fichaje.id,
                 ownerId: fichaje.ownerId,
                 requestedBy: user.uid,
@@ -58,7 +58,7 @@ export function RequestFichajeChangeModal({ isOpen, onClose, fichaje }: RequestF
 
             await addDoc(collection(db, 'fichajeChangeRequests'), requestData);
 
-            // Optionally, update the fichaje to indicate a pending change
+            // Update the fichaje to indicate a pending change (now allowed by updated rules)
             const fichajeRef = doc(db, 'fichajes', fichaje.id);
             await updateDoc(fichajeRef, {
                 requestStatus: 'pending',

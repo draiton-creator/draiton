@@ -7,7 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { format, isSameDay, eachDayOfInterval, startOfWeek, endOfWeek, addWeeks, subWeeks } from 'date-fns';
 import { es } from 'date-fns/locale';
-import { LogIn, LogOut, Coffee, Calendar as CalendarIcon, Edit3, Save, X, Download, AlertCircle } from 'lucide-react';
+import { LogIn, LogOut, Coffee, Clock, Calendar as CalendarIcon, Edit3, Save, X, Download, AlertCircle } from 'lucide-react';
 import { FichajeEditable } from './fichaje-editable';
 import type { Fichaje, Employee, BreakDetails } from '../types';
 import { Timestamp, serverTimestamp, collection, addDoc, doc, updateDoc, getDoc } from 'firebase/firestore';
@@ -17,6 +17,8 @@ import { AuthContext } from '@/context/auth-context';
 import { Badge } from '@/components/ui/badge';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
+import { RequestFichajeChangeModal } from '../../finanzas/empleados/request-fichaje-change-modal';
+import { EditFichajeModal } from '../../finanzas/empleados/edit-fichaje-modal';
 
 interface DetailedWeeklyTimesheetProps {
     employee: Employee;
@@ -29,24 +31,24 @@ const calculateDailyHours = (dayFichajes: Fichaje[]) => {
     if (!dayFichajes || dayFichajes.length === 0) return { hours: 0, minutes: 0, entries: [], breaks: [] };
 
     const sortedFichajes = [...dayFichajes].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
-    
+
     const entries = sortedFichajes.filter(f => f.type === 'Entrada');
     const exits = sortedFichajes.filter(f => f.type === 'Salida');
     const breaks = sortedFichajes.filter(f => f.type === 'Inicio Descanso' || f.type === 'Fin Descanso');
-    
+
     let totalMinutes = 0;
-    
+
     for (let i = 0; i < entries.length; i++) {
         const entry = entries[i];
         const nextExits = exits.filter(exit => exit.timestamp >= entry.timestamp);
         if (nextExits.length > 0) {
             const exit = nextExits[0];
             let sessionMinutes = (exit.timestamp.getTime() - entry.timestamp.getTime()) / (1000 * 60);
-            
-            const sessionBreaks = breaks.filter(breakEvent => 
+
+            const sessionBreaks = breaks.filter(breakEvent =>
                 breakEvent.timestamp > entry.timestamp && breakEvent.timestamp < exit.timestamp
             );
-            
+
             for (let j = 0; j < sessionBreaks.length; j++) {
                 if (sessionBreaks[j].type === 'Inicio Descanso') {
                     const nextBreak = sessionBreaks[j + 1];
@@ -57,17 +59,17 @@ const calculateDailyHours = (dayFichajes: Fichaje[]) => {
                     }
                 }
             }
-            
+
             totalMinutes += Math.max(0, sessionMinutes);
         }
     }
-    
+
     const hours = Math.floor(totalMinutes / 60);
     const minutes = Math.floor(totalMinutes % 60);
-    
-    return { 
-        hours, 
-        minutes, 
+
+    return {
+        hours,
+        minutes,
         entries: entries.map(e => format(e.timestamp, 'HH:mm')),
         breaks: breaks.map(b => ({
             type: b.type,
@@ -110,7 +112,7 @@ export function DetailedWeeklyTimesheet({ employee, fichajes, currentDate }: Det
             return total + dailyHours.hours * 60 + dailyHours.minutes;
         }, 0);
     }, [weekDays, fichajesByDay]);
-    
+
     const weeklyHours = Math.floor(weeklyTotal / 60);
     const weeklyMinutes = weeklyTotal % 60;
 
@@ -119,6 +121,21 @@ export function DetailedWeeklyTimesheet({ employee, fichajes, currentDate }: Det
     const [newFichajeTime, setNewFichajeTime] = useState('09:00');
     const [newFichajeType, setNewFichajeType] = useState<Fichaje['type']>('Entrada');
     const [newFichajeJustification, setNewFichajeJustification] = useState('');
+
+    // Modal states
+    const [fichajeToEditOrRequest, setFichajeToEditOrRequest] = useState<Fichaje | null>(null);
+    const [isRequestModalOpen, setIsRequestModalOpen] = useState(false);
+    const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+
+    const handleFichajeEditClick = (fichaje: Fichaje) => {
+        setFichajeToEditOrRequest(fichaje);
+        // Check if the current user is the owner (admin) of the employee
+        if (user?.uid === employee.ownerId) {
+            setIsEditModalOpen(true);
+        } else {
+            setIsRequestModalOpen(true);
+        }
+    };
 
 
     const handleAddNewFichaje = async (day: Date) => {
@@ -167,7 +184,7 @@ export function DetailedWeeklyTimesheet({ employee, fichajes, currentDate }: Det
     const generatePDF = async () => {
         const pdfDoc = new jsPDF();
         // ... (PDF generation logic from WeeklyFichajesModal - simplified for now, could be passed as prop or extracted to utility)
-        
+
         // Placeholder for PDF generation
         pdfDoc.setFontSize(18);
         pdfDoc.text('Hoja de Cálculo de Fichajes (Vista Previa)', 10, 20);
@@ -202,13 +219,33 @@ export function DetailedWeeklyTimesheet({ employee, fichajes, currentDate }: Det
 
         const finalY = (pdfDoc as any).lastAutoTable.finalY || 100;
         pdfDoc.setFontSize(12);
-        pdfDoc.setFont(undefined, 'bold');
+        pdfDoc.setFont('helvetica', 'bold');
         pdfDoc.text(`Total Semanal: ${String(weeklyHours).padStart(2, '0')}:${String(weeklyMinutes).padStart(2, '0')}`, 20, finalY + 10);
         pdfDoc.save(`hoja-calculo-${employee.name}-${format(weekStart, 'yyyy-MM-dd')}.pdf`);
     };
 
     return (
         <div className="space-y-6">
+            {fichajeToEditOrRequest && (
+                <>
+                    <RequestFichajeChangeModal
+                        isOpen={isRequestModalOpen}
+                        onClose={() => {
+                            setIsRequestModalOpen(false);
+                            setFichajeToEditOrRequest(null);
+                        }}
+                        fichaje={fichajeToEditOrRequest}
+                    />
+                    <EditFichajeModal
+                        isOpen={isEditModalOpen}
+                        onClose={() => {
+                            setIsEditModalOpen(false);
+                            setFichajeToEditOrRequest(null);
+                        }}
+                        fichaje={fichajeToEditOrRequest}
+                    />
+                </>
+            )}
             <div className="flex justify-between items-center">
                 <h2 className="text-xl font-bold">Detalle Semanal de Fichajes</h2>
                 <div className="flex items-center gap-1">
@@ -360,7 +397,7 @@ export function DetailedWeeklyTimesheet({ employee, fichajes, currentDate }: Det
                                                 let icon, bgColor, textColor;
 
                                                 const hasPendingRequest = fichaje.requestStatus === 'pending';
-                                                const requestedTime = fichaje.requestedTimestamp ? new Date(fichaje.requestedTimestamp.seconds * 1000) : null;
+                                                const requestedTime = fichaje.requestedTimestamp ? (fichaje.requestedTimestamp instanceof Timestamp ? fichaje.requestedTimestamp.toDate() : new Date(fichaje.requestedTimestamp)) : null;
 
                                                 switch (fichaje.type) {
                                                     case 'Entrada':
@@ -395,16 +432,17 @@ export function DetailedWeeklyTimesheet({ employee, fichajes, currentDate }: Det
                                                 // If the user wants full editable functionality here,
                                                 // FichajeEditable would need to be a separate component.
                                                 return (
-                                                <FichajeEditable
-                                                    key={`${fichaje.id}-${idx}`}
-                                                    fichaje={fichaje}
-                                                    bgColor={bgColor}
-                                                    textColor={textColor}
-                                                    icon={icon}
-                                                    hasPendingRequest={hasPendingRequest}
-                                                    requestedTime={requestedTime}
-                                                />
-                                            );
+                                                    <FichajeEditable
+                                                        key={`${fichaje.id}-${idx}`}
+                                                        fichaje={fichaje}
+                                                        bgColor={bgColor}
+                                                        textColor={textColor}
+                                                        icon={icon}
+                                                        hasPendingRequest={hasPendingRequest}
+                                                        requestedTime={requestedTime}
+                                                        onEditClick={handleFichajeEditClick}
+                                                    />
+                                                );
                                             })}
                                         </div>
                                     ) : (
@@ -413,61 +451,61 @@ export function DetailedWeeklyTimesheet({ employee, fichajes, currentDate }: Det
 
                                     {/* Formulario para añadir nuevo fichaje */}
                                     {showAddFichajeForm && selectedDayForNewFichaje &&
-                                     format(selectedDayForNewFichaje, 'yyyy-MM-dd') === dayKey && (
-                                        <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
-                                            <h5 className="font-medium text-blue-800 mb-2">Añadir nuevo fichaje</h5>
-                                            <div className="space-y-2">
-                                                <div className="flex gap-2">
+                                        format(selectedDayForNewFichaje, 'yyyy-MM-dd') === dayKey && (
+                                            <div className="mt-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                                                <h5 className="font-medium text-blue-800 mb-2">Añadir nuevo fichaje</h5>
+                                                <div className="space-y-2">
+                                                    <div className="flex gap-2">
+                                                        <Input
+                                                            type="time"
+                                                            value={newFichajeTime}
+                                                            onChange={(e) => setNewFichajeTime(e.target.value)}
+                                                            className="w-24"
+                                                        />
+                                                        <Select value={newFichajeType} onValueChange={(val: Fichaje['type']) => setNewFichajeType(val)}>
+                                                            <SelectTrigger className="w-32">
+                                                                <SelectValue placeholder="Tipo" />
+                                                            </SelectTrigger>
+                                                            <SelectContent>
+                                                                <SelectItem value="Entrada">Entrada</SelectItem>
+                                                                <SelectItem value="Salida">Salida</SelectItem>
+                                                                <SelectItem value="Inicio Descanso">Inicio Descanso</SelectItem>
+                                                                <SelectItem value="Fin Descanso">Fin Descanso</SelectItem>
+                                                            </SelectContent>
+                                                        </Select>
+                                                    </div>
                                                     <Input
-                                                        type="time"
-                                                        value={newFichajeTime}
-                                                        onChange={(e) => setNewFichajeTime(e.target.value)}
-                                                        className="w-24"
+                                                        placeholder="Justificación (obligatorio)"
+                                                        value={newFichajeJustification}
+                                                        onChange={(e) => setNewFichajeJustification(e.target.value)}
+                                                        className="text-sm"
                                                     />
-                                                    <Select value={newFichajeType} onValueChange={setNewFichajeType}>
-                                                        <SelectTrigger className="w-32">
-                                                            <SelectValue placeholder="Tipo" />
-                                                        </SelectTrigger>
-                                                        <SelectContent>
-                                                            <SelectItem value="Entrada">Entrada</SelectItem>
-                                                            <SelectItem value="Salida">Salida</SelectItem>
-                                                            <SelectItem value="Inicio Descanso">Inicio Descanso</SelectItem>
-                                                            <SelectItem value="Fin Descanso">Fin Descanso</SelectItem>
-                                                        </SelectContent>
-                                                    </Select>
-                                                </div>
-                                                <Input
-                                                    placeholder="Justificación (obligatorio)"
-                                                    value={newFichajeJustification}
-                                                    onChange={(e) => setNewFichajeJustification(e.target.value)}
-                                                    className="text-sm"
-                                                />
-                                                <div className="flex gap-2 mt-2">
-                                                    <Button
-                                                        size="sm"
-                                                        onClick={() => handleAddNewFichaje(day)}
-                                                        disabled={!newFichajeJustification.trim()}
-                                                        className="flex-1"
-                                                    >
-                                                        Añadir
-                                                    </Button>
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline"
-                                                        onClick={() => {
-                                                            setShowAddFichajeForm(false);
-                                                            setNewFichajeTime('09:00');
-                                                            setNewFichajeType('Entrada');
-                                                            setNewFichajeJustification('');
-                                                        }}
-                                                        className="flex-1"
-                                                    >
-                                                        Cancelar
-                                                    </Button>
+                                                    <div className="flex gap-2 mt-2">
+                                                        <Button
+                                                            size="sm"
+                                                            onClick={() => handleAddNewFichaje(day)}
+                                                            disabled={!newFichajeJustification.trim()}
+                                                            className="flex-1"
+                                                        >
+                                                            Añadir
+                                                        </Button>
+                                                        <Button
+                                                            size="sm"
+                                                            variant="outline"
+                                                            onClick={() => {
+                                                                setShowAddFichajeForm(false);
+                                                                setNewFichajeTime('09:00');
+                                                                setNewFichajeType('Entrada');
+                                                                setNewFichajeJustification('');
+                                                            }}
+                                                            className="flex-1"
+                                                        >
+                                                            Cancelar
+                                                        </Button>
+                                                    </div>
                                                 </div>
                                             </div>
-                                        </div>
-                                    )}
+                                        )}
                                 </div>
                             );
                         })}
