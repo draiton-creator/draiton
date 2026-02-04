@@ -8,7 +8,7 @@
 
 'use client';
 
-import { createContext, useState, useEffect, useContext, ReactNode, useMemo } from 'react';
+import { createContext, useState, useEffect, useContext, ReactNode, useMemo, useRef } from 'react';
 import { User as FirebaseUser } from 'firebase/auth';
 import { doc, onSnapshot, setDoc, updateDoc, getDoc, serverTimestamp } from 'firebase/firestore';
 import { auth as clientAuth, db, analytics } from '@/lib/firebase/config';
@@ -25,6 +25,8 @@ export interface User extends FirebaseUser {
   role?: UserRole;
   company?: CompanySettings;
   companyOwnerId?: string;
+  extraSeats?: number;
+  createdAt?: any;
 }
 
 interface AuthContextType {
@@ -81,6 +83,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
   };
 
+  // Ref para almacenar la función de desuscripción del documento de usuario
+  // Esto es necesario porque onAuthStateChanged no maneja la limpieza retornada por su callback
+  const unsubscribeDocRef = useRef<(() => void) | null>(null);
+
   useEffect(() => {
     if (analytics) {
       console.log('Firebase Analytics initialized');
@@ -95,7 +101,13 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }
 
     const unsubscribe = onAuthStateChanged(clientAuth, async (firebaseUser) => {
-      // Si no hay usuario (es decir, se ha cerrado sesión), limpiar inmediatamente
+      // 1. Limpiar listener anterior si existe (evita fugas y errores de permisos al salir)
+      if (unsubscribeDocRef.current) {
+        unsubscribeDocRef.current();
+        unsubscribeDocRef.current = null;
+      }
+
+      // 2. Si no hay usuario (es decir, se ha cerrado sesión)
       if (!firebaseUser) {
         setUser(null);
         setSimulatedRole(null);
@@ -129,15 +141,15 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           await updateDoc(userDocRef, { providerData: freshProviderData });
         }
       } catch (error) {
+        // Ignorar errores de permisos si ocurren justo al salir
         console.error("Error syncing user profile:", error);
       }
 
+      // 3. Crear nuevo listener
       const unsubscribeDoc = onSnapshot(userDocRef, (docSnap) => {
         const userData = docSnap.data();
         const fullUser = firebaseUser as User;
 
-        // Asignar propiedades personalizadas sin perder el prototipo (métodos como getIdToken)
-        // Excluimos propiedades nativas de Firebase User para evitar conflictos
         if (userData) {
           const { uid, email, displayName, photoURL, providerData, ...customData } = userData;
           Object.assign(fullUser, customData);
@@ -147,18 +159,26 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         setLoading(false);
       }, (error) => {
         console.error("Error fetching user data from Firestore:", error);
+        // Si falla por permisos (ej. logout en medio), no colapsar
         setUser(firebaseUser);
         setLoading(false);
       });
 
-      return () => unsubscribeDoc();
+      // Guardar referencia para limpiar después
+      unsubscribeDocRef.current = unsubscribeDoc;
+
     }, (error) => {
       console.error("Error with onIdTokenChanged:", error);
       setUser(null);
       setLoading(false);
     });
 
-    return () => unsubscribe();
+    return () => {
+      unsubscribe();
+      if (unsubscribeDocRef.current) {
+        unsubscribeDocRef.current();
+      }
+    };
   }, []);
 
   const effectiveRole = simulatedRole ?? user?.role;

@@ -10,6 +10,7 @@ import { Mail, Calendar, Building, Phone, MapPin, FileText, Banknote, UserX } fr
 import { format } from 'date-fns';
 import { es } from "date-fns/locale";
 import { InfoRow } from "./info-row";
+import { ExtraEmployeesManager } from "./extra-employees-manager";
 import { Separator } from "@/components/ui/separator";
 import { useState, useEffect, useContext } from 'react';
 import { collection, query, where, onSnapshot, getDocs, orderBy, doc, updateDoc } from 'firebase/firestore';
@@ -35,7 +36,7 @@ export function UserDetailCard({ user }: { user: User }) {
     const router = useRouter();
     const [isImpersonating, setIsImpersonating] = useState(false);
     const { user: adminUser } = useContext(AuthContext);
-    
+
     const handleImpersonate = async () => {
         if (!adminUser) {
             toast({ variant: "destructive", title: "Error", description: "No se pudo verificar al administrador para realizar esta acción." });
@@ -50,7 +51,7 @@ export function UserDetailCard({ user }: { user: User }) {
             const idToken = await adminUser.getIdToken();
             const response = await fetch('/api/admin/impersonate', {
                 method: 'POST',
-                headers: { 
+                headers: {
                     'Content-Type': 'application/json',
                     'Authorization': `Bearer ${idToken}`
                 },
@@ -65,7 +66,7 @@ export function UserDetailCard({ user }: { user: User }) {
             const { customToken } = await response.json();
 
             await signInWithCustomToken(auth, customToken);
-            
+
             toast({
                 title: 'Suplantación Exitosa',
                 description: `Has iniciado sesión como ${user.displayName}. Serás redirigido al panel de control.`,
@@ -84,7 +85,7 @@ export function UserDetailCard({ user }: { user: User }) {
             setIsImpersonating(false);
         }
     };
-    
+
     const company = user?.company;
 
     return (
@@ -106,10 +107,10 @@ export function UserDetailCard({ user }: { user: User }) {
                             <EditUserInformation user={user} />
                         </div>
                         <div className="mt-2 w-full border-t pt-4">
-                             <Button 
-                                variant="destructive" 
-                                size="sm" 
-                                onClick={handleImpersonate} 
+                            <Button
+                                variant="destructive"
+                                size="sm"
+                                onClick={handleImpersonate}
                                 disabled={isImpersonating || !adminUser || adminUser.uid === user.uid}
                                 className="w-full"
                             >
@@ -129,16 +130,16 @@ export function UserDetailCard({ user }: { user: User }) {
                     </CardHeader>
                     <CardContent className="space-y-4">
                         <InfoRow icon={Mail} label="Email" value={user.email} />
-                        <InfoRow 
-                            icon={Calendar} 
-                            label="Miembro desde" 
-                            value={user.createdAt ? format((user.createdAt as any).toDate(), "dd 'de' MMMM, yyyy", { locale: es }) : 'N/D'} 
+                        <InfoRow
+                            icon={Calendar}
+                            label="Miembro desde"
+                            value={user.createdAt ? format((user.createdAt as any).toDate(), "dd 'de' MMMM, yyyy", { locale: es }) : 'N/D'}
                         />
                     </CardContent>
                 </Card>
             </div>
 
-             {/* Columna Derecha */}
+            {/* Columna Derecha */}
             <div className="lg:col-span-2 space-y-6">
                 <Card>
                     <CardHeader>
@@ -204,6 +205,15 @@ export function UserDetailCard({ user }: { user: User }) {
                         <UserDocumentStats userId={user.uid} />
                     </CardContent>
                 </Card>
+
+                {/* Sección de Gestión Manual de Asientos Extra - Solo para Empresas */}
+                {user.role === 'empresa' && (
+                    <ExtraEmployeesManager
+                        userId={user.uid}
+                        currentExtraSeats={user.extraSeats || 0}
+                        userRole={user.role}
+                    />
+                )}
 
                 {/* Mostrar fichajes solo para usuarios de tipo empleado */}
                 {user.role === 'employee' && (
@@ -378,15 +388,7 @@ function EditCompanyInformation({ userId, company }: { userId: string, company: 
         }));
     };
 
-    const handleAddressChange = (field: string, value: string) => {
-        setFormData(prev => ({
-            ...prev,
-            address: {
-                ...prev.address,
-                [field]: value
-            }
-        }));
-    };
+
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -887,7 +889,7 @@ function CompanyAllFichajesList({ userId }: { userId: string }) {
 
             try {
                 const fichajesSnapshots = await Promise.all(allFichajesPromises);
-                const allFichajes = [];
+                const allFichajes: any[] = [];
 
                 fichajesSnapshots.forEach(snapshot => {
                     snapshot.forEach(docSnap => {
@@ -905,8 +907,8 @@ function CompanyAllFichajesList({ userId }: { userId: string }) {
 
                 setFichajes(allFichajes);
                 setLoading(false);
-            } catch (err) {
-                setError(err.message);
+            } catch (err: any) {
+                setError(err.message || 'Error desconocido');
                 setLoading(false);
             }
         }, (err) => {
@@ -1035,7 +1037,7 @@ function EmployeeListForCompany({ userId }: { userId: string }) {
                         <div className="flex items-center gap-3">
                             <Avatar className="h-8 w-8">
                                 <AvatarFallback className="text-xs">
-                                    {employee.name ? employee.name.split(' ').map(n => n[0]).join('') : 'NN'}
+                                    {employee.name ? employee.name.split(' ').map((n: string) => n[0]).join('') : 'NN'}
                                 </AvatarFallback>
                             </Avatar>
                             <div>
