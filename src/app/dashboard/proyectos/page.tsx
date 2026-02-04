@@ -81,8 +81,6 @@ export interface ProjectPhase {
   order: number;
 }
 
-import { Milestone, ProjectPhase, ProjectTimeline } from './types'; // Importing types if they exist or keeping interfaces
-
 export interface Milestone {
   name: string;
   description: string;
@@ -139,7 +137,10 @@ export default function OperacionesPage() {
     }
     setLoading(true);
 
-    const q = query(collection(db, 'projects'), where('ownerId', '==', user.uid));
+    // For employees, fetch projects from their company owner
+    // For company owners, fetch their own projects
+    const ownerIdToQuery = isEmployee && user.companyOwnerId ? user.companyOwnerId : user.uid;
+    const q = query(collection(db, 'projects'), where('ownerId', '==', ownerIdToQuery));
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const docsList = snapshot.docs.map(doc => {
@@ -161,7 +162,7 @@ export default function OperacionesPage() {
     });
 
     return () => unsubscribe();
-  }, [user, toast]);
+  }, [user, toast, isEmployee]);
 
   const handleTabChange = (value: string) => {
     setActiveTab(value);

@@ -449,14 +449,14 @@ export function FichajeEmpleadoTab() {
                 {/* Botón para abrir el modal de fichajes semanales con cálculos detallados */}
                 <div className="w-full max-w-md mx-auto">
                     <Button
-                        variant="outline"
-                        className="w-full"
+                        variant="default"
+                        className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold py-6"
                         onClick={() => setWeeklyModalOpen(true)}
                     >
-                        <Timer className="mr-2 h-4 w-4" />
+                        <Timer className="mr-2 h-5 w-5" />
                         Ver Cálculo Detallado de Horas
                     </Button>
-                    <p className="text-xs text-muted-foreground text-center mt-2">
+                    <p className="text-xs text-muted-foreground text-center mt-2 font-medium text-blue-600 dark:text-blue-400">
                         Consulta aquí tus horas trabajadas con cálculo preciso de entradas, salidas y descansos
                     </p>
                 </div>

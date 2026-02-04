@@ -67,19 +67,29 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const logout = async () => {
     try {
+      // Limpiar listener de Firestore antes de cerrar sesión
+      if (unsubscribeDocRef.current) {
+        unsubscribeDocRef.current();
+        unsubscribeDocRef.current = null;
+      }
+
       // Cerrar sesión en Firebase
       await signOut(clientAuth);
+
       // Limpiar estado local
       setUser(null);
       setSimulatedRole(null);
-      // Forzar redirección a la página principal
-      router.push('/');
+      setLoading(false);
+
+      // Usar window.location para forzar recarga completa de la página
+      window.location.href = '/';
     } catch (error) {
       console.error("Error during logout:", error);
       // Asegurar limpieza incluso si hay error
       setUser(null);
       setSimulatedRole(null);
-      router.push('/');
+      setLoading(false);
+      window.location.href = '/';
     }
   };
 

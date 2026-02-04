@@ -47,26 +47,56 @@ export default function TareasPage() {
         };
 
         // Listener for tasks
-        const tasksQuery = query(collection(db, 'tasks'), where('ownerId', '==', user.uid));
-        const tasksUnsubscribe = onSnapshot(tasksQuery, (tasksSnapshot) => {
+        // Fetch tasks owned by user
+        const tasksOwnedQuery = query(
+            collection(db, 'tasks'),
+            where('ownerId', '==', user.uid)
+        );
+
+        // Also fetch tasks assigned to user (for employees)
+        const tasksAssignedQuery = query(
+            collection(db, 'tasks'),
+            where('assigneeId', '==', user.uid)
+        );
+
+        const allTasks = new Map<string, Task>();
+
+        const tasksOwnedUnsubscribe = onSnapshot(tasksOwnedQuery, (tasksSnapshot) => {
             if (!isMounted) return;
-            const fetchedTasks = tasksSnapshot.docs.map(doc => {
+            tasksSnapshot.docs.forEach(doc => {
                 const data = doc.data();
-                return {
+                allTasks.set(doc.id, {
                     id: doc.id, ...data,
                     dueDate: data.dueDate ? (data.dueDate as Timestamp).toDate() : undefined,
                     createdAt: data.createdAt ? (data.createdAt as Timestamp).toDate() : new Date(),
-                } as Task;
+                } as Task);
             });
-            setTasks(fetchedTasks);
+            setTasks(Array.from(allTasks.values()));
             setTasksLoading(false);
         }, (error) => {
-            handleError(error, 'tareas');
+            handleError(error, 'tareas propias');
             if (isMounted) setTasksLoading(false);
         });
 
+        const tasksAssignedUnsubscribe = onSnapshot(tasksAssignedQuery, (tasksSnapshot) => {
+            if (!isMounted) return;
+            tasksSnapshot.docs.forEach(doc => {
+                const data = doc.data();
+                allTasks.set(doc.id, {
+                    id: doc.id, ...data,
+                    dueDate: data.dueDate ? (data.dueDate as Timestamp).toDate() : undefined,
+                    createdAt: data.createdAt ? (data.createdAt as Timestamp).toDate() : new Date(),
+                } as Task);
+            });
+            setTasks(Array.from(allTasks.values()));
+        }, (error) => {
+            handleError(error, 'tareas asignadas');
+        });
+
         // Listener for projects
-        const projectsQuery = query(collection(db, 'projects'), where('ownerId', '==', user.uid));
+        // For employees, fetch projects from their company owner
+        const ownerIdToQuery = user.role === 'employee' && user.companyOwnerId ? user.companyOwnerId : user.uid;
+        const projectsQuery = query(collection(db, 'projects'), where('ownerId', '==', ownerIdToQuery));
         const projectsUnsubscribe = onSnapshot(projectsQuery, (projectsSnapshot) => {
             if (!isMounted) return;
             const fetchedProjects = projectsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Project));
@@ -112,7 +142,8 @@ export default function TareasPage() {
 
         return () => {
             isMounted = false;
-            tasksUnsubscribe();
+            tasksOwnedUnsubscribe();
+            tasksAssignedUnsubscribe();
             projectsUnsubscribe();
         };
 
