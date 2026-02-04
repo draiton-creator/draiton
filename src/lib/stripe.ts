@@ -17,10 +17,10 @@ export const stripe = new Stripe(process.env.STRIPE_SECRET_KEY, {
 });
 
 export const PRICE_ROLE_MAP: Record<string, string> = {
-  'price_1Sx4fNRWtfCfSyvbZx9f4T1w': 'pro',      // Plan Pro (Autónomo) mensual - PRODUCCIÓN
-  'price_1Sx4d4RWtfCfSyvbdmfdAvsc': 'pro',      // Plan Pro (Autónomo) anual - PRODUCCIÓN
-  'price_1Sx4udRWtfCfSyvbZydS0Ns0': 'empresa',  // Plan empresa mensual - PRODUCCIÓN
-  'price_1Sx4tSRWtfCfSyvbElsMT7ZB': 'empresa',  // Plan empresa anual - PRODUCCIÓN
+  'price_1SdanqDaJWPk1oF94oQKfJ4c': 'empresa',  // Plan empresa mes a mes - TEST
+  'price_1Sdan8DaJWPk1oF9fRGdppbU': 'empresa',  // Plan empresa anual - TEST
+  'price_1SdamoDaJWPk1oF9vTeHa0g4': 'pro',      // Plan Pro (Autónomo) mes a mes - TEST
+  'price_1Sdam5DaJWPk1oF9IQyia1Ui': 'pro',      // Plan Pro (Autónomo) anual - TEST
 };
 
 // Archivo temporalmente vacío durante la transición a la extensión de Firebase
