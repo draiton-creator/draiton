@@ -265,7 +265,19 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
         lineas: document.lineas.map(({id, ...rest}: any) => rest)
     }
 
+    // Check if lineas have changed by comparing lengths or content
+    const lineasChanged = JSON.stringify(originalComparable.lineas) !== JSON.stringify(currentFormData.lineas);
+
+    // Calculate differences for non-lineas fields
     const changedData = difference(originalComparable, currentFormData);
+
+    // If lineas have changed, include them in the update
+    if (lineasChanged) {
+      (changedData as any).lineas = currentFormData.lineas;
+      (changedData as any).subtotal = currentFormData.subtotal;
+      (changedData as any).impuestos = currentFormData.impuestos;
+      (changedData as any).importe = currentFormData.importe;
+    }
 
     if (Object.keys(changedData).length > 0) {
       const result = await updateDocumentAction(document.id, changedData);
