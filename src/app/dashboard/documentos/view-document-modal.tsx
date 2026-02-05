@@ -27,6 +27,7 @@ import html2canvas from 'html2canvas';
 import { useState } from 'react';
 import Image from 'next/image';
 import type { Address } from '@/lib/firebase/user-settings-actions';
+import { safeToFixed } from '@/lib/number-utils';
 
 
 interface ViewDocumentModalProps {
@@ -235,9 +236,9 @@ export function ViewDocumentModal({ isOpen, onClose, document }: ViewDocumentMod
                             {document.lineas && document.lineas.map((line, index) => (
                                 <TableRow key={index} className="border-b">
                                     <TableCell className="font-medium whitespace-pre-wrap py-3">{line.description}</TableCell>
-                                    <TableCell className="text-center py-3">{line.quantity} {line.unit !== 'cantidad' ? line.unit : ''}</TableCell>
-                                    <TableCell className="text-right py-3">{line.unitPrice.toFixed(2)} {document.moneda}</TableCell>
-                                    <TableCell className="text-right font-medium py-3">{line.total.toFixed(2)} {document.moneda}</TableCell>
+                                    <TableCell className="text-center py-3">{safeToFixed(line.quantity, 0)} {line.unit !== 'cantidad' ? line.unit : ''}</TableCell>
+                                    <TableCell className="text-right py-3">{safeToFixed(line.unitPrice)} {document.moneda}</TableCell>
+                                    <TableCell className="text-right font-medium py-3">{safeToFixed(line.total)} {document.moneda}</TableCell>
                                 </TableRow>
                             ))}
                         </TableBody>
@@ -248,16 +249,16 @@ export function ViewDocumentModal({ isOpen, onClose, document }: ViewDocumentMod
                     <div className="w-full max-w-sm space-y-2 text-sm">
                         <div className="flex justify-between">
                             <span className="text-gray-600">Subtotal</span>
-                            <span>{document.subtotal.toFixed(2)} {document.moneda}</span>
+                            <span>{safeToFixed(document.subtotal)} {document.moneda}</span>
                         </div>
                         <div className="flex justify-between">
                             <span className="text-gray-600">IVA</span>
-                            <span>{document.impuestos.toFixed(2)} {document.moneda}</span>
+                            <span>{safeToFixed(document.impuestos)} {document.moneda}</span>
                         </div>
                         <Separator className="bg-gray-300 my-2"/>
                         <div className="flex justify-between text-lg font-bold">
                             <span>TOTAL</span>
-                            <span>{document.importe.toFixed(2)} {document.moneda}</span>
+                            <span>{safeToFixed(document.importe)} {document.moneda}</span>
                         </div>
                     </div>
                 </div>

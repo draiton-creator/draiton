@@ -26,6 +26,7 @@ import { db } from '@/lib/firebase/config';
 import { Checkbox } from '@/components/ui/checkbox';
 import { provincias } from '@/lib/provincias';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { toSafeNumber, safeToFixed, safeMultiply } from '@/lib/number-utils';
 
 /**
  * Deep diff between two objects, returns object with changed values.
@@ -65,8 +66,19 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
   const [docNumber, setDocNumber] = useState(document.numero);
   const [emissionDate, setEmissionDate] = useState<Date | undefined>(document.fechaEmision);
   const [dueDate, setDueDate] = useState<Date | undefined>(document.fechaVto || undefined);
-  const [lineItems, setLineItems] = useState<LineItem[]>(document.lineas.map((line, index) => ({ id: index, unit: line.unit || 'cantidad', ...line })));
-  const [taxRate, setTaxRate] = useState(document.subtotal > 0 ? (document.impuestos / document.subtotal) * 100 : 21);
+  const [lineItems, setLineItems] = useState<LineItem[]>(document.lineas.map((line, index) => ({
+    id: index,
+    unit: line.unit || 'cantidad',
+    description: line.description || '',
+    quantity: toSafeNumber(line.quantity, 1),
+    unitPrice: toSafeNumber(line.unitPrice, 0),
+    total: toSafeNumber(line.total, safeMultiply(line.quantity, line.unitPrice))
+  })));
+  const [taxRate, setTaxRate] = useState(() => {
+    const safeSubtotal = toSafeNumber(document.subtotal);
+    const safeImpuestos = toSafeNumber(document.impuestos);
+    return safeSubtotal !== 0 ? (safeImpuestos / safeSubtotal) * 100 : 21;
+  });
   const [applyIrpf, setApplyIrpf] = useState(false); // Asumimos que no está aplicado por defecto al editar
   const [status, setStatus] = useState<DocumentStatus>(document.estado);
   const [clientName, setClientName] = useState(document.cliente);
@@ -131,9 +143,9 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
       if (item.id === id) {
         const newItem = { ...item, [field]: value };
         if (field === 'quantity' || field === 'unitPrice') {
-            const quantity = field === 'quantity' ? Number(value) : newItem.quantity;
-            const unitPrice = field === 'unitPrice' ? Number(value) : newItem.unitPrice;
-            newItem.total = quantity * unitPrice;
+            const quantity = field === 'quantity' ? toSafeNumber(Number(value)) : toSafeNumber(newItem.quantity);
+            const unitPrice = field === 'unitPrice' ? toSafeNumber(Number(value)) : toSafeNumber(newItem.unitPrice);
+            newItem.total = safeMultiply(quantity, unitPrice);
         }
         return newItem;
       }
@@ -143,11 +155,22 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
   };
   
   const { subtotal, taxAmount, irpfAmount, total } = useMemo(() => {
-    const subtotal = lineItems.reduce((acc, item) => acc + item.total, 0);
-    const taxAmountValue = taxRate === 0 ? 0 : (subtotal * taxRate) / 100;
-    const irpfAmount = applyIrpf ? subtotal * 0.15 : 0;
-    const total = subtotal + taxAmountValue - irpfAmount;
-    return { subtotal, taxAmount: taxAmountValue, irpfAmount, total };
+    const validSubtotal = lineItems.reduce((acc, item) => {
+      return acc + toSafeNumber(item.total);
+    }, 0);
+
+    const validTaxRate = toSafeNumber(taxRate);
+    const taxAmountValue = validTaxRate === 0 ? 0 : (validSubtotal * validTaxRate) / 100;
+
+    const irpfAmount = applyIrpf ? validSubtotal * 0.15 : 0;
+    const validTotal = validSubtotal + taxAmountValue - irpfAmount;
+
+    return {
+      subtotal: validSubtotal,
+      taxAmount: taxAmountValue,
+      irpfAmount,
+      total: validTotal
+    };
   }, [lineItems, taxRate, applyIrpf]);
   
   const handleVerifactuToggle = (checked: boolean) => {
@@ -546,7 +569,7 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
                     {lineItems.map((item) => (
                         <div key={item.id} className="grid grid-cols-1 md:grid-cols-[1fr_80px_120px_120px_120px_40px] gap-2 items-start border-b pb-2">
                             <Textarea placeholder="Descripción del servicio/producto" value={item.description} onChange={(e) => handleLineItemChange(item.id, 'description', e.target.value)} rows={1} className="md:h-10" disabled={isReadOnly} />
-                             <Input type="number" value={item.quantity} onChange={(e) => handleLineItemChange(item.id, 'quantity', Number(e.target.value))} className="text-right" min="0" disabled={isReadOnly}/>
+                             <Input type="number" value={toSafeNumber(item.quantity)} onChange={(e) => handleLineItemChange(item.id, 'quantity', Number(e.target.value))} className="text-right" min="0" disabled={isReadOnly}/>
                             <Select value={item.unit} onValueChange={(value) => handleLineItemChange(item.id, 'unit', value)} disabled={isReadOnly}>
                                 <SelectTrigger className="text-xs">
                                     <SelectValue />
@@ -555,8 +578,8 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
                                     {units.map(u => <SelectItem key={u} value={u} className="capitalize text-xs">{u}</SelectItem>)}
                                 </SelectContent>
                             </Select>
-                            <Input type="number" value={item.unitPrice} onChange={(e) => handleLineItemChange(item.id, 'unitPrice', Number(e.target.value))} className="text-right" min="0" step="0.01" disabled={isReadOnly}/>
-                            <Input value={item.total.toFixed(2)} readOnly className="text-right bg-muted" />
+                            <Input type="number" value={toSafeNumber(item.unitPrice)} onChange={(e) => handleLineItemChange(item.id, 'unitPrice', Number(e.target.value))} className="text-right" min="0" step="0.01" disabled={isReadOnly}/>
+                            <Input value={safeToFixed(item.total)} readOnly className="text-right bg-muted" />
                             <Button type="button" variant="ghost" size="icon" className="text-destructive h-10 w-10" onClick={() => handleRemoveLine(item.id)} disabled={isReadOnly}>
                                 <Trash2 className="h-4 w-4" />
                             </Button>
@@ -646,10 +669,10 @@ export function EditDocumentForm({ document, onClose }: EditDocumentFormProps) {
                     </Select>
                 </div>
                 <div className="w-full space-y-1 text-right p-4 bg-muted rounded-md mt-4">
-                    <div className="flex justify-between"><span>Subtotal:</span><span>{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(subtotal)} EUR</span></div>
-                    <div className="flex justify-between"><span>IVA ({taxRate}%):</span><span>{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(taxAmount)} EUR</span></div>
-                    {applyIrpf && <div className="flex justify-between text-destructive"><span>IRPF (15%):</span><span>-{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(irpfAmount)} EUR</span></div>}
-                    <div className="font-bold text-lg flex justify-between"><span>Total:</span><span>{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(total)} EUR</span></div>
+                    <div className="flex justify-between"><span>Subtotal:</span><span>{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(toSafeNumber(subtotal))} EUR</span></div>
+                    <div className="flex justify-between"><span>IVA ({taxRate}%):</span><span>{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(toSafeNumber(taxAmount))} EUR</span></div>
+                    {applyIrpf && <div className="flex justify-between text-destructive"><span>IRPF (15%):</span><span>-{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(toSafeNumber(irpfAmount))} EUR</span></div>}
+                    <div className="font-bold text-lg flex justify-between"><span>Total:</span><span>{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(toSafeNumber(total))} EUR</span></div>
                 </div>
             </div>
         </div>
