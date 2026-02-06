@@ -108,50 +108,50 @@ export function DocumentosContent() {
       hasReachedFreeLimit: count >= DOCUMENT_LIMIT_FREE_PLAN,
     };
   }, [documents, isFree]);
-  
+
   useEffect(() => {
     if (!db || !user) {
-        setLoading(false);
-        return;
+      setLoading(false);
+      return;
     }
     setLoading(true);
 
     const q = query(
-      collection(db, "invoices"), 
+      collection(db, "invoices"),
       where('ownerId', '==', user.uid)
     );
-    
+
     const unsubscribe = onSnapshot(q, (snapshot) => {
-        const docsList = snapshot.docs.map(doc => {
-            const data = doc.data();
-            return {
-                id: doc.id,
-                ...data,
-                fechaEmision: data.fechaEmision instanceof Timestamp ? data.fechaEmision.toDate() : new Date(),
-                fechaVto: data.fechaVto instanceof Timestamp ? data.fechaVto.toDate() : null,
-            } as Document;
-        });
-        // Sort documents by emission date after fetching
-        docsList.sort((a, b) => b.fechaEmision.getTime() - a.fechaEmision.getTime());
-        setDocuments(docsList);
-        setLoading(false);
+      const docsList = snapshot.docs.map(doc => {
+        const data = doc.data();
+        return {
+          id: doc.id,
+          ...data,
+          fechaEmision: data.fechaEmision instanceof Timestamp ? data.fechaEmision.toDate() : new Date(),
+          fechaVto: data.fechaVto instanceof Timestamp ? data.fechaVto.toDate() : null,
+        } as Document;
+      });
+      // Sort documents by emission date after fetching
+      docsList.sort((a, b) => b.fechaEmision.getTime() - a.fechaEmision.getTime());
+      setDocuments(docsList);
+      setLoading(false);
     }, (error) => {
-        console.error("Error fetching documents:", error);
-        toast({ variant: 'destructive', title: 'Error de Permisos', description: 'No se pudieron cargar los documentos. Revisa tus reglas de seguridad de Firestore.' });
-        setLoading(false);
+      console.error("Error fetching documents:", error);
+      toast({ variant: 'destructive', title: 'Error de Permisos', description: 'No se pudieron cargar los documentos. Revisa tus reglas de seguridad de Firestore.' });
+      setLoading(false);
     });
 
     const contactsQuery = query(collection(db, 'contacts'), where('ownerId', '==', user.uid));
     const unsubscribeContacts = onSnapshot(contactsQuery, (snapshot) => {
-        const contactsList = snapshot.docs.map(doc => ({id: doc.id, ...doc.data() } as Contact));
-        setContacts(contactsList);
+      const contactsList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Contact));
+      setContacts(contactsList);
     });
 
     return () => {
       unsubscribe();
       unsubscribeContacts();
     }
-}, [toast, user]);
+  }, [toast, user]);
 
   const handleCreateNew = (origin: 'created' | 'imported', initialData?: ExtractInvoiceDataOutput) => {
     setCreationOrigin(origin);
@@ -179,7 +179,7 @@ export function DocumentosContent() {
       );
       const porCliente = !filtroCliente || doc.cliente.toLowerCase().includes(filtroCliente.toLowerCase());
       const porEstado = filtroEstado === 'all' || doc.estado === filtroEstado;
-      
+
       return byTab && enRangoFecha && porCliente && porEstado;
     });
   }, [documents, activeTab, dateRange, filtroCliente, filtroEstado]);
@@ -198,7 +198,7 @@ export function DocumentosContent() {
     setFiltroEstado('all');
     setCurrentPage(1);
   };
-  
+
   const handleTabChange = (value: string) => {
     setActiveTab(value as DocumentType);
     resetFilters();
@@ -209,24 +209,24 @@ export function DocumentosContent() {
     setCurrentPage(1);
   };
 
- const handleDelete = async () => {
+  const handleDelete = async () => {
     if (!docToDelete) return;
-    
+
     try {
-        await deleteDoc(doc(db, "invoices", docToDelete.id));
-        toast({
-            title: 'Documento Eliminado',
-            description: `El documento ${docToDelete.numero} ha sido eliminado.`,
-        });
+      await deleteDoc(doc(db, "invoices", docToDelete.id));
+      toast({
+        title: 'Documento Eliminado',
+        description: `El documento ${docToDelete.numero} ha sido eliminado.`,
+      });
     } catch (error) {
-        console.error("FALLO AL ELIMINAR DE FIREBASE:", error);
-        toast({
-            variant: 'destructive',
-            title: 'Error al eliminar',
-            description: 'No se pudo eliminar el documento. Revisa la consola y los permisos.',
-        });
+      console.error("FALLO AL ELIMINAR DE FIREBASE:", error);
+      toast({
+        variant: 'destructive',
+        title: 'Error al eliminar',
+        description: 'No se pudo eliminar el documento. Revisa la consola y los permisos.',
+      });
     } finally {
-        setDocToDelete(null);
+      setDocToDelete(null);
     }
   };
 
@@ -360,7 +360,7 @@ export function DocumentosContent() {
         </CardContent>
       );
     }
-     if (documentosFiltrados.length === 0) {
+    if (documentosFiltrados.length === 0) {
       return (
         <CardContent>
           <div className="text-center text-muted-foreground py-12">
@@ -518,16 +518,16 @@ export function DocumentosContent() {
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
                         <DropdownMenuItem onClick={() => setDocToView(doc)}>
-                            <Eye className="mr-2 h-4 w-4" />
-                            Ver
+                          <Eye className="mr-2 h-4 w-4" />
+                          Ver
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => setDocToEdit(doc)}>
-                            <Pencil className="mr-2 h-4 w-4" />
-                            Editar
+                          <Pencil className="mr-2 h-4 w-4" />
+                          Editar
                         </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => handleDownload(doc)}>
-                            <Download className="mr-2 h-4 w-4" />
-                            Descargar
+                          <Download className="mr-2 h-4 w-4" />
+                          Descargar
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => setDocToDelete(doc)}>
@@ -585,38 +585,39 @@ export function DocumentosContent() {
 
   return (
     <>
-      <ImportInvoiceModal 
-        isOpen={isImportModalOpen} 
-        onClose={() => setIsImportModalOpen(false)} 
+      <ImportInvoiceModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
         onDataExtracted={handleDataExtracted}
       />
       {isCreateModalOpen && (
-        <CreateDocumentModal 
-            isOpen={isCreateModalOpen} 
-            onClose={handleCloseCreateModal} 
-            documentType={activeTab}
-            initialData={initialDataForForm}
-            documents={documents}
-            contacts={contacts}
-            origin={creationOrigin}
+        <CreateDocumentModal
+          isOpen={isCreateModalOpen}
+          onClose={handleCloseCreateModal}
+          documentType={activeTab}
+          initialData={initialDataForForm}
+          documents={documents}
+          contacts={contacts}
+          origin={creationOrigin}
         />
       )}
       {docToEdit && (
         <EditDocumentModal
-            isOpen={!!docToEdit}
-            onClose={() => setDocToEdit(null)}
-            document={docToEdit}
+          isOpen={!!docToEdit}
+          onClose={() => setDocToEdit(null)}
+          document={docToEdit}
+          contacts={contacts}
         />
       )}
       {docToView && (
         <ViewDocumentModal
-            isOpen={!!docToView}
-            onClose={handleCloseViewModal}
-            document={docToView}
+          isOpen={!!docToView}
+          onClose={handleCloseViewModal}
+          document={docToView}
         />
       )}
 
-       <AlertDialog open={!!docToDelete} onOpenChange={(open) => !open && setDocToDelete(null)}>
+      <AlertDialog open={!!docToDelete} onOpenChange={(open) => !open && setDocToDelete(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>¿Estás seguro de que quieres eliminar este documento?</AlertDialogTitle>
@@ -672,31 +673,31 @@ export function DocumentosContent() {
             <TabsTrigger value="presupuesto">Presupuestos</TabsTrigger>
             <TabsTrigger value="nota-credito">Notas de Crédito</TabsTrigger>
           </TabsList>
-          
+
           <Card className="mt-4">
             <CardHeader>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-                    <Popover>
-                        <PopoverTrigger asChild>
-                        <Button id="date" variant={"outline"} className={cn("justify-start text-left font-normal", !dateRange && "text-muted-foreground")}>
-                            <CalendarIcon className="mr-2 h-4 w-4" />
-                            {dateRange?.from ? (dateRange.to ? (<>{format(dateRange.from, "LLL dd, y")} - {format(dateRange.to, "LLL dd, y")}</>) : (format(dateRange.from, "LLL dd, y"))) : (<span>Selecciona un rango</span>)}
-                        </Button>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar initialFocus mode="range" defaultMonth={dateRange?.from} selected={dateRange} onSelect={setDateRange} numberOfMonths={2} locale={es}/>
-                        </PopoverContent>
-                    </Popover>
-                     <Input placeholder="Buscar por cliente..." value={filtroCliente} onChange={(e) => setFiltroCliente(e.target.value)} />
-                    <Select value={filtroEstado} onValueChange={setFiltroEstado}>
-                        <SelectTrigger><SelectValue placeholder="Estado" /></SelectTrigger>
-                        <SelectContent>
-                             <SelectItem value="all">Todos los estados</SelectItem>
-                            {estadosUnicos.map(e => <SelectItem key={e} value={e}>{e}</SelectItem>)}
-                        </SelectContent>
-                    </Select>
-                    <Button variant="outline" onClick={resetFilters}><FilterX className="mr-2 h-4 w-4" />Limpiar Filtros</Button>
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button id="date" variant={"outline"} className={cn("justify-start text-left font-normal", !dateRange && "text-muted-foreground")}>
+                      <CalendarIcon className="mr-2 h-4 w-4" />
+                      {dateRange?.from ? (dateRange.to ? (<>{format(dateRange.from, "LLL dd, y")} - {format(dateRange.to, "LLL dd, y")}</>) : (format(dateRange.from, "LLL dd, y"))) : (<span>Selecciona un rango</span>)}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="start">
+                    <Calendar initialFocus mode="range" defaultMonth={dateRange?.from} selected={dateRange} onSelect={setDateRange} numberOfMonths={2} locale={es} />
+                  </PopoverContent>
+                </Popover>
+                <Input placeholder="Buscar por cliente..." value={filtroCliente} onChange={(e) => setFiltroCliente(e.target.value)} />
+                <Select value={filtroEstado} onValueChange={setFiltroEstado}>
+                  <SelectTrigger><SelectValue placeholder="Estado" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todos los estados</SelectItem>
+                    {estadosUnicos.map(e => <SelectItem key={e} value={e}>{e}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+                <Button variant="outline" onClick={resetFilters}><FilterX className="mr-2 h-4 w-4" />Limpiar Filtros</Button>
+              </div>
             </CardHeader>
             {renderContent()}
           </Card>

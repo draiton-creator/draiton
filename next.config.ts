@@ -1,5 +1,5 @@
 
-import type {NextConfig} from 'next';
+import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
   typescript: {
@@ -45,11 +45,23 @@ const nextConfig: NextConfig = {
         hostname: 'firebasestorage.googleapis.com',
         port: '',
         pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'images.unsplash.com',
+        port: '',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'ui-avatars.com',
+        port: '',
+        pathname: '/**',
       }
     ],
   },
   experimental: {
-     serverComponentsExternalPackages: ['@genkit-ai/core', '@opentelemetry/instrumentation'],
+    serverComponentsExternalPackages: ['@genkit-ai/core', '@opentelemetry/instrumentation'],
   },
 };
 
