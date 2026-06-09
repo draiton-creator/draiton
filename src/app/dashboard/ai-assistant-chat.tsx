@@ -1,4 +1,4 @@
-
+﻿
 'use client';
 
 import { useState, useTransition, useRef, useEffect, useContext } from 'react';
@@ -123,7 +123,7 @@ export function AiAssistantChat({ fiscalContext }: AiAssistantChatProps = {}) {
         startTransition(async () => {
             const result = await askBusinessAssistantAction(history, input, documentContent, fullFiscalContext);
             if (result.response) {
-                setMessages(prev => [...prev, { role: 'model', text: result.response }]);
+                setMessages(prev => [...prev, { role: 'model', text: result.response ?? '' }]);
             } else if (result.error) {
                 setMessages(prev => [...prev, { role: 'model', text: `Error: ${result.error}` }]);
             }
@@ -240,3 +240,5 @@ export function AiAssistantChat({ fiscalContext }: AiAssistantChatProps = {}) {
 }
 
     
+
+

@@ -380,7 +380,7 @@ export function EmployeeDashboard() {
         } catch (error) {
             console.error(`Error updating ${field}:`, error);
             // Mostrar un mensaje de error al usuario
-            alert(`No tienes permisos para actualizar este campo o ha ocurrido un error: ${error.message}`);
+            alert(`No tienes permisos para actualizar este campo o ha ocurrido un error: ${error instanceof Error ? error.message : 'Error desconocido'}`);
         }
     };
 
@@ -550,7 +550,7 @@ export function EmployeeDashboard() {
                             <h3 className="text-lg font-semibold text-gray-800 dark:text-gray-200">Datos del Contrato</h3>
                         </div>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            <InfoRow icon={Calendar} label="Fecha de Contratación" value={employeeData.hireDate ? format(employeeData.hireDate, "dd 'de' MMMM, yyyy", { locale: es }) : 'No especificada'} />
+                            <InfoRow icon={Calendar} label="Fecha de Contratación" value={employeeData.hireDate ? format(employeeData.hireDate instanceof Timestamp ? employeeData.hireDate.toDate() : employeeData.hireDate, "dd 'de' MMMM, yyyy", { locale: es }) : 'No especificada'} />
                             <InfoRow icon={Briefcase} label="Tipo de Contrato" value={employeeData.contractType} />
                             <InfoRow icon={FileText} label={salaryLabel} value={salaryValue} />
                             <InfoRow icon={Briefcase} label="Convenio" value={employeeData.convenio || 'Personalizado'} />

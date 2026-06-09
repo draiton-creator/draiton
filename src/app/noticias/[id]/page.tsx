@@ -1,6 +1,5 @@
 import { notFound } from 'next/navigation';
-import { db } from '@/lib/firebase/config';
-import { doc, getDoc } from 'firebase/firestore';
+import { adminDb } from '@/lib/firebase-admin';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Badge } from '@/components/ui/badge';
@@ -22,14 +21,16 @@ interface NewsArticle {
 
 async function getNewsArticle(id: string) {
   try {
-    const docRef = doc(db, 'news', id);
-    const docSnap = await getDoc(docRef);
+    const docSnap = await adminDb.collection('news').doc(id).get();
 
     if (!docSnap.exists) {
       return null;
     }
 
     const data = docSnap.data();
+    if (!data) {
+      return null;
+    }
     return {
       id: docSnap.id,
       title: data.title,

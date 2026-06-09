@@ -7,6 +7,8 @@ import { collection, query, where, getDocs, orderBy, limit } from 'firebase/fire
 import type { Document } from '@/app/dashboard/documentos/page';
 import type { Expense } from '@/app/dashboard/gastos/page';
 
+const toDateValue = (value: Date | { toDate: () => Date }) => value instanceof Date ? value : value.toDate();
+
 /**
  * Obtiene todos los datos fiscales relevantes para el asistente IA
  * @param userId ID del usuario
@@ -23,7 +25,7 @@ export async function getUserFiscalData(userId: string) {
     const invoices = invoicesSnapshot.docs.map(doc => ({
       id: doc.id,
       ...doc.data()
-    } as Document)).sort((a, b) => b.fechaEmision.toDate().getTime() - a.fechaEmision.toDate().getTime()); // Ordenar por fecha descendente después de obtener los datos
+    } as Document)).sort((a, b) => toDateValue(b.fechaEmision).getTime() - toDateValue(a.fechaEmision).getTime()); // Ordenar por fecha descendente después de obtener los datos
 
     // Obtener gastos
     const expensesQuery = query(
@@ -34,7 +36,7 @@ export async function getUserFiscalData(userId: string) {
     const expenses = expensesSnapshot.docs.map(doc => ({
       id: doc.id,
       ...doc.data()
-    } as Expense)).sort((a, b) => b.fecha.toDate().getTime() - a.fecha.toDate().getTime()); // Ordenar por fecha descendente después de obtener los datos
+    } as Expense)).sort((a, b) => toDateValue(b.fecha).getTime() - toDateValue(a.fecha).getTime()); // Ordenar por fecha descendente después de obtener los datos
 
     // Calcular métricas generales
     const totalInvoices = invoices.length;

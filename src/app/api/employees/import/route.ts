@@ -1,7 +1,6 @@
 import { NextRequest } from 'next/server';
 import { getAuth } from 'firebase-admin/auth';
-import { db } from '@/lib/firebase/config';
-import { doc, setDoc } from 'firebase/firestore';
+import { adminDb } from '@/lib/firebase-admin';
 import { nanoid } from 'nanoid';
 import { createEmployeeSchema } from '@/lib/firebase/schemas';
 
@@ -90,12 +89,15 @@ export async function POST(request: NextRequest) {
     const userId = decodedToken.uid;
 
     // Verificar que el usuario tenga permisos para crear empleados
-    const userDoc = await db.collection('users').doc(userId).get();
+    const userDoc = await adminDb.collection('users').doc(userId).get();
     if (!userDoc.exists) {
       return Response.json({ error: 'Usuario no encontrado' }, { status: 404 });
     }
 
     const userData = userDoc.data();
+    if (!userData) {
+      return Response.json({ error: 'Usuario no encontrado' }, { status: 404 });
+    }
     if (userData.role !== 'empresa') {
       return Response.json({ error: 'Permisos insuficientes para importar empleados' }, { status: 403 });
     }
@@ -142,7 +144,7 @@ export async function POST(request: NextRequest) {
       const employeeId = nanoid(16);
 
       // Crear el documento del empleado
-      await setDoc(doc(db, 'employees', employeeId), {
+      await adminDb.collection('employees').doc(employeeId).set({
         id: employeeId,
         userId: employeeId, // Referencia al documento de usuario
         ownerId, // El propietario de la empresa que creó este empleado

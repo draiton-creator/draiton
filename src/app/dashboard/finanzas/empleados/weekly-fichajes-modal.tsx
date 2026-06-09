@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import {
     Dialog,
@@ -172,9 +172,9 @@ export function WeeklyFichajesModal({
             // Aquí se podría agregar el logo de la empresa si está disponible
             // Por ahora, pondremos el nombre de la empresa en lugar del logo
             pdfDoc.setFontSize(16);
-            pdfDoc.setFont(undefined, 'bold');
+            pdfDoc.setFont('helvetica', 'bold');
             pdfDoc.text('DRAITON', 20, 20);
-            pdfDoc.setFont(undefined, 'normal');
+            pdfDoc.setFont('helvetica', 'normal');
             pdfDoc.setFontSize(10);
             pdfDoc.text('Tu centro de operaciones para autónomos y pequeñas empresas', 20, 26);
         } catch (e) {
@@ -183,15 +183,15 @@ export function WeeklyFichajesModal({
 
         // Título principal
         pdfDoc.setFontSize(18);
-        pdfDoc.setFont(undefined, 'bold');
+        pdfDoc.setFont('helvetica', 'bold');
         pdfDoc.text('Hoja de Cálculo de Fichajes', 105, 40, { align: 'center' });
-        pdfDoc.setFont(undefined, 'normal');
+        pdfDoc.setFont('helvetica', 'normal');
 
         // Datos del empleado
         pdfDoc.setFontSize(12);
-        pdfDoc.setFont(undefined, 'bold');
+        pdfDoc.setFont('helvetica', 'bold');
         pdfDoc.text('Datos del Empleado:', 20, 50);
-        pdfDoc.setFont(undefined, 'normal');
+        pdfDoc.setFont('helvetica', 'normal');
         pdfDoc.text(`Nombre: ${employee.name}`, 20, 56);
         pdfDoc.text(`Email: ${employee.email}`, 20, 62);
         pdfDoc.text(`Posición: ${employee.position}`, 20, 68);
@@ -245,9 +245,9 @@ export function WeeklyFichajesModal({
         // Agregar totales
         const finalY = (pdfDoc as any).lastAutoTable.finalY || 115;
         pdfDoc.setFontSize(12);
-        pdfDoc.setFont(undefined, 'bold');
+        pdfDoc.setFont('helvetica', 'bold');
         pdfDoc.text(`Total Semanal: ${String(weeklyHours).padStart(2, '0')}:${String(weeklyMinutes).padStart(2, '0')}`, 20, finalY + 15);
-        pdfDoc.setFont(undefined, 'normal');
+        pdfDoc.setFont('helvetica', 'normal');
 
         // Pie de página
         pdfDoc.setLineWidth(0.5);
@@ -618,7 +618,7 @@ export function WeeklyFichajesModal({
 
                                                                 // Determinar si este fichaje tiene una solicitud pendiente
                                                                 const hasPendingRequest = fichaje.requestStatus === 'pending';
-                                                                const requestedTime = fichaje.requestedTimestamp ? new Date(fichaje.requestedTimestamp.seconds * 1000) : null;
+                                                                const requestedTime = fichaje.requestedTimestamp ? new Date(fichaje.requestedTimestamp) : null;
 
                                                                 switch (fichaje.type) {
                                                                     case 'Entrada':
@@ -677,7 +677,7 @@ export function WeeklyFichajesModal({
                                                                         onChange={(e) => setNewFichajeTime(e.target.value)}
                                                                         className="w-24"
                                                                     />
-                                                                    <Select value={newFichajeType} onValueChange={setNewFichajeType}>
+                                                                    <Select value={newFichajeType} onValueChange={(value) => setNewFichajeType(value as 'Entrada' | 'Salida' | 'Inicio Descanso' | 'Fin Descanso')}>
                                                                         <SelectTrigger className="w-32">
                                                                             <SelectValue placeholder="Tipo" />
                                                                         </SelectTrigger>
@@ -764,7 +764,7 @@ const FichajeEditable: React.FC<FichajeEditableProps> = ({ fichaje, bgColor, tex
                         </span>
                     )}
                     <Button
-                        size="xs"
+                        size="icon"
                         variant="ghost"
                         onClick={() => onEditClick(fichaje)}
                         // disabled={loading} // loading handled by parent or modals

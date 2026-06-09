@@ -26,6 +26,8 @@ export async function getUserTaxAlerts(userId: string): Promise<TaxAlert[]> {
         dueDate: data.dueDate.toDate ? data.dueDate.toDate() : data.dueDate,
         frequency: data.frequency,
         status: data.status,
+        reminderDays: data.reminderDays || [],
+        notificationChannels: data.notificationChannels || { email: false, push: false, dashboard: true },
         createdAt: data.createdAt.toDate ? data.createdAt.toDate() : data.createdAt,
         updatedAt: data.updatedAt.toDate ? data.updatedAt.toDate() : data.updatedAt,
       });

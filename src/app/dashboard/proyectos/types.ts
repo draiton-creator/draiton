@@ -94,7 +94,7 @@ export type Fichaje = {
 	id: string;
 	employeeId: string;
 	employeeName: string;
-	ownerId: string;
+	ownerId?: string;
 	type: 'Entrada' | 'Salida' | 'Inicio Descanso' | 'Fin Descanso';
 	timestamp: Date;
 	requestChangeReason?: string;
@@ -120,6 +120,7 @@ export interface Absence {
 	endDate: Date;
 	status: AbsenceStatus;
 	notes?: string;
+	comment?: string;
 	createdAt: Date;
 	updatedAt?: Date;
 }

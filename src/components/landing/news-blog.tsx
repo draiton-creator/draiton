@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -101,4 +101,5 @@ function NewsCard({ article }: NewsCardProps) {
 }
 
 // Exportar componentes
-export { NewsBlog, NewsCard };
+export { NewsCard };
+

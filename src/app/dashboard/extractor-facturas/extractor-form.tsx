@@ -31,6 +31,7 @@ export function ExtractorForm({ action }: { action: (currentState: FormState, fo
   const [state, setState] = useState<FormState>({ output: null, error: null });
   const [isPending, startTransition] = useTransition();
   const [filePreview, setFilePreview] = useState<string | null>(null);
+  const output = state.output;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -77,18 +78,18 @@ export function ExtractorForm({ action }: { action: (currentState: FormState, fo
         </Alert>
       )}
 
-      {state.output && (
+      {output && (
         <Card className="mt-6">
           <CardHeader>
             <CardTitle>Datos Extraídos de la Factura</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-              <div><p className="font-semibold">Nº Factura:</p><span>{state.output.invoiceNumber}</span></div>
-              <div><p className="font-semibold">Fecha:</p><span>{state.output.invoiceDate}</span></div>
-              <div><p className="font-semibold">Proveedor:</p><span>{state.output.supplierName}</span></div>
-              <div><p className="font-semibold">Cliente:</p><span>{state.output.clientName}</span></div>
-              <div><p className="font-semibold">Total:</p><span className="font-bold">{new Intl.NumberFormat('es-ES', { style: 'currency', currency: state.output.currency || 'EUR' }).format(state.output.totalAmount)}</span></div>
+              <div><p className="font-semibold">Nº Factura:</p><span>{output.invoiceNumber}</span></div>
+              <div><p className="font-semibold">Fecha:</p><span>{output.invoiceDate}</span></div>
+              <div><p className="font-semibold">Proveedor:</p><span>{output.supplierName}</span></div>
+              <div><p className="font-semibold">Cliente:</p><span>{output.clientName}</span></div>
+              <div><p className="font-semibold">Total:</p><span className="font-bold">{new Intl.NumberFormat('es-ES', { style: 'currency', currency: output.currency || 'EUR' }).format(output.totalAmount)}</span></div>
             </div>
             
             <h4 className="font-semibold pt-4">Líneas de la factura</h4>
@@ -102,12 +103,12 @@ export function ExtractorForm({ action }: { action: (currentState: FormState, fo
                     </TableRow>
                 </TableHeader>
                 <TableBody>
-                    {state.output.lineItems.map((item, index) => (
+                    {output.lineItems.map((item, index) => (
                         <TableRow key={index}>
                             <TableCell>{item.description}</TableCell>
                             <TableCell className="text-right">{item.quantity}</TableCell>
-                            <TableCell className="text-right">{new Intl.NumberFormat('es-ES', { style: 'currency', currency: state.output.currency || 'EUR' }).format(item.unitPrice)}</TableCell>
-                            <TableCell className="text-right">{new Intl.NumberFormat('es-ES', { style: 'currency', currency: state.output.currency || 'EUR' }).format(item.amount)}</TableCell>
+                            <TableCell className="text-right">{new Intl.NumberFormat('es-ES', { style: 'currency', currency: output.currency || 'EUR' }).format(item.unitPrice)}</TableCell>
+                            <TableCell className="text-right">{new Intl.NumberFormat('es-ES', { style: 'currency', currency: output.currency || 'EUR' }).format(item.amount)}</TableCell>
                         </TableRow>
                     ))}
                 </TableBody>

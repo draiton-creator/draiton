@@ -75,7 +75,7 @@ export function AddExtensionDialog({ onExtensionAdded, extension, children }: { 
         description: extension.description || '',
         author: extension.author || '',
         type: extension.type,
-        price: extension.price?.toString() || "0",
+        price: extension.price || 0,
         benefits: extension.benefits ? (Array.isArray(extension.benefits) ? extension.benefits.join(', ') : String(extension.benefits)) : '',
         compatibility: extension.compatibility ? (Array.isArray(extension.compatibility) ? extension.compatibility.join(', ') : String(extension.compatibility)) : '',
         installationInstructions: extension.installationInstructions || '',
@@ -84,7 +84,7 @@ export function AddExtensionDialog({ onExtensionAdded, extension, children }: { 
       });
     } else {
         form.reset({
-          name: '', version: '1.0.0', description: '', author: '', type: 'free', price: "0",
+          name: '', version: '1.0.0', description: '', author: '', type: 'free', price: 0,
           benefits: '', compatibility: '', installationInstructions: '', isComingSoon: false, category: '',
         });
     }

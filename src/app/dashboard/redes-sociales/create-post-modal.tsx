@@ -62,6 +62,10 @@ export function CreatePostModal({ isOpen, onClose, initialData }: CreatePostModa
   const [aiAspectRatio, setAiAspectRatio] = useState('1:1');
 
 
+  const handlePlatformChange = (platform: keyof typeof platforms) => {
+    setPlatforms(prev => ({ ...prev, [platform]: !prev[platform] }));
+  };
+
   const handleGenerateContent = async (regenerateImageOnly = false) => {
     if (!regenerateImageOnly) {
       if (!aiTargetAudience || !aiPlatform || !aiCampaignObjective || !aiKeyInformation || !aiTone) {

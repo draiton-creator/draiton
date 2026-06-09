@@ -1,4 +1,4 @@
-/*
+﻿/*
  * ARCHIVO COMENTADO PARA IMPLEMENTACIÓN DE EXTENSIÓN DE FIREBASE
  * Mantenido como respaldo durante la implementación de la extensión "Run Payments with Stripe"
  *
@@ -72,3 +72,6 @@ export async function POST(req: Request) {
 */
 
 // Archivo temporalmente vacío durante la transición a la extensión de Firebase
+export {};
+
+

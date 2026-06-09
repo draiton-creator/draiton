@@ -5,12 +5,12 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { cn } from '@/lib/utils';
 import { EmployeeClocksCalendar } from './employee-clocks-calendar';
-import { Fichaje } from './types';
+import { Fichaje, Employee } from './types';
 
-const employees = [
-    { id: '1', name: 'Ana García', avatar: 'https://i.pravatar.cc/150?u=ana' },
-    { id: '2', name: 'Carlos Martínez', avatar: 'https://i.pravatar.cc/150?u=carlos' },
-    { id: '3', name: 'Laura Sánchez', avatar: 'https://i.pravatar.cc/150?u=laura' },
+const employees: Employee[] = [
+    { id: '1', ownerId: 'ID_EMPRESA_PRUEBA', name: 'Ana García', email: 'ana@example.com', position: 'Empleado', professionalGroup: 'General', nif: '00000000A', socialSecurityNumber: '000000000000', contractType: 'Indefinido', workModality: 'Presencial', paymentFrequency: 'Mensual', grossAnnualSalary: 0, proratedExtraPays: false, avatar: 'https://i.pravatar.cc/150?u=ana' },
+    { id: '2', ownerId: 'ID_EMPRESA_PRUEBA', name: 'Carlos Martínez', email: 'carlos@example.com', position: 'Empleado', professionalGroup: 'General', nif: '00000000B', socialSecurityNumber: '000000000001', contractType: 'Indefinido', workModality: 'Presencial', paymentFrequency: 'Mensual', grossAnnualSalary: 0, proratedExtraPays: false, avatar: 'https://i.pravatar.cc/150?u=carlos' },
+    { id: '3', ownerId: 'ID_EMPRESA_PRUEBA', name: 'Laura Sánchez', email: 'laura@example.com', position: 'Empleado', professionalGroup: 'General', nif: '00000000C', socialSecurityNumber: '000000000002', contractType: 'Indefinido', workModality: 'Presencial', paymentFrequency: 'Mensual', grossAnnualSalary: 0, proratedExtraPays: false, avatar: 'https://i.pravatar.cc/150?u=laura' },
 ];
 
 // ======================================================
@@ -42,6 +42,7 @@ const getInitials = (name: string) => {
 
 export function FichajesTab() {
     const [selectedEmployee, setSelectedEmployee] = useState(employees[0]);
+    const [selectedFichaje, setSelectedFichaje] = useState<Fichaje | null>(null);
 
     return (
         <Card>
@@ -74,6 +75,7 @@ export function FichajesTab() {
                         <EmployeeClocksCalendar 
                             employee={selectedEmployee}
                             fichajes={initialFichajes.filter(f => f.employeeId === selectedEmployee.id)}
+                            onViewFichaje={setSelectedFichaje}
                         />
                    )}
                 </div>

@@ -139,7 +139,7 @@ function DashboardLayoutContent({ children }: { children: React.ReactNode }) {
       <Sidebar>
         <SidebarHeader className="p-4">
             <Link href="/dashboard" className="flex items-center gap-2" id="tour-logo">
-                <Logo className="h-6 w-auto" />
+                <span className="h-6 w-auto"><Logo /></span>
                 <span className="font-bold text-lg tracking-tight">GestorIA</span>
             </Link>
         </SidebarHeader>

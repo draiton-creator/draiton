@@ -124,7 +124,16 @@ export function EditExpenseForm({ onClose, expense }: EditExpenseFormProps) {
         }
 
         const expenseRef = doc(db, "expenses", expense.id);
-        const updatedData = {
+        const updatedData: {
+            fecha: Date;
+            categoria: string;
+            proveedor: string;
+            descripcion: string;
+            importe: number;
+            impuestos: number;
+            metodoPago: string;
+            numeroFactura?: string | null;
+        } = {
             fecha: date,
             categoria: category,
             proveedor: proveedor,

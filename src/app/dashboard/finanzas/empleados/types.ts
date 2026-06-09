@@ -141,6 +141,7 @@ export interface Absence {
     endDate: Date;
     status: AbsenceStatus;
     notes?: string;
+    comment?: string;
     createdAt: Date;
     updatedAt?: Date;
 }

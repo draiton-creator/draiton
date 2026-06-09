@@ -9,7 +9,7 @@ import { PlusCircle, MoreHorizontal, FileSignature, User, Trash2, Loader2 } from
 import { AddEmployeeModal } from './add-employee-modal';
 import { EditEmployeeModal } from './edit-employee-modal';
 import { GeneratePayrollModal } from './generate-payroll-modal';
-import type { Employee } from './page';
+import type { Employee } from '../empleados/types';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { useRouter } from 'next/navigation';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';

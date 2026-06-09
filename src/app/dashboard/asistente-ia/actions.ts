@@ -16,6 +16,15 @@ export async function askBusinessAssistantAction(
         ivaDevengado?: number;
         ivaSoportado?: number;
         netProfit?: number;
+        invoiceCount?: number;
+        expenseCount?: number;
+        incomeTotal?: number;
+        expensesTotal?: number;
+        ivaDevengadoTotal?: number;
+        ivaSoportadoTotal?: number;
+        netProfitTotal?: number;
+        invoiceCountTotal?: number;
+        expenseCountTotal?: number;
         regime?: string;
     }
 ): Promise<{ response: string | null; error: string | null; }> {

@@ -1,5 +1,20 @@
-import type { SavedGrant } from '../app/dashboard/herramientas-ia/oportunidades/types/grant';
-import type { GrantFilterState, SortOption } from '../app/dashboard/herramientas-ia/oportunidades/types/filters';
+﻿import type { SavedGrant as BaseSavedGrant } from '@/lib/firestore/saved-grants';
+
+type SavedGrant = BaseSavedGrant & { amount?: string };
+
+type GrantFilterState = {
+    amountRange?: { min?: number; max?: number };
+    types?: SavedGrant['type'][];
+    urgency?: 'all' | 'open_now' | 'week' | 'month' | 'later';
+    sources?: SavedGrant['source'][];
+    status?: SavedGrant['status'][];
+    searchText?: string;
+};
+
+type SortOption = {
+    field: 'deadline' | 'amount' | 'savedAt' | 'relevance';
+    direction: 'asc' | 'desc';
+};
 
 /**
  * Filtra una lista de ayudas según los criterios especificados
@@ -67,7 +82,7 @@ export function filterGrants(grants: SavedGrant[], filters: GrantFilterState): S
         filtered = filtered.filter(grant =>
             grant.title.toLowerCase().includes(searchLower) ||
             grant.summary.toLowerCase().includes(searchLower) ||
-            grant.tags.some(tag => tag.toLowerCase().includes(searchLower))
+            grant.tags.some((tag: string) => tag.toLowerCase().includes(searchLower))
         );
     }
 
@@ -201,7 +216,7 @@ function parseAmountString(amount: string): number | null {
 export function getUniqueTags(grants: SavedGrant[]): string[] {
     const tagsSet = new Set<string>();
     grants.forEach(grant => {
-        grant.tags.forEach(tag => tagsSet.add(tag));
+        grant.tags.forEach((tag: string) => tagsSet.add(tag));
     });
     return Array.from(tagsSet).sort();
 }
@@ -251,3 +266,5 @@ export function getSourceLabel(source: string): string {
     };
     return labels[source] || source;
 }
+
+

@@ -1,4 +1,4 @@
-'use server';
+﻿'use server';
 
 /**
  * @fileOverview Flujo de Genkit para generar una imagen para una publicación.
@@ -7,7 +7,6 @@
 
 import { ai } from '@/ai/genkit';
 import { googleAI } from '@genkit-ai/googleai';
-import { defineImagenModel } from '@genkit-ai/googleai/imagen';
 import { z } from 'genkit';
 
 // --- ESQUEMAS ---
@@ -141,3 +140,5 @@ async function generateImageWithPollinations(prompt: string, aspectRatio?: strin
     throw error;
   }
 }
+
+

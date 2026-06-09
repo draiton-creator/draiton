@@ -102,12 +102,12 @@ export function ViewPayrollModal({ isOpen, onClose, payroll: initialPayroll, emp
             cursorY = (pdf as any).lastAutoTable.finalY + 10;
 
             // Accruals and Deductions Tables
-            const accrualsBody = currentPayroll.accruals.items.map(item => [
+            const accrualsBody: any[] = currentPayroll.accruals.items.map(item => [
                 item.code, item.concept, item.quantity.toFixed(2), item.price.toFixed(2) + '€', item.accrual?.toFixed(2) + '€'
             ]);
             accrualsBody.push([{ content: 'TOTAL DEVENGOS', colSpan: 4, styles: { fontStyle: 'bold' } }, { content: currentPayroll.summary.totalAccruals.toFixed(2) + '€', styles: { fontStyle: 'bold' } }]);
             
-            const deductionsBody = currentPayroll.deductions.items.map(item => [
+            const deductionsBody: any[] = currentPayroll.deductions.items.map(item => [
                 item.code, item.concept, item.quantity > 0 ? item.quantity.toFixed(2) : '', item.price > 0 ? `${item.price.toFixed(2)}%` : '', item.deduction?.toFixed(2) + '€'
             ]);
             deductionsBody.push([{ content: 'TOTAL A DEDUCIR', colSpan: 4, styles: { fontStyle: 'bold' } }, { content: currentPayroll.summary.totalDeductions.toFixed(2) + '€', styles: { fontStyle: 'bold' } }]);

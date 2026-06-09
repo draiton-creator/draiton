@@ -94,7 +94,7 @@ export async function POST(request: NextRequest) {
         companyName: userSnap.data()?.company?.name || 'Empresa sin nombre'
       },
       isRead: false,
-      createdAt: adminDb.firestore.FieldValue.serverTimestamp()
+      createdAt: admin.firestore.FieldValue.serverTimestamp()
     };
 
     const notificationRef = adminDb.collection('notifications').doc(notificationId);

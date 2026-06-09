@@ -10,7 +10,7 @@ import { MoreHorizontal, User, Trash2, ShieldCheck, UserCog, FilterX, ChevronLef
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubTrigger, DropdownMenuSubContent } from "@/components/ui/dropdown-menu";
-import { collection, onSnapshot, Timestamp, query, where, orderBy, limit, getDocs } from "firebase/firestore";
+import { collection, onSnapshot, Timestamp, query, where, orderBy, limit, getDocs, type Query, type DocumentData } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { useToast } from "@/hooks/use-toast";
@@ -288,7 +288,7 @@ export function UsersTab({ addNotification }: UsersTabProps) {
             setLoading(true);
 
             // Construir la consulta base
-            let usersQuery = collection(db, "users");
+            let usersQuery: Query<DocumentData> = collection(db, "users");
 
             // Si solo se filtra por rol (sin texto de búsqueda), usar consulta en Firestore
             if (filtroTexto === '') {
@@ -403,7 +403,7 @@ export function UsersTab({ addNotification }: UsersTabProps) {
         }
 
         try {
-            let countQuery = collection(db, "users");
+            let countQuery: Query<DocumentData> = collection(db, "users");
 
             // Aplicar filtro de rol si no es 'all'
             if (filtroRol !== 'all') {

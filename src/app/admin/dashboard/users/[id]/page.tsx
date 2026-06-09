@@ -51,7 +51,7 @@ export default function UserDetailPage() {
                 setLoading(false);
                 return;
             }
-            const userData = { ...userDocSnap.data(), id: userDocSnap.id } as User;
+            const userData = { ...userDocSnap.data(), id: userDocSnap.id } as unknown as User;
             setUser(userData);
             
             // Fetch stats

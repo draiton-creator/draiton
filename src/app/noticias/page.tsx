@@ -1,8 +1,5 @@
 import { NewsBlog } from '@/components/landing/news-blog';
-import { db } from '@/lib/firebase/config';
-import { collection, query, orderBy, getDocs } from 'firebase/firestore';
-import { format } from 'date-fns';
-import { es } from 'date-fns/locale';
+import { adminDb } from '@/lib/firebase-admin';
 
 // Interfaz para los artículos de noticias
 interface NewsArticle {
@@ -20,12 +17,7 @@ interface NewsArticle {
 
 async function getNewsArticles() {
   try {
-    const q = query(
-      collection(db, 'news'),
-      orderBy('publishedAt', 'desc')
-    );
-    
-    const querySnapshot = await getDocs(q);
+    const querySnapshot = await adminDb.collection('news').orderBy('publishedAt', 'desc').get();
     const articles: any[] = [];
     
     querySnapshot.forEach((doc) => {

@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+﻿import { NextResponse } from 'next/server';
 import { admin, adminDb } from '@/lib/firebase-admin';
 import { getAuth } from 'firebase-admin/auth';
 import { cookies } from 'next/headers';
@@ -8,7 +8,7 @@ export const dynamic = 'force-dynamic';
 // Helper para verificar la autenticación del usuario desde el servidor
 async function getUserIdFromSession() {
     try {
-        const sessionCookie = cookies().get('__session')?.value || '';
+        const sessionCookie = (await cookies()).get('__session')?.value || '';
         const decodedToken = await admin.auth().verifySessionCookie(sessionCookie, true);
         return decodedToken.uid;
     } catch (error) {
@@ -122,3 +122,4 @@ export async function DELETE(req: Request) {
         return NextResponse.json({ error: 'Failed to uninstall extension', details: error.message }, { status: 500 });
     }
 }
+

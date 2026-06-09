@@ -726,7 +726,7 @@ export default function AdminDashboardPage() {
               <ContentTab addNotification={addNotification} />
             </TabsContent>
             <TabsContent value="settings" className="mt-0 border-0 p-0">
-              <AppSettingsTab addNotification={addNotification} />
+              <AppSettingsTab />
             </TabsContent>
             <TabsContent value="roles" className="mt-0 border-0 p-0">
               <RoleManagementTab addNotification={addNotification} />

@@ -137,6 +137,7 @@ export function HelpCenterFinalFunctional() {
   const [searchTerm, setSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState('todos');
   const [filterPriority, setFilterPriority] = useState('todos');
+  const [selectedCategory, setSelectedCategory] = useState('all');
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [expandedTicket, setExpandedTicket] = useState<string | null>(null);
   const [userEmail, setUserEmail] = useState('');

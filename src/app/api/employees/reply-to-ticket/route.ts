@@ -1,7 +1,6 @@
 import { NextRequest } from 'next/server';
-import { adminDb } from '@/lib/firebase-admin';
+import { adminDb, admin } from '@/lib/firebase-admin';
 import { getAuth } from 'firebase-admin/auth';
-import { doc, getDoc, updateDoc, arrayUnion, serverTimestamp } from 'firebase/firestore';
 
 export async function POST(request: NextRequest) {
   try {
@@ -28,14 +27,17 @@ export async function POST(request: NextRequest) {
 
     // Verificar que el usuario tiene permiso para responder al ticket
     // El usuario debe ser el propietario del ticket o un administrador
-    const ticketRef = doc(adminDb, 'supportTickets', ticketId);
-    const ticketSnap = await getDoc(ticketRef);
+    const ticketRef = adminDb.collection('supportTickets').doc(ticketId);
+    const ticketSnap = await ticketRef.get();
     
     if (!ticketSnap.exists) {
       return Response.json({ error: 'Ticket no encontrado' }, { status: 404 });
     }
 
     const ticketData = ticketSnap.data();
+    if (!ticketData) {
+      return Response.json({ error: 'Ticket no encontrado' }, { status: 404 });
+    }
     const isOwner = ticketData.userId === decodedToken.uid;
     const isAdmin = decodedToken.role === 'admin';
     
@@ -51,13 +53,13 @@ export async function POST(request: NextRequest) {
       sender,
       senderId,
       senderRole,
-      timestamp: serverTimestamp()
+      timestamp: new Date()
     };
 
     // Añadir la respuesta al array de respuestas del ticket
-    await updateDoc(ticketRef, {
-      responses: arrayUnion(responseObj),
-      updatedAt: serverTimestamp(),
+    await ticketRef.update({
+      responses: admin.firestore.FieldValue.arrayUnion(responseObj),
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
       status: 'en-progreso' // Cambiar el estado a en-progreso cuando se responde
     });
 

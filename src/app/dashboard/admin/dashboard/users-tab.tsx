@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState, useEffect, useContext, useMemo } from "react";
 import { AuthContext } from "@/context/auth-context";
@@ -14,7 +14,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useToast } from "@/hooks/use-toast";
 import { updateUserRole, deleteUser } from "@/lib/firebase/admin-actions";
 import { getRoleBadgeClass } from "@/lib/utils";
-import { EditUserModal } from "./edit-user-modal";
+import { EditUserModal } from "@/app/admin/dashboard/edit-user-modal";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
@@ -334,3 +334,4 @@ export function UsersTab() {
         </>
     )
 }
+

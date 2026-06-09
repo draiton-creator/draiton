@@ -14,6 +14,8 @@ import {
   type FindCollectiveAgreementOutput
 } from '@/ai/schemas/collective-agreement-schemas';
 
+export type { FindCollectiveAgreementInput, FindCollectiveAgreementOutput };
+
 
 export const findCollectiveAgreement = ai.defineFlow(
   {

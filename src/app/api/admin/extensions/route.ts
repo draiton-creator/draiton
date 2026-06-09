@@ -1,25 +1,27 @@
-import { NextResponse } from 'next/server';
+﻿import { NextResponse } from 'next/server';
 import { adminDb, adminStorage } from '@/lib/firebase-admin';
 import { CreateExtensionFormSchema } from '@/lib/schemas/extensions';
 import { v4 as uuidv4 } from 'uuid';
-import { Busboy } from 'busboy';
+import busboy from 'busboy';
+import type { FileInfo } from 'busboy';
+import type { Readable } from 'stream';
 
 // Esta función es necesaria para parsear 'multipart/form-data' en Next.js Edge Functions
 async function parseFormData(req: Request): Promise<{ fields: any, files: any[] }> {
     return new Promise((resolve, reject) => {
-        const busboy = Busboy({ headers: req.headers as any });
+        const parser = busboy({ headers: Object.fromEntries(req.headers.entries()) });
         const fields: any = {};
         const files: any[] = [];
         const filePromises: Promise<void>[] = [];
 
-        busboy.on('field', (fieldname, val) => {
+        parser.on('field', (fieldname: string, val: string) => {
             fields[fieldname] = val;
         });
 
-        busboy.on('file', (fieldname, file, { filename, encoding, mimeType }) => {
+        parser.on('file', (fieldname: string, file: Readable, { filename, encoding, mimeType }: FileInfo) => {
             const fileBuffer: Buffer[] = [];
             const filePromise = new Promise<void>((resolveFile, rejectFile) => {
-                file.on('data', (data) => {
+                file.on('data', (data: Buffer) => {
                     fileBuffer.push(data);
                 });
                 file.on('end', () => {
@@ -37,7 +39,7 @@ async function parseFormData(req: Request): Promise<{ fields: any, files: any[] 
             filePromises.push(filePromise);
         });
 
-        busboy.on('finish', async () => {
+        parser.on('finish', async () => {
             try {
                 await Promise.all(filePromises);
                 resolve({ fields, files });
@@ -46,17 +48,17 @@ async function parseFormData(req: Request): Promise<{ fields: any, files: any[] 
             }
         });
 
-        busboy.on('error', reject);
+        parser.on('error', reject);
 
         req.blob().then(blob => {
           const reader = blob.stream().getReader();
           function push() {
             reader.read().then(({ done, value }) => {
               if (done) {
-                busboy.end();
+                parser.end();
                 return;
               }
-              busboy.write(value);
+              parser.write(value);
               push();
             });
           }
@@ -228,3 +230,4 @@ export async function PUT(req: Request) {
         return NextResponse.json({ error: 'Error interno del servidor al actualizar la extensión.', details: error.message }, { status: 500 });
     }
 }
+

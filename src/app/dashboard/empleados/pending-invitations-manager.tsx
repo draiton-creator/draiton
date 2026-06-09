@@ -41,7 +41,11 @@ export function PendingInvitationsManager() {
     const unsubscribe = onSnapshot(q, (snapshot) => {
       const invitationsData: Invitation[] = [];
       snapshot.forEach((docSnap) => {
-        const data = docSnap.data();
+        const data = docSnap.data() as Omit<Invitation, 'id' | 'createdAt' | 'respondedAt' | 'expiresAt'> & {
+          createdAt?: { toDate?: () => Date };
+          respondedAt?: { toDate?: () => Date };
+          expiresAt?: { toDate?: () => Date };
+        };
         invitationsData.push({
           id: docSnap.id,
           ...data,
@@ -61,6 +65,8 @@ export function PendingInvitationsManager() {
   }, [user]);
 
   const handleAcceptInvitation = async (invitationId: string) => {
+    if (!user) return;
+
     try {
       const token = await user.getIdToken();
       
@@ -97,6 +103,8 @@ export function PendingInvitationsManager() {
   };
 
   const handleRejectInvitation = async (invitationId: string) => {
+    if (!user) return;
+
     try {
       const token = await user.getIdToken();
       

@@ -13,7 +13,7 @@ import { useContext, useRef, useState } from 'react';
 import { AuthContext } from '@/context/auth-context';
 import { uploadAvatar } from '@/lib/firebase/storage-actions';
 import { updateUserProfile } from '@/lib/firebase/user-settings-actions';
-import { updateProfile, reauthenticateWithPopup, GoogleAuthProvider, FacebookAuthProvider, OAuthProvider, signOut, EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
+import { updateProfile, reauthenticateWithPopup, GoogleAuthProvider, FacebookAuthProvider, OAuthProvider, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from 'firebase/auth';
 import { auth } from '@/lib/firebase/config';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { deleteUserAndDataAction } from '@/lib/firebase/auth-actions';
@@ -116,7 +116,7 @@ export function PerfilSettings() {
                 await reauthenticateWithCredential(auth.currentUser, credential);
 
                 // Update the password
-                await auth.currentUser.updatePassword(newPassword);
+                await updatePassword(auth.currentUser, newPassword);
 
                 toast({
                     title: "Contraseña actualizada",

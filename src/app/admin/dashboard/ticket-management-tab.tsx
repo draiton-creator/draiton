@@ -161,7 +161,7 @@ export function TicketManagementTab({ addNotification }: { addNotification?: (ti
     return () => unsubscribe();
   }, [adminUser]);
 
-  const handleStatusChange = async (ticketId: string, newStatus: string) => {
+  const handleStatusChange = async (ticketId: string, newStatus: Ticket['status']) => {
     if (!adminUser) return;
 
     try {
@@ -442,7 +442,7 @@ export function TicketManagementTab({ addNotification }: { addNotification?: (ti
                             <TableCell>
                               <Select
                                 value={ticket.status}
-                                onValueChange={(value) => handleStatusChange(ticket.id, value)}
+                                onValueChange={(value) => handleStatusChange(ticket.id, value as Ticket['status'])}
                               >
                                 <SelectTrigger className="h-7 w-32">
                                   <SelectValue />

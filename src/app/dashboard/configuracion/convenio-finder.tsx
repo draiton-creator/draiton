@@ -19,7 +19,7 @@ type FormState = {
     error: string | null;
 };
 
-export function ConvenioFinder({ onSelect }: { onSelect: (convenio: string) => void }) {
+export function ConvenioFinder({ onSelect, disabled }: { onSelect: (convenio: string) => void; disabled?: boolean }) {
     const [state, setState] = useState<FormState>({ output: null, error: null });
     const [scope, setScope] = useState<'nacional' | 'autonomico' | 'provincial'>('nacional');
     const [region, setRegion] = useState('');
@@ -93,7 +93,7 @@ export function ConvenioFinder({ onSelect }: { onSelect: (convenio: string) => v
                         <Input id="sectorKeyword" name="sectorKeyword" value={sectorKeyword} onChange={(e) => setSectorKeyword(e.target.value)} required placeholder="Ej: Hostelería, Construcción, Metal..." />
                     </div>
                 </div>
-                <Button type="button" onClick={handleSearch} disabled={isPending}>
+                <Button type="button" onClick={handleSearch} disabled={isPending || disabled}>
                     {isPending ? <><Loader2 className="mr-2 h-4 w-4 animate-spin" /> Buscando...</> : <><Sparkles className="mr-2 h-4 w-4" /> Buscar Convenio con IA</>}
                 </Button>
             </div>

@@ -22,7 +22,7 @@ export default function CrearAutomatizacionPage() {
   const { toast } = useToast();
   const [isActionModalOpen, setIsActionModalOpen] = useState(false);
 
-  const addAction = (action: Action) => {
+  const addAction = (action: Omit<Action, 'id'>) => {
     setActions([...actions, { ...action, id: `action-${typeof window !== 'undefined' ? Date.now() : 'server'}` }]);
     setIsActionModalOpen(false);
   };

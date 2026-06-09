@@ -667,7 +667,7 @@ export function GastosContent() {
                                     initialFocus
                                     mode="range"
                                     defaultMonth={filtroFecha?.from}
-                                    selected={filtroFecha}
+                                    selected={filtroFecha?.from ? filtroFecha as { from: Date; to?: Date } : undefined}
                                     onSelect={setFiltroFecha}
                                     numberOfMonths={2}
                                     locale={es}

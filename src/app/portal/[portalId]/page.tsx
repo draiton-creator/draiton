@@ -81,8 +81,8 @@ export default function ClientPortalPage() {
       }
 
       setProject({
-        id: projectDoc.id,
         ...projectData,
+        id: projectDoc.id,
         startDate: projectData.startDate ? (projectData.startDate as any).toDate() : null,
         endDate: projectData.endDate ? (projectData.endDate as any).toDate() : null,
       });

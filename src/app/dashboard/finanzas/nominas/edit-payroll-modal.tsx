@@ -55,8 +55,8 @@ export function EditPayrollModal({ isOpen, onClose, payroll, onSave }: EditPayro
       concept: 'Nuevo Concepto',
       quantity: 0,
       price: 0,
-      accrual: section === 'accruals' ? 0 : undefined,
-      deduction: section === 'deductions' ? 0 : undefined,
+      accrual: section === 'accruals' ? 0 : null,
+      deduction: section === 'deductions' ? 0 : null,
     };
     newPayroll[section].items.push(newItem);
     setEditedPayroll(newPayroll);
@@ -107,7 +107,7 @@ export function EditPayrollModal({ isOpen, onClose, payroll, onSave }: EditPayro
                     {editedPayroll.accruals.items.map((item, index) => (
                         <div key={index} className="flex items-center gap-2">
                             <Input value={item.concept} onChange={e => handleItemChange('accruals', index, 'concept', e.target.value)} className="flex-1"/>
-                            <Input type="number" value={item.accrual} onChange={e => handleItemChange('accruals', index, 'accrual', e.target.value)} className="w-28 text-right" />
+                            <Input type="number" value={item.accrual ?? ''} onChange={e => handleItemChange('accruals', index, 'accrual', e.target.value)} className="w-28 text-right" />
                             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => removeItem('accruals', index)}><Trash2 className="h-4 w-4 text-destructive"/></Button>
                         </div>
                     ))}
@@ -119,7 +119,7 @@ export function EditPayrollModal({ isOpen, onClose, payroll, onSave }: EditPayro
                     {editedPayroll.deductions.items.map((item, index) => (
                         <div key={index} className="flex items-center gap-2">
                             <Input value={item.concept} onChange={e => handleItemChange('deductions', index, 'concept', e.target.value)} className="flex-1"/>
-                            <Input type="number" value={item.deduction} onChange={e => handleItemChange('deductions', index, 'deduction', e.target.value)} className="w-28 text-right" />
+                            <Input type="number" value={item.deduction ?? ''} onChange={e => handleItemChange('deductions', index, 'deduction', e.target.value)} className="w-28 text-right" />
                             <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => removeItem('deductions', index)}><Trash2 className="h-4 w-4 text-destructive"/></Button>
                         </div>
                     ))}

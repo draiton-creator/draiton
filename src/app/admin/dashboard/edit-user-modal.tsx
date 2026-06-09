@@ -9,7 +9,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { EditUserForm } from './edit-user-form';
-import type { User } from './page';
+import type { User } from './users-tab';
 
 interface EditUserModalProps {
   isOpen: boolean;

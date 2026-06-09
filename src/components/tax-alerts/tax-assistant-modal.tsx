@@ -23,11 +23,6 @@ import {
 } from 'lucide-react';
 import { TaxAlert } from '@/components/tax-alerts/types';
 
-interface TaxAssistantModalProps {
-  userId: string;
-  onAlertsAdded: (alerts: TaxAlert[]) => void;
-}
-
 interface TaxModelOption {
   id: string;
   modelCode: string;

@@ -41,7 +41,7 @@ export async function GET(request: NextRequest) {
     const userSnapshot = await userQuery.get();
 
     const exists = !userSnapshot.empty;
-    let userData = null;
+    let userData: ({ id: string } & FirebaseFirestore.DocumentData) | null = null;
 
     if (exists) {
       const userDoc = userSnapshot.docs[0];

@@ -1,8 +1,5 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   images: {
     remotePatterns: [
       {
@@ -73,16 +70,7 @@ const nextConfig = {
       }
     ],
   },
-  experimental: {
-    // Disable any experimental features that might cause Turbopack issues
-    turbo: {
-      rules: {
-        '*.svg': {
-          loaders: ['@svgr/webpack'],
-        },
-      }
-    }
-  },
+  serverExternalPackages: ['@genkit-ai/core', '@opentelemetry/instrumentation'],
 };
 
 export default nextConfig;

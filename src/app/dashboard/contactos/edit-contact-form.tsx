@@ -56,7 +56,7 @@ const contactFormSchema = z.object({
 
 type ContactFormValues = z.infer<typeof contactFormSchema>;
 
-export function EditContactForm({ contact, onClose }: { contact: Contact, onClose: () => void }) {
+export function EditContactForm({ contact, onClose }: { contact: Contact & { ownerId?: string }, onClose: () => void }) {
   const { toast } = useToast();
   const { user } = useContext(AuthContext);
   const [isSubmitting, setIsSubmitting] = useState(false);

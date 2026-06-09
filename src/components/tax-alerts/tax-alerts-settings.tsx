@@ -228,6 +228,7 @@ export function TaxAlertsSettings({ alerts, onAlertsUpdate }: TaxAlertsSettingsP
           <div className="mt-2">
             <TaxAssistantModal
               userId={user?.uid || 'unknown'}
+              userRole={String(user?.role) === 'autonomo' ? 'autonomo' : 'empresa'}
               onAlertsAdded={(newAlerts) => {
                 // Añadir las nuevas alertas a la lista existente
                 onAlertsUpdate();

@@ -1,4 +1,4 @@
-'use client';
+﻿'use client';
 
 import { useState, useTransition, useRef, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
@@ -54,7 +54,7 @@ export function ProfessionalAiChat({ fiscalContext }: AiAssistantChatProps = {})
     const recognitionRef = useRef<any>(null);
 
     useEffect(() => {
-        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const SpeechRecognition = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
         if (SpeechRecognition) {
             recognitionRef.current = new SpeechRecognition();
             recognitionRef.current.continuous = true;
@@ -111,7 +111,7 @@ export function ProfessionalAiChat({ fiscalContext }: AiAssistantChatProps = {})
         startTransition(async () => {
             const result = await askBusinessAssistantAction(history, input, documentContent, fiscalContext);
             if (result.response) {
-                setMessages(prev => [...prev, { role: 'model', text: result.response }]);
+                setMessages(prev => [...prev, { role: 'model', text: result.response ?? '' }]);
             } else if (result.error) {
                 setMessages(prev => [...prev, { role: 'model', text: `Error: ${result.error}` }]);
             }
@@ -287,3 +287,5 @@ export function ProfessionalAiChat({ fiscalContext }: AiAssistantChatProps = {})
     </div>
   )
 }
+
+

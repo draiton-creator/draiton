@@ -35,6 +35,9 @@ export async function POST(request: NextRequest) {
     }
 
     const ticketData = ticketSnap.data();
+    if (!ticketData) {
+      return Response.json({ error: 'Ticket no encontrado' }, { status: 404 });
+    }
     const isOwner = ticketData.userId === decodedToken.uid;
     const isAdmin = decodedToken.role === 'admin';
 

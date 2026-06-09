@@ -61,7 +61,7 @@ export function safeAdd(...values: unknown[]): number {
   return values.reduce((sum, value) => {
     const numValue = toSafeNumber(value);
     return isValidNumber(sum) ? sum + numValue : numValue;
-  }, 0);
+  }, 0) as number;
 }
 
 /**

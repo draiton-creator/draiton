@@ -15,6 +15,9 @@ export function findDuplicateInvoices(newInvoice: Partial<Document>, existingInv
   const tolerance = 0.01;
   
   return existingInvoices.filter(existingInvoice => {
+    if (!newInvoice.fechaEmision) {
+      return false;
+    }
     // Comparar cliente (case insensitive)
     const sameClient = existingInvoice.cliente.toLowerCase() === newInvoice.cliente?.toLowerCase();
     

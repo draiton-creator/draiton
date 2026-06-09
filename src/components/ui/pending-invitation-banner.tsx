@@ -38,7 +38,11 @@ export function PendingInvitationBanner() {
     const unsubscribe = onSnapshot(q, (snapshot) => {
       if (!snapshot.empty) {
         const doc = snapshot.docs[0]; // Tomamos la primera invitación pendiente
-        const data = doc.data();
+        const data = doc.data() as Omit<Invitation, 'id' | 'createdAt' | 'respondedAt' | 'expiresAt'> & {
+          createdAt?: { toDate?: () => Date };
+          respondedAt?: { toDate?: () => Date };
+          expiresAt?: { toDate?: () => Date };
+        };
         setInvitation({
           id: doc.id,
           ...data,

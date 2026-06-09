@@ -49,7 +49,9 @@ export const CreateExtensionFormSchema = z.object({
   name: ExtensionSchema.shape.name,
   version: ExtensionSchema.shape.version,
   description: ExtensionSchema.shape.description,
+  iconUrl: ExtensionSchema.shape.iconUrl.optional(),
   author: ExtensionSchema.shape.author,
+  packageUrl: ExtensionSchema.shape.packageUrl.optional(),
   type: ExtensionSchema.shape.type,
   price: z.string().transform((val, ctx) => {
     const parsed = parseFloat(val);
