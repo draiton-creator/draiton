@@ -35,13 +35,10 @@ const isWithinScheduleWithMargin = (workDay?: WorkDay, margin: number = 0): bool
         if (!slot.start || !slot.end) return false;
         try {
             const [startHours, startMinutes] = slot.start.split(':').map(Number);
-            const [endHours, endMinutes] = slot.end.split(':').map(Number);
-
             const baseStartTime = set(now, { hours: startHours, minutes: startMinutes, seconds: 0, milliseconds: 0 });
-            const baseEndTime = set(now, { hours: endHours, minutes: endMinutes, seconds: 0, milliseconds: 0 });
 
             const startTimeWithMargin = subMinutes(baseStartTime, margin);
-            const endTimeWithMargin = addMinutes(baseEndTime, margin);
+            const endTimeWithMargin = addMinutes(baseStartTime, margin);
 
             return isWithinInterval(now, { start: startTimeWithMargin, end: endTimeWithMargin });
         } catch (e) {
