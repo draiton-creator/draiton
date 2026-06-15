@@ -48,6 +48,7 @@ export function ExtractorForm({ action }: { action: (currentState: FormState, fo
 
   const formAction = async (formData: FormData) => {
     startTransition(async () => {
+      formData.delete('invoiceFile');
       const result = await action(state, formData);
       setState(result);
     });
@@ -57,7 +58,7 @@ export function ExtractorForm({ action }: { action: (currentState: FormState, fo
     <form action={formAction} className="space-y-4">
       <div className="space-y-2">
         <Label htmlFor="invoiceFile">Archivo de la factura</Label>
-        <Input id="invoiceFile" name="invoiceFile" type="file" accept="image/*,application/pdf" onChange={handleFileChange} required />
+        <Input id="invoiceFile" type="file" accept="image/*,application/pdf" onChange={handleFileChange} required />
         <input type="hidden" name="invoiceDataUri" value={filePreview || ''} />
       </div>
 

@@ -9,13 +9,8 @@ import { ai } from '@/ai/genkit';
 import { googleAI } from '@genkit-ai/googleai';
 import {
   FindCollectiveAgreementInputSchema,
-  FindCollectiveAgreementOutputSchema,
-  type FindCollectiveAgreementInput,
-  type FindCollectiveAgreementOutput
+  FindCollectiveAgreementOutputSchema
 } from '@/ai/schemas/collective-agreement-schemas';
-
-export type { FindCollectiveAgreementInput, FindCollectiveAgreementOutput };
-
 
 export const findCollectiveAgreement = ai.defineFlow(
   {

@@ -783,11 +783,15 @@ export function CreateDocumentForm({ onClose, documentType, initialData, documen
                     <SelectValue placeholder="Seleccionar serie" />
                   </SelectTrigger>
                   <SelectContent>
-                    {availableSeries.map((series: any) => (
-                      <SelectItem key={series.id} value={series.id}>
-                        {series.name} ({series.prefix}{series.useYear ? `-${new Date().getFullYear()}-` : '-'}XX)
-                      </SelectItem>
-                    ))}
+                    {availableSeries.map((series: any, index: number) => {
+                      const seriesId = series.id || `${series.prefix}-${index}`;
+                      const seriesLabel = `${series.name} (${series.prefix}${series.useYear ? `-${new Date().getFullYear()}-` : '-'}XX)`;
+                      return (
+                        <SelectItem key={seriesId} value={seriesId}>
+                          {seriesLabel}
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               </div>

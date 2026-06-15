@@ -3,7 +3,8 @@
 
 import { generatePayroll, type GeneratePayrollInput, type GeneratePayrollOutput } from '@/ai/flows/generate-payroll';
 import { reviewPayroll, type ReviewPayrollOutput } from '@/ai/flows/review-payroll';
-import { findCollectiveAgreement, type FindCollectiveAgreementInput, type FindCollectiveAgreementOutput } from '@/ai/flows/find-collective-agreement';
+import { findCollectiveAgreement } from '@/ai/flows/find-collective-agreement';
+import type { FindCollectiveAgreementInput, FindCollectiveAgreementOutput } from '@/ai/schemas/collective-agreement-schemas';
 
 
 export async function generatePayrollAction(
