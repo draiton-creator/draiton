@@ -63,6 +63,7 @@ const getDocumentTypeLabel = (type: DocumentType) => {
 }
 
 const units = ['cantidad', 'horas', 'día', 'mes', 'kg', 'minuto', 'palabra', 'paquete', 'tonelada', 'metro', 'm2', 'm3', 'noche', 'km', 'semana', 'litro'];
+const irpfRateOptions = [15, 7];
 
 export function EditDocumentForm({ document, onClose, contacts }: EditDocumentFormProps) {
   const { user } = useContext(AuthContext);
@@ -83,7 +84,8 @@ export function EditDocumentForm({ document, onClose, contacts }: EditDocumentFo
     const safeImpuestos = toSafeNumber(document.impuestos);
     return safeSubtotal !== 0 ? (safeImpuestos / safeSubtotal) * 100 : 21;
   });
-  const [applyIrpf, setApplyIrpf] = useState(false); // Asumimos que no está aplicado por defecto al editar
+  const [applyIrpf, setApplyIrpf] = useState(() => toSafeNumber(document.retencionIrpf) > 0);
+  const [irpfRate, setIrpfRate] = useState(() => toSafeNumber(document.irpfRate, 15));
   const [status, setStatus] = useState<DocumentStatus>(document.estado);
   const [clientName, setClientName] = useState(document.cliente);
   const [clientCif, setClientCif] = useState(document.clienteCif || '');
@@ -173,7 +175,8 @@ export function EditDocumentForm({ document, onClose, contacts }: EditDocumentFo
     const validTaxRate = toSafeNumber(taxRate);
     const taxAmountValue = validTaxRate === 0 ? 0 : (validSubtotal * validTaxRate) / 100;
 
-    const irpfAmount = applyIrpf ? validSubtotal * 0.15 : 0;
+    const validIrpfRate = toSafeNumber(irpfRate);
+    const irpfAmount = applyIrpf ? validSubtotal * (validIrpfRate / 100) : 0;
     const validTotal = validSubtotal + taxAmountValue - irpfAmount;
 
     return {
@@ -182,7 +185,7 @@ export function EditDocumentForm({ document, onClose, contacts }: EditDocumentFo
       irpfAmount,
       total: validTotal
     };
-  }, [lineItems, taxRate, applyIrpf]);
+  }, [lineItems, taxRate, applyIrpf, irpfRate]);
 
   const handleVerifactuToggle = (checked: boolean) => {
     if (checked) {
@@ -303,6 +306,8 @@ export function EditDocumentForm({ document, onClose, contacts }: EditDocumentFo
       lineas: lineItems.map(({ id, ...rest }) => rest),
       subtotal,
       impuestos: taxAmount,
+      retencionIrpf: applyIrpf ? irpfAmount : 0,
+      irpfRate: applyIrpf ? irpfRate : null,
       importe: total,
       estado: status,
       moneda: 'EUR',
@@ -691,8 +696,24 @@ export function EditDocumentForm({ document, onClose, contacts }: EditDocumentFo
             </div>
             <div className="flex items-center space-x-2 pt-2">
               <Switch id="irpf-switch" checked={applyIrpf} onCheckedChange={setApplyIrpf} disabled={isReadOnly} />
-              <Label htmlFor="irpf-switch">Aplicar retención IRPF (15%)</Label>
+              <Label htmlFor="irpf-switch">Aplicar retención IRPF</Label>
             </div>
+            {applyIrpf && (
+              <div>
+                <Label>Retención IRPF (%)</Label>
+                <Select value={String(irpfRate)} onValueChange={(value) => setIrpfRate(Number(value))} disabled={isReadOnly}>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Selecciona retención" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {irpfRateOptions.map(rate => (
+                      <SelectItem key={rate} value={String(rate)}>{rate}%</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <Input type="number" value={irpfRate} onChange={(e) => setIrpfRate(Number(e.target.value))} min="0" max="100" step="0.01" className="mt-2" disabled={isReadOnly} />
+              </div>
+            )}
             <Collapsible>
               <CollapsibleTrigger className="flex w-full justify-between items-center text-sm font-medium p-3 rounded-lg bg-muted/50 border hover:bg-muted">
                 <div className="flex items-center gap-2">
@@ -755,7 +776,7 @@ export function EditDocumentForm({ document, onClose, contacts }: EditDocumentFo
             <div className="w-full space-y-1 text-right p-4 bg-muted rounded-md mt-4">
               <div className="flex justify-between"><span>Subtotal:</span><span>{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(toSafeNumber(subtotal))} EUR</span></div>
               <div className="flex justify-between"><span>IVA ({taxRate}%):</span><span>{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(toSafeNumber(taxAmount))} EUR</span></div>
-              {applyIrpf && <div className="flex justify-between text-destructive"><span>IRPF (15%):</span><span>-{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(toSafeNumber(irpfAmount))} EUR</span></div>}
+              {applyIrpf && <div className="flex justify-between text-destructive"><span>IRPF ({irpfRate}%):</span><span>-{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(toSafeNumber(irpfAmount))} EUR</span></div>}
               <div className="font-bold text-lg flex justify-between"><span>Total:</span><span>{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(toSafeNumber(total))} EUR</span></div>
             </div>
           </div>

@@ -63,6 +63,7 @@ const getDocumentTypeLabel = (type: DocumentType) => {
 }
 
 const units = ['cantidad', 'horas', 'día', 'mes', 'kg', 'minuto', 'palabra', 'paquete', 'tonelada', 'metro', 'm2', 'm3', 'noche', 'km', 'semana', 'litro'];
+const irpfRateOptions = [15, 7];
 
 
 export function CreateDocumentForm({ onClose, documentType, initialData, documents, contacts, origin }: CreateDocumentFormProps) {
@@ -74,6 +75,7 @@ export function CreateDocumentForm({ onClose, documentType, initialData, documen
   const [lineItems, setLineItems] = useState<LineItem[]>([]);
   const [taxRate, setTaxRate] = useState(21);
   const [applyIrpf, setApplyIrpf] = useState(false);
+  const [irpfRate, setIrpfRate] = useState(15);
   const [status, setStatus] = useState<DocumentStatus>('Borrador');
   const [clientName, setClientName] = useState('');
   const [clientCif, setClientCif] = useState('');
@@ -361,10 +363,10 @@ export function CreateDocumentForm({ onClose, documentType, initialData, documen
   const { subtotal, taxAmount, irpfAmount, total } = useMemo(() => {
     const subtotal = lineItems.reduce((acc, item) => acc + item.total, 0);
     const taxAmountValue = taxRate === 0 ? 0 : (subtotal * taxRate) / 100;
-    const irpfAmount = applyIrpf ? subtotal * 0.15 : 0;
+    const irpfAmount = applyIrpf ? subtotal * (irpfRate / 100) : 0;
     const total = subtotal + taxAmountValue - irpfAmount;
     return { subtotal, taxAmount: taxAmountValue, irpfAmount, total };
-  }, [lineItems, taxRate, applyIrpf]);
+  }, [lineItems, taxRate, applyIrpf, irpfRate]);
 
   const handleVerifactuToggle = (checked: boolean) => {
     if (checked) {
@@ -456,6 +458,7 @@ export function CreateDocumentForm({ onClose, documentType, initialData, documen
       lineas: lineItems.map(({ id, ...rest }) => rest),
       subtotal,
       impuestos: taxAmount,
+      ...(applyIrpf ? { retencionIrpf: irpfAmount, irpfRate } : {}),
       importe: total,
       estado: isVerifactu ? 'Emitido' : status, // Si es Veri*factu, nace emitido
       moneda: 'EUR',
@@ -1060,8 +1063,24 @@ export function CreateDocumentForm({ onClose, documentType, initialData, documen
               </div>
               <div className="flex items-center space-x-2 pt-2">
                 <Switch id="irpf-switch" checked={applyIrpf} onCheckedChange={setApplyIrpf} />
-                <Label htmlFor="irpf-switch">Aplicar retención IRPF (15%)</Label>
+                <Label htmlFor="irpf-switch">Aplicar retención IRPF</Label>
               </div>
+              {applyIrpf && (
+                <div>
+                  <Label>Retención IRPF (%)</Label>
+                  <Select value={String(irpfRate)} onValueChange={(value) => setIrpfRate(Number(value))}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Selecciona retención" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {irpfRateOptions.map(rate => (
+                        <SelectItem key={rate} value={String(rate)}>{rate}%</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Input type="number" value={irpfRate} onChange={(e) => setIrpfRate(Number(e.target.value))} min="0" max="100" step="0.01" className="mt-2" />
+                </div>
+              )}
               <Collapsible>
                 <CollapsibleTrigger className="flex w-full justify-between items-center text-sm font-medium p-3 rounded-lg bg-muted/50 border hover:bg-muted">
                   <div className="flex items-center gap-2">
@@ -1124,7 +1143,7 @@ export function CreateDocumentForm({ onClose, documentType, initialData, documen
               <div className="w-full space-y-1 text-right p-4 bg-muted rounded-md mt-4">
                 <div className="flex justify-between"><span>Subtotal:</span><span>{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(subtotal)} EUR</span></div>
                 <div className="flex justify-between"><span>IVA ({taxRate}%):</span><span>{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(taxAmount)} EUR</span></div>
-                {applyIrpf && <div className="flex justify-between text-destructive"><span>IRPF (15%):</span><span>-{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(irpfAmount)} EUR</span></div>}
+                {applyIrpf && <div className="flex justify-between text-destructive"><span>IRPF ({irpfRate}%):</span><span>-{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(irpfAmount)} EUR</span></div>}
                 <div className="font-bold text-lg flex justify-between"><span>Total:</span><span>{new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(total)} EUR</span></div>
               </div>
             </div>

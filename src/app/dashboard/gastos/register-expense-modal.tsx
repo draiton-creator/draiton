@@ -18,6 +18,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Calendar } from "@/components/ui/calendar"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Checkbox } from '@/components/ui/checkbox';
 import { CalendarIcon, Loader2, ScanLine, Terminal, Upload, Camera, VideoOff, FileSpreadsheet } from 'lucide-react';
 import { format, parseISO } from "date-fns"
 import { es } from "date-fns/locale"
@@ -44,6 +45,16 @@ interface RegisterExpenseModalProps {
   initialData?: ExtractReceiptDataOutput;
   expenses: Expense[]; // Lista de gastos existentes para detectar duplicados
 }
+
+const normalizeText = (value: string) => value
+  .toLowerCase()
+  .normalize('NFD')
+  .replace(/[\u0300-\u036f]/g, '')
+  .replace(/\b(s\.?l\.?|s\.?a\.?|ltd\.?|limited|sociedad limitada|sociedad anonima)\b/g, '')
+  .replace(/[^a-z0-9]/g, '')
+  .trim();
+
+const normalizeTaxId = (value: string) => value.toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData, expenses }: RegisterExpenseModalProps) {
   const { user } = useContext(AuthContext);
@@ -74,6 +85,8 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
   const [porcentajeIvaManual, setPorcentajeIvaManual] = useState<boolean>(false); // Bandera para saber si el porcentaje de IVA fue introducido manualmente
   const [metodoPago, setMetodoPago] = useState('');
   const [numeroFactura, setNumeroFactura] = useState<string>('');
+  const [supplierCif, setSupplierCif] = useState<string>('');
+  const [createSupplierContact, setCreateSupplierContact] = useState(false);
   
   const resetForm = useCallback(() => {
     setDate(new Date());
@@ -87,6 +100,8 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
     setPorcentajeIvaManual(false); // Reiniciar la bandera de porcentaje manual
     setMetodoPago('');
     setNumeroFactura('');
+    setSupplierCif('');
+    setCreateSupplierContact(false);
     setScanError(null);
   }, []);
 
@@ -148,6 +163,7 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
       setImporte(initialData.totalAmount?.toString() || '');
       // Establecer número de factura si está disponible en los datos iniciales
       setNumeroFactura((initialData as any)?.invoiceNumber || ''); // Suponiendo que el modelo de IA podría extraer esto
+      setSupplierCif(initialData.supplierCif || '');
 
       // Establecer impuestos si está disponible en los datos iniciales
       if (initialData.taxAmount !== undefined) {
@@ -265,16 +281,62 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
             fechaCreacion: serverTimestamp(),
         };
 
-        // Construir el objeto final dependiendo de si hay número de factura
-        const expenseData = numeroFactura.trim() !== ''
-            ? { ...expenseDataBase, numeroFactura: numeroFactura.trim() }
-            : expenseDataBase;
+        const expenseData = {
+            ...expenseDataBase,
+            ...(numeroFactura.trim() !== '' ? { numeroFactura: numeroFactura.trim() } : {}),
+            ...(supplierCif.trim() !== '' ? { supplierCif: supplierCif.trim() } : {}),
+        };
 
         try {
             await addDoc(collection(db, "expenses"), expenseData);
+            let supplierContactCreated = false;
+
+            if (createSupplierContact && proveedor.trim()) {
+                const contactsRef = collection(db, 'contacts');
+                const normalizedSupplierCif = normalizeTaxId(supplierCif);
+                let supplierExists = false;
+
+                if (normalizedSupplierCif) {
+                    const byCifQuery = query(contactsRef, where('ownerId', '==', user.uid), where('cif', '==', supplierCif.trim()));
+                    const byCifSnapshot = await getDocs(byCifQuery);
+                    supplierExists = !byCifSnapshot.empty;
+                }
+
+                if (!supplierExists) {
+                    const providerContactsQuery = query(contactsRef, where('ownerId', '==', user.uid), where('type', '==', 'Proveedor'));
+                    const providerContactsSnapshot = await getDocs(providerContactsQuery);
+                    const normalizedSupplierName = normalizeText(proveedor);
+
+                    supplierExists = providerContactsSnapshot.docs.some(contactDoc => {
+                        const contact = contactDoc.data();
+                        const contactCif = normalizeTaxId(contact.cif || '');
+                        const contactName = normalizeText(contact.name || '');
+                        const contactCompany = normalizeText(contact.company || '');
+
+                        return (!!normalizedSupplierCif && contactCif === normalizedSupplierCif) ||
+                            (!!normalizedSupplierName && (contactName === normalizedSupplierName || contactCompany === normalizedSupplierName));
+                    });
+                }
+
+                if (!supplierExists) {
+                    await addDoc(contactsRef, {
+                        ownerId: user.uid,
+                        name: proveedor.trim(),
+                        email: '',
+                        phone: '',
+                        company: proveedor.trim(),
+                        cif: supplierCif.trim(),
+                        type: 'Proveedor',
+                        notes: 'Creado desde el registro de gastos.',
+                        createdAt: serverTimestamp(),
+                    });
+                    supplierContactCreated = true;
+                }
+            }
+
             toast({
                 title: 'Gasto Registrado',
-                description: 'El nuevo gasto ha sido añadido a tu lista.',
+                description: supplierContactCreated ? 'El nuevo gasto ha sido añadido y el proveedor se ha creado en el CRM.' : 'El nuevo gasto ha sido añadido a tu lista.',
             });
             handleClose();
         } catch (error) {
@@ -745,6 +807,40 @@ export function RegisterExpenseModal({ isOpen, onClose, onOpenModal, initialData
                         onChange={(e) => setDescripcion(e.target.value)}
                         className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
                     />
+                </div>
+
+                <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                        <div className="flex items-center gap-2">
+                            <Terminal className="h-4 w-4 text-blue-500" />
+                            <Label htmlFor="supplier-cif" className="font-semibold text-gray-800 dark:text-gray-200">CIF/NIF Proveedor</Label>
+                        </div>
+                        <Input
+                            id="supplier-cif"
+                            placeholder="Ej: B12345678 (opcional)"
+                            value={supplierCif}
+                            onChange={(e) => setSupplierCif(e.target.value)}
+                            className="border-gray-300 focus:border-blue-500 focus:ring-blue-500"
+                        />
+                    </div>
+
+                    <div className="space-y-2 p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 shadow-sm">
+                        <div className="flex items-start gap-3 pt-1">
+                            <Checkbox
+                                id="create-supplier-contact"
+                                checked={createSupplierContact}
+                                onCheckedChange={(checked) => setCreateSupplierContact(checked === true)}
+                            />
+                            <div className="space-y-1 leading-none">
+                                <Label htmlFor="create-supplier-contact" className="font-semibold text-gray-800 dark:text-gray-200">
+                                    Añadir proveedor al CRM si no existe
+                                </Label>
+                                <p className="text-xs text-muted-foreground">
+                                    Se comprobará por CIF/NIF y nombre para evitar duplicados.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">

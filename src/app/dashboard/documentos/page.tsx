@@ -32,6 +32,8 @@ export type Document = {
   importe: number;
   subtotal: number;
   impuestos: number;
+  retencionIrpf?: number;
+  irpfRate?: number;
   estado: DocumentStatus;
   fechaEmision: Date;
   fechaVto: Date | null;

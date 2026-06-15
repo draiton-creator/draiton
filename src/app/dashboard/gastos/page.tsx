@@ -15,6 +15,7 @@ export type Expense = {
     fechaCreacion: Date;
     impuestos?: number; // Campo opcional para impuestos (IVA)
     numeroFactura?: string; // Campo opcional para el número de factura del gasto
+    supplierCif?: string;
 };
 
 export default function GastosPage() {

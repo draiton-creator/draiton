@@ -23,6 +23,8 @@ export type ExtractReceiptDataInput = z.infer<typeof ExtractReceiptDataInputSche
 // Ajustamos descripciones a español
 const ExtractReceiptDataOutputSchema = z.object({
   supplier: z.string().describe('El nombre del proveedor o tienda.'),
+  supplierCif: z.string().optional().describe('El CIF/NIF del proveedor o tienda, si aparece en el documento.'),
+  invoiceNumber: z.string().optional().describe('El número de factura, ticket o recibo, si aparece en el documento.'),
   date: z.string().describe('La fecha del gasto en formato AAAA-MM-DD.'),
   totalAmount: z.number().describe('El importe total del gasto.'),
   taxAmount: z.number().optional().describe('El importe del impuesto (IVA, opcional).'),
@@ -48,6 +50,8 @@ const extractReceiptDataPrompt = ai.definePrompt({
 
 Recibirás una imagen de un ticket. Tu tarea es extraer la siguiente información:
 -   **supplier**: El nombre de la tienda o proveedor.
+-   **supplierCif**: El CIF/NIF del proveedor o tienda, si aparece claramente. Si no aparece, déjalo vacío.
+-   **invoiceNumber**: El número de factura, ticket o recibo, si aparece claramente. Si no aparece, déjalo vacío.
 -   **date**: La fecha de la transacción. Devuelve en formato AAAA-MM-DD.
 -   **totalAmount**: El importe final total pagado.
 -   **taxAmount**: El valor de los impuestos (como IVA). Si no se encuentra explícitamente, puedes dejarlo vacío.
