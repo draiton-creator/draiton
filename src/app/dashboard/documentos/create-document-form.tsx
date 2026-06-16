@@ -38,6 +38,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { checkForInvoiceDuplicates } from '@/lib/invoice-duplicate-checker';
 import { DuplicateContactModal } from './duplicate-contact-modal';
 import { normalizeString, calculateSimilarity } from '@/lib/string-utils';
+import { LineDescriptionEditor } from './line-description-editor';
 
 
 type LineItem = DocLineItem & {
@@ -1024,7 +1025,7 @@ export function CreateDocumentForm({ onClose, documentType, initialData, documen
                 </div>
                 {lineItems.map((item) => (
                   <div key={item.id} className="grid grid-cols-1 md:grid-cols-[1fr_80px_120px_120px_120px_40px] gap-2 items-start border-b pb-2">
-                    <Textarea placeholder="Descripción del servicio/producto" value={item.description} onChange={(e) => handleLineItemChange(item.id, 'description', e.target.value)} rows={1} className="md:h-10" />
+                    <LineDescriptionEditor value={item.description} onChange={(value) => handleLineItemChange(item.id, 'description', value)} />
                     <Input type="number" value={item.quantity} onChange={(e) => handleLineItemChange(item.id, 'quantity', Number(e.target.value))} className="text-right" min="0" />
                     <Select value={item.unit} onValueChange={(value) => handleLineItemChange(item.id, 'unit', value)}>
                       <SelectTrigger className="text-xs">

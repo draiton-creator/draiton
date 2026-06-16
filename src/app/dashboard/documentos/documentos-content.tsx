@@ -11,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Badge } from '@/components/ui/badge';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, DropdownMenuSeparator } from '@/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { FileUp, FilePlus, MoreHorizontal, Calendar as CalendarIcon, FilterX, ChevronLeft, ChevronRight, Loader2, Trash2, Pencil, Eye, Download, Mail, Package, Archive } from 'lucide-react';
+import { FileUp, FilePlus, MoreHorizontal, Calendar as CalendarIcon, FilterX, ChevronLeft, ChevronRight, Loader2, Trash2, Pencil, Eye, Download, Mail, Package, Archive, FileSpreadsheet, FileText } from 'lucide-react';
 import { ImportInvoiceModal } from './import-invoice-modal';
 import { CreateDocumentModal } from './create-document-modal';
 import { EditDocumentModal } from './edit-document-modal';
@@ -326,20 +326,101 @@ export function DocumentosContent() {
   };
 
   // Acción para descargar múltiples documentos
-  const handleBulkDownload = () => {
+  const formatDateForExport = (date?: Date | null) => {
+    if (!date) return '';
+    const parsedDate = new Date(date);
+    return Number.isNaN(parsedDate.getTime()) ? '' : parsedDate.toISOString().split('T')[0];
+  };
+
+  const escapeCsvValue = (value: string | number | null | undefined) => {
+    const stringValue = String(value ?? '');
+    return `"${stringValue.replace(/"/g, '""')}"`;
+  };
+
+  const getSelectedDocumentsData = () => paginatedDocs.filter(doc => selectedDocuments.includes(doc.id));
+
+  const buildDocumentsCsvContent = (docs: Document[]) => {
+    const headers = ['Número', 'Tipo', 'Cliente', 'CIF/NIF', 'Fecha Emisión', 'Fecha Vencimiento', 'Subtotal', 'IVA', 'IRPF', 'Total', 'Estado', 'Moneda'];
+    return [
+      headers.join(','),
+      ...docs.map(doc => [
+        escapeCsvValue(doc.numero),
+        escapeCsvValue(doc.tipo),
+        escapeCsvValue(doc.cliente),
+        escapeCsvValue(doc.clienteCif),
+        escapeCsvValue(formatDateForExport(doc.fechaEmision)),
+        escapeCsvValue(formatDateForExport(doc.fechaVto)),
+        doc.subtotal || 0,
+        doc.impuestos || 0,
+        doc.retencionIrpf || 0,
+        doc.importe || 0,
+        escapeCsvValue(doc.estado),
+        escapeCsvValue(doc.moneda || 'EUR'),
+      ].join(','))
+    ].join('\n');
+  };
+
+  const downloadDocumentsAsCsv = (docs: Document[]) => {
+    const csvContent = buildDocumentsCsvContent(docs);
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+
+    link.setAttribute('href', url);
+    link.setAttribute('download', `documentos_seleccionados_${new Date().toISOString().slice(0, 10)}.csv`);
+    link.style.visibility = 'hidden';
+
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    toast({ title: 'Exportación completada', description: `Se han exportado ${docs.length} documentos en formato CSV.` });
+  };
+
+  const downloadDocumentsAsExcel = (docs: Document[]) => {
+    const csvContent = buildDocumentsCsvContent(docs);
+    const blob = new Blob(['\ufeff', csvContent], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+
+    link.setAttribute('href', url);
+    link.setAttribute('download', `documentos_seleccionados_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    link.style.visibility = 'hidden';
+
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+
+    toast({ title: 'Exportación completada', description: `Se han exportado ${docs.length} documentos en formato Excel.` });
+  };
+
+  const downloadDocumentsAsPdf = async (docs: Document[]) => {
+    const jsPDF = (await import('jspdf')).default;
+    const autoTable = (await import('jspdf-autotable')).default;
+    const pdf = new jsPDF();
+    pdf.setFontSize(18);
+    pdf.text(`Reporte de Documentos - ${new Date().toLocaleDateString()}`, 14, 20);
+    const tableColumn = ['Número', 'Tipo', 'Cliente', 'Fecha', 'Subtotal', 'IVA', 'IRPF', 'Total', 'Estado'];
+    const tableRows = docs.map(doc => [doc.numero, doc.tipo, doc.cliente, formatDateForExport(doc.fechaEmision), `${(doc.subtotal || 0).toFixed(2)} €`, `${(doc.impuestos || 0).toFixed(2)} €`, `${(doc.retencionIrpf || 0).toFixed(2)} €`, `${(doc.importe || 0).toFixed(2)} €`, doc.estado]);
+    (autoTable as any)(pdf, { head: [tableColumn], body: tableRows, startY: 30 });
+    pdf.save(`documentos_seleccionados_${new Date().toISOString().slice(0, 10)}.pdf`);
+    toast({ title: 'Exportación completada', description: `Se han exportado ${docs.length} documentos en formato PDF.` });
+  };
+
+  const handleBulkDownload = (format: 'excel' | 'csv' | 'pdf') => {
     if (selectedDocuments.length === 0) return;
-
-    // En lugar de realmente descargar, mostraremos un mensaje
-    toast({
-      title: 'Descarga Múltiple Iniciada',
-      description: `Se están preparando ${selectedDocuments.length} documentos para descarga.`,
-    });
-
-    // Limpiar selección
+    const selectedDocumentsData = getSelectedDocumentsData();
+    switch (format) {
+      case 'excel': downloadDocumentsAsExcel(selectedDocumentsData); break;
+      case 'csv': downloadDocumentsAsCsv(selectedDocumentsData); break;
+      case 'pdf': downloadDocumentsAsPdf(selectedDocumentsData); break;
+      default: toast({ variant: 'destructive', title: 'Formato no soportado', description: 'El formato seleccionado no es compatible.' });
+    }
     setSelectedDocuments([]);
     setIsSelectionMode(false);
   };
-
   const renderContent = () => {
     if (loading) {
       return (
@@ -434,10 +515,28 @@ export function DocumentosContent() {
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
-                <Button variant="outline" size="sm" onClick={handleBulkDownload}>
-                  <Download className="mr-2 h-4 w-4" />
-                  Descargar
-                </Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="outline" size="sm">
+                      <Download className="mr-2 h-4 w-4" />
+                      Descargar
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onClick={() => handleBulkDownload('excel')}>
+                      <FileSpreadsheet className="mr-2 h-4 w-4" />
+                      Excel (.xlsx)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleBulkDownload('csv')}>
+                      <FileText className="mr-2 h-4 w-4" />
+                      CSV (.csv)
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => handleBulkDownload('pdf')}>
+                      <FileText className="mr-2 h-4 w-4" />
+                      PDF (.pdf)
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
                 <Button variant="outline" size="sm" onClick={() => setIsSelectionMode(true)}>
                   <Mail className="mr-2 h-4 w-4" />
                   Enviar

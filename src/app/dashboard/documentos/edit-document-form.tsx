@@ -30,6 +30,7 @@ import { toSafeNumber, safeToFixed, safeMultiply } from '@/lib/number-utils';
 import { normalizeString, calculateSimilarity } from '@/lib/string-utils';
 import { DuplicateContactModal } from './duplicate-contact-modal';
 import type { Contact } from '../contactos/page';
+import { LineDescriptionEditor } from './line-description-editor';
 
 /**
  * Deep diff between two objects, returns object with changed values.
@@ -657,7 +658,7 @@ export function EditDocumentForm({ document, onClose, contacts }: EditDocumentFo
               </div>
               {lineItems.map((item) => (
                 <div key={item.id} className="grid grid-cols-1 md:grid-cols-[1fr_80px_120px_120px_120px_40px] gap-2 items-start border-b pb-2">
-                  <Textarea placeholder="Descripción del servicio/producto" value={item.description} onChange={(e) => handleLineItemChange(item.id, 'description', e.target.value)} rows={1} className="md:h-10" disabled={isReadOnly} />
+                  <LineDescriptionEditor value={item.description} onChange={(value) => handleLineItemChange(item.id, 'description', value)} disabled={isReadOnly} />
                   <Input type="number" value={toSafeNumber(item.quantity)} onChange={(e) => handleLineItemChange(item.id, 'quantity', Number(e.target.value))} className="text-right" min="0" disabled={isReadOnly} />
                   <Select value={item.unit} onValueChange={(value) => handleLineItemChange(item.id, 'unit', value)} disabled={isReadOnly}>
                     <SelectTrigger className="text-xs">
