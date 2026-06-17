@@ -1,6 +1,3 @@
-
-'use server';
-
 import { doc, deleteDoc, updateDoc, getDoc } from 'firebase/firestore';
 import { db } from './config';
 import type { Task, TaskStatus } from '@/app/dashboard/tareas/types';

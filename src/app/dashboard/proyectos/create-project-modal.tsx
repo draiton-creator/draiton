@@ -28,6 +28,7 @@ import { db } from '@/lib/firebase/config';
 import { AuthContext } from '@/context/auth-context';
 import { AITaskSuggestions } from './ai-task-suggestions';
 import { TaskSuggestion } from '@/ai/flows/generate-project-tasks';
+import { ProjectMemberSelector } from './project-member-selector';
 
 interface CreateProjectModalProps {
   isOpen: boolean;
@@ -51,6 +52,7 @@ export function CreateProjectModal({ isOpen, onClose }: CreateProjectModalProps)
   const [description, setDescription] = useState('');
   const [selectedContactId, setSelectedContactId] = useState<string>('');
   const [selectedInvoiceId, setSelectedInvoiceId] = useState<string>('');
+  const [memberIds, setMemberIds] = useState<string[]>([]);
 
   // Estados para manejar las tareas generadas por IA
   const [generatedTasks, setGeneratedTasks] = useState<TaskSuggestion[]>([]);
@@ -65,6 +67,7 @@ export function CreateProjectModal({ isOpen, onClose }: CreateProjectModalProps)
     setDescription('');
     setSelectedContactId('');
     setSelectedInvoiceId('');
+    setMemberIds([]);
     setGeneratedTasks([]);
     setShowAIGeneration(false);
   }
@@ -98,6 +101,7 @@ export function CreateProjectModal({ isOpen, onClose }: CreateProjectModalProps)
         status,
         progress: 0,
         createdAt: serverTimestamp(),
+        memberIds: memberIds.length > 0 ? memberIds : [],
         // Campos relacionados con IA
         aiGenerated: generatedTasks.length > 0,
         aiSuggestedTasks: generatedTasks.map(task => task.title),
@@ -336,6 +340,13 @@ export function CreateProjectModal({ isOpen, onClose }: CreateProjectModalProps)
                   </Select>
                 </div>
               </div>
+              {user && (
+                <ProjectMemberSelector
+                  ownerId={user.uid}
+                  value={memberIds}
+                  onChange={setMemberIds}
+                />
+              )}
             </>
           ) : (
             <AITaskSuggestions

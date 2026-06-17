@@ -21,7 +21,7 @@ import { db } from '@/lib/firebase/config';
 import { AuthContext } from '@/context/auth-context';
 import Link from 'next/link';
 
-type TaskStatus = 'Pendiente' | 'En Progreso' | 'Completado';
+type TaskStatus = 'Pendiente' | 'En Progreso' | 'Completado' | 'Revisar';
 type TaskPriority = 'Baja' | 'Media' | 'Alta';
 
 interface CreateTaskFormProps {
@@ -68,8 +68,10 @@ export function CreateTaskForm({ onClose, projects, users }: CreateTaskFormProps
 
     setIsLoading(true);
 
+    const effectiveOwnerId = user.role === 'employee' && user.companyOwnerId ? user.companyOwnerId : user.uid;
+
     const taskData = {
-      ownerId: user.uid,
+      ownerId: effectiveOwnerId,
       title,
       description,
       projectId: projectId === 'sin-proyecto' ? null : projectId,
@@ -152,6 +154,7 @@ export function CreateTaskForm({ onClose, projects, users }: CreateTaskFormProps
               <SelectItem value="Pendiente">⏳ Pendiente</SelectItem>
               <SelectItem value="En Progreso">🚀 En Progreso</SelectItem>
               <SelectItem value="Completado">✅ Completado</SelectItem>
+              <SelectItem value="Revisar">🔍 Revisar</SelectItem>
             </SelectContent>
           </Select>
         </div>

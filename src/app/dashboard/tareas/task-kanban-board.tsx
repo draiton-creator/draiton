@@ -40,12 +40,13 @@ function KanbanColumn({ status, tasks, projects, onEditTask }: { status: TaskSta
             case 'Pendiente': return 'text-amber-500 bg-amber-500/10';
             case 'En Progreso': return 'text-blue-500 bg-blue-500/10';
             case 'Completado': return 'text-emerald-500 bg-emerald-500/10';
+            case 'Revisar': return 'text-violet-500 bg-violet-500/10';
             default: return 'text-muted-foreground bg-muted/20';
         }
     }
 
     return (
-        <div ref={setNodeRef} className="w-full md:w-1/3 flex flex-col gap-6">
+        <div ref={setNodeRef} className="w-full md:flex-1 min-w-0 flex flex-col gap-6">
             <div className="flex items-center gap-3 px-4">
                 <div className={cn("px-4 py-1.5 rounded-full text-xs font-black uppercase tracking-widest shadow-sm", getStatusStyle(status))}>
                     {status}

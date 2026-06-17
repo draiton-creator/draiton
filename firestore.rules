@@ -14,14 +14,41 @@ service cloud.firestore {
     
     // Verifica si el usuario tiene el rol 'admin' en su perfil de usuario
     function isAdmin() {
-      return request.auth != null && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+      return request.auth != null &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'free') == 'admin';
     }
 
-    // Verifica si el usuario es empleado del dueño del recurso
+    // Verifica si el usuario es empleado del dueño del recurso (busca en users y employees)
     function isEmployeeOfOwner() {
-      return request.auth != null && 
-             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
-             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('companyOwnerId', '') == resource.data.ownerId;
+      return request.auth != null && (
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('companyOwnerId', '') == resource.data.ownerId) ||
+        (exists(/databases/$(database)/documents/employees/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.get('ownerId', '') == resource.data.ownerId)
+      );
+    }
+
+    // Obtiene el ID de la empresa del usuario actual (busca primero en users, luego en employees)
+    function getMyCompanyId() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) ?
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('companyOwnerId',
+             (exists(/databases/$(database)/documents/employees/$(request.auth.uid)) ?
+              get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.get('ownerId', request.auth.uid) :
+              request.auth.uid)) :
+             (exists(/databases/$(database)/documents/employees/$(request.auth.uid)) ?
+              get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.get('ownerId', request.auth.uid) :
+              request.auth.uid);
+    }
+
+    // Verifica si el usuario es empleado del ownerId proporcionado (busca en users y employees)
+    function isEmployeeOfOwnerId(ownerId) {
+      return request.auth != null && (
+        (exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('companyOwnerId', '') == ownerId) ||
+        (exists(/databases/$(database)/documents/employees/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.get('ownerId', '') == ownerId)
+      );
     }
 
     // =================================================================
@@ -69,21 +96,33 @@ service cloud.firestore {
       // Allow owner, admin, or employees of the company to read
       allow read: if isResourceOwner() || isAdmin() || isEmployeeOfOwner();
       allow update, delete: if isResourceOwner() || isAdmin();
-      // Allow listing for owner or admin
+      // Allow listing for owner, employees of owner, or admin
       allow list: if request.auth != null && (
         request.query.where.ownerId == request.auth.uid || 
+        getMyCompanyId() == request.query.where.ownerId ||
+        isEmployeeOfOwnerId(request.query.where.ownerId) ||
         isAdmin()
       );
     }
 
     // --- Tasks ---
     match /tasks/{taskId} {
-      allow create: if request.auth.uid == request.resource.data.ownerId;
-      // Admin puede ver tareas de cualquiera
-      allow read: if isResourceOwner() || (resource.data.assigneeId == request.auth.uid) || isAdmin();
+      // Empleados pueden crear tareas para su empresa
+      allow create: if request.auth != null && (
+        request.auth.uid == request.resource.data.ownerId ||
+        isEmployeeOfOwnerId(request.resource.data.ownerId)
+      );
+      // Admin, owner y assignee pueden leer
+      allow read: if isResourceOwner() || (resource.data.assigneeId == request.auth.uid) || isEmployeeOfOwner() || isAdmin();
       allow update: if isResourceOwner() || (resource.data.assigneeId == request.auth.uid) || isAdmin();
       allow delete: if isResourceOwner() || isAdmin();
-      allow list: if request.auth != null && (request.query.where.ownerId == request.auth.uid || request.query.where.assigneeId == request.auth.uid || isAdmin());
+      allow list: if request.auth != null && (
+        request.query.where.ownerId == request.auth.uid || 
+        request.query.where.assigneeId == request.auth.uid || 
+        getMyCompanyId() == request.query.where.ownerId ||
+        isEmployeeOfOwnerId(request.query.where.ownerId) ||
+        isAdmin()
+      );
     }
 
     // --- Invoices ---

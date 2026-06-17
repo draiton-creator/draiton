@@ -12,16 +12,22 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == resource.data.ownerId;
     }
     
-    // Obtiene el ID de la empresa del usuario actual (si es empleado, devuelve su companyOwnerId)
-    // Se apoya en la colección 'users' y opcionalmente en 'employees' para mayor robustez
+    // Obtiene el ID de la empresa del usuario actual (busca primero en users, luego en employees)
     function getMyCompanyId() {
-      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('companyOwnerId', 
-             get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.get('ownerId', request.auth.uid));
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid)) ?
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('companyOwnerId',
+             (exists(/databases/$(database)/documents/employees/$(request.auth.uid)) ?
+              get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.get('ownerId', request.auth.uid) :
+              request.auth.uid)) :
+             (exists(/databases/$(database)/documents/employees/$(request.auth.uid)) ?
+              get(/databases/$(database)/documents/employees/$(request.auth.uid)).data.get('ownerId', request.auth.uid) :
+              request.auth.uid);
     }
 
     // Verifica si el usuario tiene el rol 'admin'
     function isAdmin() {
-      return request.auth != null && 
+      return request.auth != null &&
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
              get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', 'free') == 'admin';
     }
 
@@ -79,7 +85,10 @@ service cloud.firestore {
 
     // --- Tasks ---
     match /tasks/{taskId} {
-      allow create: if request.auth.uid == request.resource.data.ownerId;
+      allow create: if request.auth != null && (
+        request.auth.uid == request.resource.data.ownerId ||
+        getMyCompanyId() == request.resource.data.ownerId
+      );
       allow read: if isResourceOwner() || 
                     (resource.data.assigneeId == request.auth.uid) || 
                     (request.auth != null && getMyCompanyId() == resource.data.ownerId) ||

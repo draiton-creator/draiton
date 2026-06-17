@@ -61,7 +61,9 @@ export default function ProjectDetailPage() {
     const unsubscribeProject = onSnapshot(docRef, (docSnap) => {
       if (docSnap.exists()) {
         const data = docSnap.data();
-        if (data.ownerId === user.uid) {
+        const isOwner = data.ownerId === user.uid;
+        const isCompanyEmployee = user.role === 'employee' && user.companyOwnerId && data.ownerId === user.companyOwnerId;
+        if (isOwner || isCompanyEmployee) {
           setProject({
             id: docSnap.id,
             ...data,
@@ -82,9 +84,17 @@ export default function ProjectDetailPage() {
     });
 
     // Fetch all projects for the dropdown
-    const projectsQuery = query(collection(db, 'projects'), where('ownerId', '==', user.uid));
+    const ownerIdForQueries = user.role === 'employee' && user.companyOwnerId ? user.companyOwnerId : user.uid;
+    const projectsQuery = query(collection(db, 'projects'), where('ownerId', '==', ownerIdForQueries));
     const unsubscribeProjects = onSnapshot(projectsQuery, (snapshot) => {
-      const fetchedProjects = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Project));
+      let fetchedProjects = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Project));
+      // Si es empleado, filtrar por visibilidad de miembros
+      if (user.role === 'employee') {
+        fetchedProjects = fetchedProjects.filter(project => {
+          if (!project.memberIds || project.memberIds.length === 0) return true;
+          return project.memberIds.includes(user.uid);
+        });
+      }
       setProjects(fetchedProjects);
     });
 
@@ -92,7 +102,7 @@ export default function ProjectDetailPage() {
     const tasksQuery = query(
       collection(db, 'tasks'),
       where('projectId', '==', projectId),
-      where('ownerId', '==', user.uid)
+      where('ownerId', '==', ownerIdForQueries)
     );
     const unsubscribeTasks = onSnapshot(tasksQuery, (snapshot) => {
       const fetchedTasks = snapshot.docs.map(docSnap => {
@@ -116,9 +126,20 @@ export default function ProjectDetailPage() {
       // Fetch owner
       userList.set(user.uid, { id: user.uid, name: user.displayName || 'Tú' });
 
-      // Fetch employees of this company if user is empresa
+      // Fetch employees of this company if user is empresa or employee
       if (user.role === 'empresa') {
         const employeesQuery = query(collection(db, 'users'), where('companyOwnerId', '==', user.uid));
+        const employeesSnapshot = await getDocs(employeesQuery);
+        employeesSnapshot.forEach(doc => {
+          userList.set(doc.id, { id: doc.id, name: doc.data().displayName || 'Empleado' });
+        });
+      } else if (user.role === 'employee' && user.companyOwnerId) {
+        // Fetch the company owner and other employees
+        const ownerDoc = await getDocs(query(collection(db, 'users'), where('uid', '==', user.companyOwnerId)));
+        ownerDoc.forEach(doc => {
+          userList.set(doc.id, { id: doc.id, name: doc.data().displayName || 'Empresa' });
+        });
+        const employeesQuery = query(collection(db, 'users'), where('companyOwnerId', '==', user.companyOwnerId));
         const employeesSnapshot = await getDocs(employeesQuery);
         employeesSnapshot.forEach(doc => {
           userList.set(doc.id, { id: doc.id, name: doc.data().displayName || 'Empleado' });
@@ -245,13 +266,15 @@ export default function ProjectDetailPage() {
               <p className="text-muted-foreground">Proyecto para <span className="font-semibold">{project.client}</span></p>
             </div>
           </div>
-          <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setIsEditModalOpen(true)}>Editar Proyecto</Button>
-            <Button variant="destructive" onClick={() => setIsDeleteDialogOpen(true)}>
-              <Trash2 className="h-4 w-4 mr-2" />
-              Eliminar Proyecto
-            </Button>
-          </div>
+          {user?.role !== 'employee' && (
+            <div className="flex gap-2">
+              <Button variant="outline" onClick={() => setIsEditModalOpen(true)}>Editar Proyecto</Button>
+              <Button variant="destructive" onClick={() => setIsDeleteDialogOpen(true)}>
+                <Trash2 className="h-4 w-4 mr-2" />
+                Eliminar Proyecto
+              </Button>
+            </div>
+          )}
         </div>
 
         <Card>

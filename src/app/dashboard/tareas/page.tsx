@@ -47,10 +47,11 @@ export default function TareasPage() {
         };
 
         // Listener for tasks
-        // Fetch tasks owned by user
+        // Fetch tasks owned by user (or company for employees)
+        const ownerIdForTasks = user.role === 'employee' && user.companyOwnerId ? user.companyOwnerId : user.uid;
         const tasksOwnedQuery = query(
             collection(db, 'tasks'),
-            where('ownerId', '==', user.uid)
+            where('ownerId', '==', ownerIdForTasks)
         );
 
         // Also fetch tasks assigned to user (for employees)
@@ -99,7 +100,14 @@ export default function TareasPage() {
         const projectsQuery = query(collection(db, 'projects'), where('ownerId', '==', ownerIdToQuery));
         const projectsUnsubscribe = onSnapshot(projectsQuery, (projectsSnapshot) => {
             if (!isMounted) return;
-            const fetchedProjects = projectsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Project));
+            let fetchedProjects = projectsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Project));
+            // Si es empleado, filtrar por visibilidad de miembros
+            if (user.role === 'employee') {
+                fetchedProjects = fetchedProjects.filter(project => {
+                    if (!project.memberIds || project.memberIds.length === 0) return true;
+                    return project.memberIds.includes(user.uid);
+                });
+            }
             setProjects(fetchedProjects);
             setProjectsLoading(false);
         }, (error) => {

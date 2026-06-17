@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils"
 import { useToast } from '@/hooks/use-toast';
 import { type Project, type ProjectStatus } from './page';
 import { doc, updateDoc } from 'firebase/firestore';
+import { ProjectMemberSelector } from './project-member-selector';
 import { db } from '@/lib/firebase/config';
 import { Slider } from '@/components/ui/slider';
 
@@ -36,6 +37,7 @@ export function EditProjectForm({ project, onClose }: EditProjectFormProps) {
   const [budget, setBudget] = useState(project.budget?.toString() || '');
   const [status, setStatus] = useState<ProjectStatus>(project.status);
   const [progress, setProgress] = useState(project.progress || 0);
+  const [memberIds, setMemberIds] = useState<string[]>(project.memberIds || []);
   
   const handleUpdateProject = async () => {
     if (!name || !client) {
@@ -58,6 +60,7 @@ export function EditProjectForm({ project, onClose }: EditProjectFormProps) {
         budget: budget ? parseFloat(budget) : null,
         status,
         progress,
+        memberIds: memberIds.length > 0 ? memberIds : [],
     };
 
     try {
@@ -215,6 +218,11 @@ export function EditProjectForm({ project, onClose }: EditProjectFormProps) {
                 step={1}
             />
         </div>
+        <ProjectMemberSelector
+            ownerId={project.ownerId}
+            value={memberIds}
+            onChange={setMemberIds}
+        />
         <div className="flex justify-end gap-2 pt-4">
             <Button variant="outline" onClick={onClose} disabled={isLoading}>Cancelar</Button>
             <Button onClick={handleUpdateProject} disabled={isLoading}>

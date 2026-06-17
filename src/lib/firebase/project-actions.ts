@@ -1,6 +1,3 @@
-
-'use server';
-
 import { doc, updateDoc, addDoc, serverTimestamp, collection } from 'firebase/firestore';
 import { db, auth } from './config';
 import type { Project, ProjectStatus } from '@/app/dashboard/proyectos/page';

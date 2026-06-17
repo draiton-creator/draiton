@@ -138,6 +138,7 @@ export function EditTaskForm({ onClose, task, projects, users }: EditTaskFormPro
               <SelectItem value="Pendiente">Pendiente</SelectItem>
               <SelectItem value="En Progreso">En Progreso</SelectItem>
               <SelectItem value="Completado">Completado</SelectItem>
+              <SelectItem value="Revisar">Revisar</SelectItem>
             </SelectContent>
           </Select>
         </div>

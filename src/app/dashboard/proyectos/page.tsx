@@ -59,6 +59,7 @@ export interface Project {
   createdAt: Date;
   clientPortalActive: boolean;
   clientPortalId: string;
+  memberIds?: string[]; // Empleados asignados a este proyecto (vacío = todos los de la empresa)
   // Campos relacionados con IA
   aiGenerated?: boolean; // Indica si el proyecto fue generado o sugerido por IA
   aiDescription?: string; // Descripción generada por IA basada en la descripción del usuario
@@ -143,7 +144,7 @@ export default function OperacionesPage() {
     const q = query(collection(db, 'projects'), where('ownerId', '==', ownerIdToQuery));
 
     const unsubscribe = onSnapshot(q, (snapshot) => {
-      const docsList = snapshot.docs.map(doc => {
+      let docsList = snapshot.docs.map(doc => {
         const data = doc.data();
         return {
           id: doc.id,
@@ -153,6 +154,15 @@ export default function OperacionesPage() {
           createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : new Date(),
         } as Project;
       });
+      // Si es empleado, filtrar por visibilidad de miembros
+      if (isEmployee && user) {
+        docsList = docsList.filter(project => {
+          // Si no hay memberIds definido o está vacío, es visible para todos los empleados
+          if (!project.memberIds || project.memberIds.length === 0) return true;
+          // Si hay memberIds, solo visible si el empleado está incluido
+          return project.memberIds.includes(user.uid);
+        });
+      }
       setProjects(docsList.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()));
       setLoading(false);
     }, (error) => {

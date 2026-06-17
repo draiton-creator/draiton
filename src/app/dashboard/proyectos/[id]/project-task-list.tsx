@@ -72,11 +72,12 @@ export function ProjectTaskList({ projectId, initialProgress, onProgressChange, 
     const handleAddTask = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!newTaskTitle.trim() || !user) return;
+        const effectiveOwnerId = user.role === 'employee' && user.companyOwnerId ? user.companyOwnerId : user.uid;
         const taskData = {
             title: newTaskTitle,
             isCompleted: false,
             projectId,
-            ownerId: user.uid,
+            ownerId: effectiveOwnerId,
             createdAt: serverTimestamp(),
             status: 'Pendiente',
             priority: 'Media',
@@ -153,6 +154,7 @@ export function ProjectTaskList({ projectId, initialProgress, onProgressChange, 
                     onValueCommit={handleSliderCommit}
                     max={100}
                     step={1}
+                    disabled={user?.role === 'employee'}
                 />
             </div>
             <Card>
@@ -174,6 +176,7 @@ export function ProjectTaskList({ projectId, initialProgress, onProgressChange, 
                                 >
                                     {task.title}
                                 </Label>
+                                {user?.role !== 'employee' && (
                                  <DropdownMenu>
                                     <DropdownMenuTrigger asChild>
                                         <Button variant="ghost" size="icon" className="h-8 w-8">
@@ -191,6 +194,7 @@ export function ProjectTaskList({ projectId, initialProgress, onProgressChange, 
                                         </DropdownMenuItem>
                                     </DropdownMenuContent>
                                 </DropdownMenu>
+                                )}
                             </div>
                         ))}
                          {tasks.length === 0 && (
