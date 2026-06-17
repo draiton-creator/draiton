@@ -2,7 +2,7 @@
 
 'use client';
 
-import { useState, useContext, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -16,12 +16,9 @@ import { es } from "date-fns/locale"
 import { cn } from "@/lib/utils"
 import { useToast } from '@/hooks/use-toast';
 import { type Project } from '../proyectos/page';
-import { AuthContext } from '@/context/auth-context';
 import { type Task, type TaskStatus, type TaskPriority } from './types';
 import { doc, updateDoc } from 'firebase/firestore';
 import { db } from '@/lib/firebase/config';
-import { errorEmitter } from '@/firebase/error-emitter';
-import { FirestorePermissionError } from '@/lib/firebase/errors';
 
 
 interface EditTaskFormProps {
@@ -39,7 +36,6 @@ const formatTimeTracked = (seconds?: number) => {
 }
 
 export function EditTaskForm({ onClose, task, projects, users }: EditTaskFormProps) {
-  const { user } = useContext(AuthContext);
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
 
@@ -52,7 +48,12 @@ export function EditTaskForm({ onClose, task, projects, users }: EditTaskFormPro
   const [assigneeId, setAssigneeId] = useState<string>(task.assigneeId);
   const [dueDate, setDueDate] = useState<Date | undefined>(task.dueDate);
 
-  // This effect ensures the form state resets if a new task is passed to an already-open modal.
+  const selectedProject = projectId !== 'sin-proyecto' ? projects.find(p => p.id === projectId) : null;
+  const eligibleAssignees = selectedProject?.memberIds?.length
+    ? users.filter(u => selectedProject.memberIds!.includes(u.id))
+    : users;
+
+  // Reset form when task changes
   useEffect(() => {
     setTitle(task.title);
     setDescription(task.description || '');
@@ -73,34 +74,37 @@ export function EditTaskForm({ onClose, task, projects, users }: EditTaskFormPro
 
     setIsLoading(true);
 
-    const taskRef = doc(db, 'tasks', task.id);
-    const updatedData: Partial<Task> = {
-      title,
-      description,
-      projectId: projectId === 'sin-proyecto' ? undefined : projectId,
-      status,
-      priority,
-      assigneeId,
-      dueDate,
-      isCompleted: status === 'Completado',
-    };
+    try {
+      const taskRef = doc(db, 'tasks', task.id);
+      const updatedData: Partial<Task> = {
+        title,
+        description,
+        status,
+        priority,
+        assigneeId,
+        isCompleted: status === 'Completado',
+      };
 
-    updateDoc(taskRef, updatedData)
-      .then(() => {
-        toast({ title: 'Tarea Actualizada', description: `La tarea "${title}" ha sido actualizada.` });
-        onClose();
-      })
-      .catch((serverError) => {
-        const permissionError = new FirestorePermissionError({
-          path: taskRef.path,
-          operation: 'update',
-          requestResourceData: updatedData,
-        });
-        errorEmitter.emit('permission-error', permissionError);
-      })
-      .finally(() => {
-        setIsLoading(false);
+      if (projectId !== 'sin-proyecto') {
+        updatedData.projectId = projectId;
+      }
+      if (dueDate !== undefined) {
+        updatedData.dueDate = dueDate;
+      }
+
+      await updateDoc(taskRef, updatedData);
+      toast({ title: 'Tarea Actualizada', description: `La tarea "${title}" ha sido actualizada.` });
+      onClose();
+    } catch (error: any) {
+      console.error('Error updating task:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Error al guardar',
+        description: error?.message || 'No se pudo actualizar la tarea. Revisa los permisos de Firestore.',
       });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -145,13 +149,15 @@ export function EditTaskForm({ onClose, task, projects, users }: EditTaskFormPro
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div className="space-y-2">
-          <Label htmlFor="task-assignee">Responsable</Label>
+          <Label htmlFor="task-assignee">
+            Responsable {selectedProject?.memberIds?.length ? '(Miembros del Proyecto)' : ''}
+          </Label>
           <Select value={assigneeId} onValueChange={setAssigneeId}>
             <SelectTrigger id="task-assignee">
               <SelectValue placeholder="Asignar a un usuario" />
             </SelectTrigger>
             <SelectContent>
-              {users.map(u => (
+              {eligibleAssignees.map(u => (
                 <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
               ))}
             </SelectContent>

@@ -47,22 +47,39 @@ export default function TareasPage() {
         };
 
         // Listener for tasks
-        // Fetch tasks owned by user (or company for employees)
-        const ownerIdForTasks = user.role === 'employee' && user.companyOwnerId ? user.companyOwnerId : user.uid;
-        const tasksOwnedQuery = query(
-            collection(db, 'tasks'),
-            where('ownerId', '==', ownerIdForTasks)
-        );
+        const allTasks = new Map<string, Task>();
+        const isEmployee = user.role === 'employee';
 
-        // Also fetch tasks assigned to user (for employees)
+        let tasksOwnedUnsubscribe: (() => void) | undefined;
+        let tasksAssignedUnsubscribe: (() => void) | undefined;
+
+        if (!isEmployee) {
+            // Empresa: ver todas las tareas propias
+            const tasksOwnedQuery = query(collection(db, 'tasks'), where('ownerId', '==', user.uid));
+            tasksOwnedUnsubscribe = onSnapshot(tasksOwnedQuery, (tasksSnapshot) => {
+                if (!isMounted) return;
+                tasksSnapshot.docs.forEach(doc => {
+                    const data = doc.data();
+                    allTasks.set(doc.id, {
+                        id: doc.id, ...data,
+                        dueDate: data.dueDate ? (data.dueDate as Timestamp).toDate() : undefined,
+                        createdAt: data.createdAt ? (data.createdAt as Timestamp).toDate() : new Date(),
+                    } as Task);
+                });
+                setTasks(Array.from(allTasks.values()));
+                setTasksLoading(false);
+            }, (error) => {
+                handleError(error, 'tareas propias');
+                if (isMounted) setTasksLoading(false);
+            });
+        }
+
+        // Empleados solo ven tareas asignadas a ellos
         const tasksAssignedQuery = query(
             collection(db, 'tasks'),
             where('assigneeId', '==', user.uid)
         );
-
-        const allTasks = new Map<string, Task>();
-
-        const tasksOwnedUnsubscribe = onSnapshot(tasksOwnedQuery, (tasksSnapshot) => {
+        tasksAssignedUnsubscribe = onSnapshot(tasksAssignedQuery, (tasksSnapshot) => {
             if (!isMounted) return;
             tasksSnapshot.docs.forEach(doc => {
                 const data = doc.data();
@@ -73,25 +90,10 @@ export default function TareasPage() {
                 } as Task);
             });
             setTasks(Array.from(allTasks.values()));
-            setTasksLoading(false);
-        }, (error) => {
-            handleError(error, 'tareas propias');
-            if (isMounted) setTasksLoading(false);
-        });
-
-        const tasksAssignedUnsubscribe = onSnapshot(tasksAssignedQuery, (tasksSnapshot) => {
-            if (!isMounted) return;
-            tasksSnapshot.docs.forEach(doc => {
-                const data = doc.data();
-                allTasks.set(doc.id, {
-                    id: doc.id, ...data,
-                    dueDate: data.dueDate ? (data.dueDate as Timestamp).toDate() : undefined,
-                    createdAt: data.createdAt ? (data.createdAt as Timestamp).toDate() : new Date(),
-                } as Task);
-            });
-            setTasks(Array.from(allTasks.values()));
+            if (isEmployee) setTasksLoading(false);
         }, (error) => {
             handleError(error, 'tareas asignadas');
+            if (isEmployee && isMounted) setTasksLoading(false);
         });
 
         // Listener for projects
@@ -101,12 +103,9 @@ export default function TareasPage() {
         const projectsUnsubscribe = onSnapshot(projectsQuery, (projectsSnapshot) => {
             if (!isMounted) return;
             let fetchedProjects = projectsSnapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Project));
-            // Si es empleado, filtrar por visibilidad de miembros
+            // Si es empleado, solo mostrar proyectos donde está asignado explícitamente
             if (user.role === 'employee') {
-                fetchedProjects = fetchedProjects.filter(project => {
-                    if (!project.memberIds || project.memberIds.length === 0) return true;
-                    return project.memberIds.includes(user.uid);
-                });
+                fetchedProjects = fetchedProjects.filter(project => project.memberIds?.includes(user.uid) ?? false);
             }
             setProjects(fetchedProjects);
             setProjectsLoading(false);
@@ -150,8 +149,8 @@ export default function TareasPage() {
 
         return () => {
             isMounted = false;
-            tasksOwnedUnsubscribe();
-            tasksAssignedUnsubscribe();
+            tasksOwnedUnsubscribe?.();
+            tasksAssignedUnsubscribe?.();
             projectsUnsubscribe();
         };
 

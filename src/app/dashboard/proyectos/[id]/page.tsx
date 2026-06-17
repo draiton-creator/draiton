@@ -88,12 +88,9 @@ export default function ProjectDetailPage() {
     const projectsQuery = query(collection(db, 'projects'), where('ownerId', '==', ownerIdForQueries));
     const unsubscribeProjects = onSnapshot(projectsQuery, (snapshot) => {
       let fetchedProjects = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() } as Project));
-      // Si es empleado, filtrar por visibilidad de miembros
+      // Si es empleado, solo mostrar proyectos donde está asignado explícitamente
       if (user.role === 'employee') {
-        fetchedProjects = fetchedProjects.filter(project => {
-          if (!project.memberIds || project.memberIds.length === 0) return true;
-          return project.memberIds.includes(user.uid);
-        });
+        fetchedProjects = fetchedProjects.filter(project => project.memberIds?.includes(user.uid) ?? false);
       }
       setProjects(fetchedProjects);
     });
@@ -105,7 +102,7 @@ export default function ProjectDetailPage() {
       where('ownerId', '==', ownerIdForQueries)
     );
     const unsubscribeTasks = onSnapshot(tasksQuery, (snapshot) => {
-      const fetchedTasks = snapshot.docs.map(docSnap => {
+      let fetchedTasks = snapshot.docs.map(docSnap => {
         const data = docSnap.data();
         return {
           id: docSnap.id,
@@ -114,6 +111,10 @@ export default function ProjectDetailPage() {
           createdAt: data.createdAt ? data.createdAt.toDate() : new Date(),
         } as Task;
       });
+      // Empleados solo ven tareas asignadas a ellos
+      if (user.role === 'employee') {
+        fetchedTasks = fetchedTasks.filter(t => t.assigneeId === user.uid);
+      }
       setTasks(fetchedTasks);
     }, (error) => {
       console.error("Error fetching tasks:", error);

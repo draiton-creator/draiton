@@ -43,12 +43,23 @@ export function CreateTaskForm({ onClose, projects, users }: CreateTaskFormProps
   const [assigneeId, setAssigneeId] = useState<string>('');
   const [dueDate, setDueDate] = useState<Date | undefined>();
 
-  // Set current user as default assignee
+  const selectedProject = projectId !== 'sin-proyecto' ? projects.find(p => p.id === projectId) : null;
+  const eligibleAssignees = selectedProject?.memberIds?.length
+    ? users.filter(u => selectedProject.memberIds!.includes(u.id))
+    : users;
+
+  // Set default assignee based on project members or current user
   useEffect(() => {
-    if (user) {
+    if (!user) return;
+    if (eligibleAssignees.length === 1) {
+      setAssigneeId(eligibleAssignees[0].id);
+    } else if (eligibleAssignees.length > 1 && !eligibleAssignees.some(u => u.id === assigneeId)) {
+      setAssigneeId(user.uid);
+    } else if (eligibleAssignees.length === 0) {
       setAssigneeId(user.uid);
     }
-  }, [user]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [projectId, user, eligibleAssignees.length]);
 
 
   const handleCreateTask = async (e: React.FormEvent) => {
@@ -70,7 +81,7 @@ export function CreateTaskForm({ onClose, projects, users }: CreateTaskFormProps
 
     const effectiveOwnerId = user.role === 'employee' && user.companyOwnerId ? user.companyOwnerId : user.uid;
 
-    const taskData = {
+    const taskData: Record<string, any> = {
       ownerId: effectiveOwnerId,
       title,
       description,
@@ -78,10 +89,13 @@ export function CreateTaskForm({ onClose, projects, users }: CreateTaskFormProps
       status,
       priority,
       assigneeId: assigneeId || user.uid,
-      dueDate,
       createdAt: serverTimestamp(),
       isCompleted: status === 'Completado',
     };
+
+    if (dueDate !== undefined) {
+      taskData.dueDate = dueDate;
+    }
 
     try {
       await addDoc(collection(db, 'tasks'), taskData);
@@ -160,13 +174,15 @@ export function CreateTaskForm({ onClose, projects, users }: CreateTaskFormProps
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="task-assignee" className="text-[10px] font-black uppercase tracking-tighter text-muted-foreground/60 ml-1">Responsable</Label>
+          <Label htmlFor="task-assignee" className="text-[10px] font-black uppercase tracking-tighter text-muted-foreground/60 ml-1">
+            Responsable {selectedProject?.memberIds?.length ? '(Miembros del Proyecto)' : ''}
+          </Label>
           <Select value={assigneeId} onValueChange={setAssigneeId}>
             <SelectTrigger id="task-assignee" className="h-11 bg-background/50 border-none rounded-xl shadow-sm hover:shadow-md transition-all">
               <SelectValue placeholder="Asignar a..." />
             </SelectTrigger>
             <SelectContent className="rounded-xl border-none shadow-2xl">
-              {users.map(u => (
+              {eligibleAssignees.map(u => (
                 <SelectItem key={u.id} value={u.id}>{u.name}</SelectItem>
               ))}
             </SelectContent>

@@ -154,14 +154,9 @@ export default function OperacionesPage() {
           createdAt: data.createdAt instanceof Timestamp ? data.createdAt.toDate() : new Date(),
         } as Project;
       });
-      // Si es empleado, filtrar por visibilidad de miembros
+      // Si es empleado, solo mostrar proyectos donde está asignado explícitamente
       if (isEmployee && user) {
-        docsList = docsList.filter(project => {
-          // Si no hay memberIds definido o está vacío, es visible para todos los empleados
-          if (!project.memberIds || project.memberIds.length === 0) return true;
-          // Si hay memberIds, solo visible si el empleado está incluido
-          return project.memberIds.includes(user.uid);
-        });
+        docsList = docsList.filter(project => project.memberIds?.includes(user.uid) ?? false);
       }
       setProjects(docsList.sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime()));
       setLoading(false);

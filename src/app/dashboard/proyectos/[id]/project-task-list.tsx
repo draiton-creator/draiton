@@ -69,10 +69,16 @@ export function ProjectTaskList({ projectId, initialProgress, onProgressChange, 
         );
     };
 
+    const currentProject = projects.find(p => p.id === projectId);
+    const projectMembers = currentProject?.memberIds?.length
+        ? users.filter(u => currentProject.memberIds!.includes(u.id))
+        : users;
+
     const handleAddTask = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!newTaskTitle.trim() || !user) return;
         const effectiveOwnerId = user.role === 'employee' && user.companyOwnerId ? user.companyOwnerId : user.uid;
+        const defaultAssignee = projectMembers.length === 1 ? projectMembers[0].id : user.uid;
         const taskData = {
             title: newTaskTitle,
             isCompleted: false,
@@ -81,7 +87,7 @@ export function ProjectTaskList({ projectId, initialProgress, onProgressChange, 
             createdAt: serverTimestamp(),
             status: 'Pendiente',
             priority: 'Media',
-            assigneeId: user.uid,
+            assigneeId: defaultAssignee,
         };
 
         try {
