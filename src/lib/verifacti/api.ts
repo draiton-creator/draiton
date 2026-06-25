@@ -11,7 +11,11 @@ class VerifactiClient {
   private baseUrl: string;
 
   constructor() {
-    this.apiKey = process.env.VERIFACTU_API_KEY || 'vf_test_NCnFbjyV/qxNO72Px4Gu2jaywBmDnzgIeBaNe2GydSY=';
+    const apiKey = process.env.VERIFACTU_API_KEY;
+    if (!apiKey) {
+      throw new Error('VERIFACTU_API_KEY no está definida. Configura el secreto en Cloud Secret Manager.');
+    }
+    this.apiKey = apiKey;
     this.baseUrl = process.env.VERIFACTU_API_URL || 'https://api.verifacti.com';
   }
 
