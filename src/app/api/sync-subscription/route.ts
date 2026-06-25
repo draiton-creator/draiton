@@ -39,13 +39,35 @@ export async function POST(req: Request) {
             .get();
 
         if (snapshot.empty) {
-            // Verificar si es un pago único (sin suscripción) - A veces se guarda diferente
-            // Pero para MVP asumimos que si no hay suscripción activa, no actualizamos a PRO/EMPRESA
-            // A MENOS que tengamos lógica de pagos únicos. 
-            // Si el usuario pagó algo y no hay suscripción, podría ser que la extensión aún no sincronizó.
+            // No hay suscripción activa ni trialing.
+            // Comprobar si el usuario tiene stripeCustomerId antes de degradar.
+            // Si no tiene stripeCustomerId, podría ser un usuario con plan manual
+            // asignado por admin, o un usuario legacy sin pasar por Stripe.
+            const userDoc = await adminDb.collection('users').doc(userId).get();
+            const userData = userDoc.data();
 
+            if (userData?.stripeCustomerId) {
+                // El usuario pasó por Stripe pero ya no tiene suscripción activa: degradar.
+                await adminDb.collection('users').doc(userId).update({
+                    role: 'free',
+                    subscriptionStatus: 'canceled',
+                    stripeSubscriptionId: FieldValue.delete(),
+                    currentPeriodEnd: FieldValue.delete(),
+                    updatedAt: FieldValue.serverTimestamp(),
+                });
+
+                console.log(`⚠️ [SYNC-API] Usuario ${userId} degradado a free (sin suscripción activa en Stripe)`);
+
+                return NextResponse.json({
+                    success: true,
+                    role: 'free',
+                    message: 'Suscripción cancelada. Usuario degradado a free.'
+                });
+            }
+
+            // Sin stripeCustomerId: probablemente usuario manual o legacy. No tocar.
             return NextResponse.json(
-                { message: 'no_active_subscription', updated: false },
+                { message: 'manual_user', updated: false },
                 { status: 200 }
             );
         }

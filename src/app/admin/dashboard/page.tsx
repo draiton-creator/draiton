@@ -4,7 +4,7 @@
 import { useContext, useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { AuthContext } from '@/context/auth-context';
-import { Loader2, ShieldAlert, ArrowLeft, Users, BarChart3, PencilRuler, Settings, Activity, Database, Globe, Shield, Bell, X, Download, Upload, Search, HelpCircle, MessageCircle, Paintbrush, Zap, MessageSquare, Video, HelpCircle as HelpIconCircle } from 'lucide-react';
+import { Loader2, ShieldAlert, ArrowLeft, Users, BarChart3, PencilRuler, Settings, Activity, Database, Globe, Shield, Bell, X, Download, Upload, Search, HelpCircle, MessageCircle, Paintbrush, Zap, MessageSquare, Video, HelpCircle as HelpIconCircle, Gift } from 'lucide-react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import Link from 'next/link';
@@ -26,6 +26,7 @@ import { AppSettingsTab } from './app-settings-tab';
 import { TicketManagementTab } from './ticket-management-tab';
 import { VideoTutorialsManagementTab } from './video-tutorials-management-tab';
 import { HelpCenterManagementTab } from './help-center-management-tab';
+import { ManualPlansTab } from './manual-plans-tab';
 import { SyncAdminClaimsButton } from './sync-admin-claims-button';
 
 // Componente para mostrar logs de auditoría y backup
@@ -709,6 +710,10 @@ export default function AdminDashboardPage() {
               <Video className="mr-2 h-4 w-4" />
               Tutoriales en Video
             </TabsTrigger>
+            <TabsTrigger value="manual-plans" className="flex items-center justify-center gap-2">
+              <Gift className="mr-2 h-4 w-4" />
+              Planes Manuales
+            </TabsTrigger>
             <TabsTrigger value="help-center" className="flex items-center justify-center gap-2">
               <HelpCircle className="mr-2 h-4 w-4" />
               Centro de Ayuda
@@ -739,6 +744,9 @@ export default function AdminDashboardPage() {
             </TabsContent>
             <TabsContent value="video-tutorials" className="mt-0 border-0 p-0">
               <VideoTutorialsManagementTab addNotification={addNotification} />
+            </TabsContent>
+            <TabsContent value="manual-plans" className="mt-0 border-0 p-0">
+              <ManualPlansTab addNotification={addNotification} />
             </TabsContent>
             <TabsContent value="help-center" className="mt-0 border-0 p-0">
               <HelpCenterManagementTab addNotification={addNotification} />

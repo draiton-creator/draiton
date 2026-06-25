@@ -72,12 +72,26 @@ service cloud.firestore {
           isAdmin()
       );
 
-      // Edición/Borrado: El propio usuario o el ADMIN (para cambiar roles/bloquear)
-      allow update, delete: if request.auth != null && (
-          request.auth.uid == userId || 
+      // Borrado: El propio usuario o el ADMIN
+      allow delete: if request.auth != null && (
+          request.auth.uid == userId ||
           isAdmin()
       );
-      
+
+      // Edición: Admin puede editar todo (incluido manualPlan*)
+      allow update: if isAdmin();
+
+      // Edición: El propio usuario puede editar EXCEPTO campos manualPlan*
+      allow update: if request.auth != null &&
+                    request.auth.uid == userId &&
+                    !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+                      'manualPlan',
+                      'manualPlanReason',
+                      'manualPlanExpiry',
+                      'manualPlanAssignedBy',
+                      'manualPlanAssignedAt'
+                    ]);
+
       // Listado: Propio usuario, empleados de empresa, o ADMIN
       allow list: if request.auth != null && (
           request.query.where.uid == request.auth.uid || 
@@ -235,11 +249,25 @@ service cloud.firestore {
           isAdmin()
       );
 
-      // Edición/Borrado: El propio usuario o el ADMIN (para cambiar roles/bloquear)
-      allow update, delete: if request.auth != null && (
+      // Borrado: El propio usuario o el ADMIN
+      allow delete: if request.auth != null && (
           request.auth.uid == userId ||
           isAdmin()
       );
+
+      // Edición: Admin puede editar todo (incluido manualPlan*)
+      allow update: if isAdmin();
+
+      // Edición: El propio usuario puede editar EXCEPTO campos manualPlan*
+      allow update: if request.auth != null &&
+                    request.auth.uid == userId &&
+                    !request.resource.data.diff(resource.data).affectedKeys().hasAny([
+                      'manualPlan',
+                      'manualPlanReason',
+                      'manualPlanExpiry',
+                      'manualPlanAssignedBy',
+                      'manualPlanAssignedAt'
+                    ]);
 
       // Listado: Propio usuario, empleados de empresa, o ADMIN
       allow list: if request.auth != null && (
