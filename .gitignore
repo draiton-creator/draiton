@@ -44,4 +44,16 @@ next-env.d.ts
 
 # firebase
 firebase-debug.log
+firestore-debug.log
 firestore-debug.log.env
+
+# binaries / cli tools (no versionar)
+*.exe
+stripe_cli/
+stripe_cli.zip
+
+# archivos temporales y borradores
+temp_*
+tmp_*
+temp-*
+*.doc
