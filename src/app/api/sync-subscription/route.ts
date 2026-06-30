@@ -4,6 +4,7 @@ import { FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { headers } from 'next/headers';
 import { auth } from 'firebase-admin';
 import { getAuth } from 'firebase-admin/auth';
+import Stripe from 'stripe';
 
 /**
  * Este endpoint permite sincronizar manualmente el estado de la suscripción
@@ -39,37 +40,104 @@ export async function POST(req: Request) {
             .get();
 
         if (snapshot.empty) {
-            // No hay suscripción activa ni trialing.
-            // Comprobar si el usuario tiene stripeCustomerId antes de degradar.
-            // Si no tiene stripeCustomerId, podría ser un usuario con plan manual
-            // asignado por admin, o un usuario legacy sin pasar por Stripe.
+            // Fallback: buscar directamente en Stripe API por email del usuario
+            console.log(`[SYNC-API] No se encontro suscripcion en Firestore. Buscando en Stripe API...`);
             const userDoc = await adminDb.collection('users').doc(userId).get();
             const userData = userDoc.data();
+            const userEmail = userData?.email;
 
-            if (userData?.stripeCustomerId) {
-                // El usuario pasó por Stripe pero ya no tiene suscripción activa: degradar.
-                await adminDb.collection('users').doc(userId).update({
-                    role: 'free',
-                    subscriptionStatus: 'canceled',
-                    stripeSubscriptionId: FieldValue.delete(),
-                    currentPeriodEnd: FieldValue.delete(),
-                    updatedAt: FieldValue.serverTimestamp(),
-                });
-
-                console.log(`⚠️ [SYNC-API] Usuario ${userId} degradado a free (sin suscripción activa en Stripe)`);
-
-                return NextResponse.json({
-                    success: true,
-                    role: 'free',
-                    message: 'Suscripción cancelada. Usuario degradado a free.'
-                });
+            if (!userEmail) {
+                return NextResponse.json(
+                    { message: 'no_email', updated: false },
+                    { status: 200 }
+                );
             }
 
-            // Sin stripeCustomerId: probablemente usuario manual o legacy. No tocar.
-            return NextResponse.json(
-                { message: 'manual_user', updated: false },
-                { status: 200 }
-            );
+            const stripe = new Stripe(process.env.STRIPE_SECRET_KEY!, {
+                apiVersion: '2025-11-17.clover' as any,
+            });
+
+            // Buscar customer por email en Stripe
+            const customers = await stripe.customers.list({ email: userEmail, limit: 1 });
+            if (customers.data.length === 0) {
+                console.log(`[SYNC-API] No se encontro customer en Stripe con email ${userEmail}`);
+                return NextResponse.json(
+                    { message: 'no_customer_found', updated: false },
+                    { status: 200 }
+                );
+            }
+
+            const stripeCustomerId = customers.data[0].id;
+            console.log(`[SYNC-API] Customer encontrado: ${stripeCustomerId}`);
+
+            // Buscar suscripcion activa del customer
+            const subscriptions = await stripe.subscriptions.list({
+                customer: stripeCustomerId,
+                status: 'active',
+                limit: 1,
+            });
+
+            if (subscriptions.data.length === 0) {
+                // Tambien buscar trialing
+                const trialingSubs = await stripe.subscriptions.list({
+                    customer: stripeCustomerId,
+                    status: 'trialing',
+                    limit: 1,
+                });
+
+                if (trialingSubs.data.length === 0) {
+                    if (userData?.stripeCustomerId) {
+                        await adminDb.collection('users').doc(userId).update({
+                            role: 'free',
+                            subscriptionStatus: 'canceled',
+                            stripeSubscriptionId: FieldValue.delete(),
+                            currentPeriodEnd: FieldValue.delete(),
+                            updatedAt: FieldValue.serverTimestamp(),
+                        });
+                        return NextResponse.json({ success: true, role: 'free', message: 'Suscripcion cancelada.' });
+                    }
+                    return NextResponse.json({ message: 'no_active_subscription', updated: false }, { status: 200 });
+                }
+                subscriptions.data = trialingSubs.data;
+            }
+
+            const subscription = subscriptions.data[0];
+            const priceItem = subscription.items.data[0]?.price;
+            const priceId = priceItem?.id;
+
+            const PRICE_ROLE_MAP: Record<string, string> = {
+                'price_1SpsmnEt7E3y0JCwCVMzQRw9': 'pro',
+                'price_1SpspFEt7E3y0JCw0Ogbax4e': 'pro',
+                'price_1SpssTEt7E3y0JCwfNFJFQjd': 'empresa',
+                'price_1SpsrDEt7E3y0JCwchVxyBzR': 'empresa',
+            };
+
+            const newRole = PRICE_ROLE_MAP[priceId] || 'pro';
+            const planPrice = priceItem?.unit_amount ? priceItem.unit_amount / 100 : 0;
+            const planInterval = priceItem?.recurring?.interval || 'month';
+            const endSeconds = Number((subscription as any).current_period_end) || 0;
+            const endDate = endSeconds > 0 ? Timestamp.fromMillis(endSeconds * 1000) : null;
+
+            await adminDb.collection('users').doc(userId).update({
+                role: newRole,
+                planPending: FieldValue.delete(),
+                planPrice: planPrice,
+                planInterval: planInterval,
+                subscriptionStatus: subscription.status,
+                stripeSubscriptionId: subscription.id,
+                stripeCustomerId: stripeCustomerId,
+                currentPeriodEnd: endDate,
+                updatedAt: FieldValue.serverTimestamp(),
+                lastSync: FieldValue.serverTimestamp(),
+            });
+
+            console.log(`✅ [SYNC-API] Usuario ${userId} sincronizado via Stripe API a rol ${newRole}`);
+
+            return NextResponse.json({
+                success: true,
+                role: newRole,
+                message: 'Rol actualizado correctamente via Stripe API'
+            });
         }
 
         // 3. Obtener datos de la suscripción
