@@ -146,18 +146,12 @@ env:
   - variable: VERIFACTU_API_KEY
     secret: verifactu-api-key
   
-  # VERIFACTI_MASTER_API_KEY: crear secreto en Cloud Secret Manager
-  # gcloud secrets create verifacti-master-api-key --data-file=-
-  # Valor: REDACTED_VERIFACTI_MASTER_KEY
   - variable: VERIFACTI_MASTER_API_KEY
     secret: verifacti-master-api-key
   
   - variable: GEMINI_API_KEY
     secret: gemini-api-key
   
-  # GOOGLE_GENAI_API_KEY: crear secreto en Cloud Secret Manager
-  # gcloud secrets create google-genai-api-key --data-file=-
-  # Valor: REDACTED_GEMINI_API_KEY
   - variable: GOOGLE_GENAI_API_KEY
     secret: google-genai-api-key
   
