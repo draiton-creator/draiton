@@ -138,7 +138,7 @@ const plans = (billingCycle: 'anual' | 'mensual') => [
     ],
     plan: 'pro', // Este string es importante
     buttonText: 'Elegir Plan Pro',
-    priceId: billingCycle === 'anual' ? process.env.NEXT_PUBLIC_STRIPE_PRO_PRICE_ID_ANUAL : process.env.NEXT_PUBLIC_STRIPE_PRO_PRICE_ID_MENSUAL,
+    priceId: billingCycle === 'anual' ? process.env.NEXT_PUBLIC_STRIPE_PRICE_PRO_ANUAL : process.env.NEXT_PUBLIC_STRIPE_PRICE_PRO_MENSUAL,
   },
   {
     name: 'Empresa',
@@ -154,7 +154,7 @@ const plans = (billingCycle: 'anual' | 'mensual') => [
     ],
     plan: 'empresa', // Este string es importante
     buttonText: 'Elegir Plan Empresa',
-    priceId: billingCycle === 'anual' ? process.env.NEXT_PUBLIC_STRIPE_EMPRESA_PRICE_ID_ANUAL : process.env.NEXT_PUBLIC_STRIPE_EMPRESA_PRICE_ID_MENSUAL,
+    priceId: billingCycle === 'anual' ? process.env.NEXT_PUBLIC_STRIPE_PRICE_EMPRESA_ANUAL : process.env.NEXT_PUBLIC_STRIPE_PRICE_EMPRESA_MENSUAL,
   },
   {
     name: 'Gestorías',

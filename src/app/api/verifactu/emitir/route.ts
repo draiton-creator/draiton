@@ -1,11 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server';
-// Importamos la instancia de Admin que ya está inicializada correctamente
 import { adminDb } from '@/lib/firebase-admin'; 
 import { verifactiClient } from '@/lib/verifacti/api';
+
+const VERIFACTU_ENABLED = process.env.VERIFACTU_ENABLED !== 'false';
+const MONTHLY_INVOICE_LIMIT = 990;
 
 export async function POST(req: NextRequest) {
   try {
     console.log("🚀 [API] Iniciando proceso de emisión Veri*factu...");
+
+    if (!VERIFACTU_ENABLED) {
+      return NextResponse.json(
+        { success: false, message: 'El servicio Verifactu está temporalmente desactivado.' },
+        { status: 503 }
+      );
+    }
 
     // 1. Recibir datos del frontend
     const body = await req.json();
@@ -16,8 +25,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ success: false, message: 'Datos incompletos' }, { status: 400 });
     }
 
-    // 2. Verificación de seguridad (Rol) en Firebase Admin
-    // Usamos adminDb directamente, que es lo que exporta tu archivo lib/firebase-admin.ts
+    // 2. Verificación de seguridad en Firebase Admin
     const userDoc = await adminDb.collection('users').doc(userId).get();
     
     if (!userDoc.exists) {
@@ -26,10 +34,52 @@ export async function POST(req: NextRequest) {
 
     const userData = userDoc.data();
 
-    // Verificamos permisos (ajusta los roles según tu app)
+    // 2a. Verificar rol
     if (!userData || (userData.role !== 'pro' && userData.role !== 'empresa')) {
       return NextResponse.json(
         { success: false, message: 'Acceso denegado. Función exclusiva para suscriptores.' },
+        { status: 403 }
+      );
+    }
+
+    // 2b. Verificar suscripción activa
+    const validSubscriptionStatuses = ['active', 'trialing'];
+    if (!validSubscriptionStatuses.includes(userData.subscriptionStatus)) {
+      return NextResponse.json(
+        { success: false, message: 'Tu suscripción no está activa. Renueva tu plan para emitir facturas Verifactu.' },
+        { status: 403 }
+      );
+    }
+
+    // 2c. Verificar estado de Verifacti
+    if (userData.verifactiStatus !== 'active') {
+      return NextResponse.json(
+        { success: false, message: 'Verifactu no está activado para tu cuenta. Actívalo desde la configuración.' },
+        { status: 403 }
+      );
+    }
+
+    // 2d. Verificar API key del NIF del usuario
+    if (!userData.verifactiApiKey) {
+      return NextResponse.json(
+        { success: false, message: 'No hay API key configurada para tu NIF en Verifacti.' },
+        { status: 403 }
+      );
+    }
+
+    // 2e. Verificar límite mensual de facturas (990/NIF/mes)
+    const now = new Date();
+    const yearMonth = `${now.getFullYear()}-${(now.getMonth() + 1).toString().padStart(2, '0')}`;
+    const monthlyCountSnap = await adminDb.collection('invoices')
+      .where('userId', '==', userId)
+      .where('verifactuStatus', '==', 'sent')
+      .where('verifactuMonth', '==', yearMonth)
+      .limit(MONTHLY_INVOICE_LIMIT + 1)
+      .get();
+    
+    if (monthlyCountSnap.size >= MONTHLY_INVOICE_LIMIT) {
+      return NextResponse.json(
+        { success: false, message: 'Has alcanzado el límite mensual de facturas. Espera al próximo mes o contacta con soporte para ampliarlo.' },
         { status: 403 }
       );
     }
@@ -125,8 +175,8 @@ export async function POST(req: NextRequest) {
 
     console.log(`📤 [API] Enviando a Veri*factu factura ${serieFactura}-${numeroFactura}...`);
     
-    // 4. Enviar a Verifacti (Usando nuestro cliente simulado o real)
-    const resultado = await verifactiClient.crearFactura(payloadVerifacti);
+    // 4. Enviar a Verifacti usando la API key específica del NIF del usuario
+    const resultado = await verifactiClient.crearFactura(payloadVerifacti, userData.verifactiApiKey);
 
     // 5. Si sale bien, guardamos el estado en Firebase
     if (resultado.success) {
@@ -134,12 +184,13 @@ export async function POST(req: NextRequest) {
       
       // Actualizamos el documento de la factura en Firestore con los datos oficiales
       await adminDb.collection('invoices').doc(invoiceId).update({
-        estado: 'Emitido', // Cambiamos el estado general
+        estado: 'Emitido',
         verifactuStatus: 'sent',
         verifactuQR: resultado.data?.url || resultado.data?.qr || resultado.data?.url_qr || '',
         verifactuCSV: resultado.data?.csv || '',
         verifactuChainHash: resultado.data?.huella || '',
-        verifactuDate: new Date().toISOString()
+        verifactuDate: new Date().toISOString(),
+        verifactuMonth: yearMonth
       });
     } else {
       console.error(`❌ [API] Fallo al enviar: ${resultado.message}`);

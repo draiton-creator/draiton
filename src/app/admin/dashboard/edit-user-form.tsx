@@ -25,10 +25,11 @@ import { useToast } from '@/hooks/use-toast';
 import type { User, UserRole } from './users-tab';
 import { updateUser } from '@/lib/firebase/admin-actions';
 import { Loader2 } from 'lucide-react';
+import { ShieldCheck } from 'lucide-react';
 import { db } from '@/lib/firebase/config';
 import { collection, query, where, getDocs } from 'firebase/firestore';
 import { logAuditEvent } from '@/lib/admin/audit-logger';
-import { useContext } from 'react';
+import { useContext, useState } from 'react';
 import { AuthContext } from '@/context/auth-context';
 
 const userFormSchema = z.object({
@@ -48,6 +49,7 @@ interface EditUserFormProps {
 export function EditUserForm({ user, onClose, addNotification }: EditUserFormProps) {
   const { toast } = useToast();
   const { user: adminUser } = useContext(AuthContext);
+  const [activatingVerifacti, setActivatingVerifacti] = useState(false);
   const form = useForm<UserFormValues>({
     resolver: zodResolver(userFormSchema),
     defaultValues: {
@@ -217,6 +219,75 @@ export function EditUserForm({ user, onClose, addNotification }: EditUserFormPro
             </FormItem>
           )}
         />
+        <div className="rounded-lg border p-4 space-y-3">
+          <div className="flex items-center justify-between">
+            <div className="space-y-0.5">
+              <p className="text-sm font-medium flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-primary" />
+                Verifactu / Verifacti
+              </p>
+              <p className="text-xs text-muted-foreground">
+                {user.verifactiStatus === 'active'
+                  ? `Estado: Activo${user.verifactiSuspendedReason ? ` (suspendido: ${user.verifactiSuspendedReason})` : ''}`
+                  : 'Activar servicio Verifactu para este usuario (sin mandato del cliente).'}
+              </p>
+            </div>
+          </div>
+          <Button
+            type="button"
+            variant={user.verifactiStatus === 'active' ? 'destructive' : 'outline'}
+            className="w-full"
+            disabled={activatingVerifacti || (user.role !== 'pro' && user.role !== 'empresa')}
+            onClick={async () => {
+              setActivatingVerifacti(true);
+              try {
+                const { getAuth } = await import('firebase/auth');
+                const auth = getAuth();
+                const token = await auth.currentUser?.getIdToken();
+                if (!token) throw new Error('No se pudo obtener el token');
+
+                if (user.verifactiStatus === 'active') {
+                  const desactivarResponse = await fetch('/api/admin/desactivar-verifacti', {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      'Authorization': `Bearer ${token}`,
+                    },
+                    body: JSON.stringify({ targetUserId: user.id }),
+                  });
+                  const desactivarData = await desactivarResponse.json();
+                  if (!desactivarResponse.ok) throw new Error(desactivarData.error || desactivarData.message || 'Error');
+                  toast({ title: 'Verifactu Desactivado', description: desactivarData.message });
+                  if (addNotification) addNotification('Verifactu Desactivado', desactivarData.message, 'warning');
+                } else {
+                  const response = await fetch('/api/admin/activate-verifacti', {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                      'Authorization': `Bearer ${token}`,
+                    },
+                    body: JSON.stringify({ targetUserId: user.id }),
+                  });
+                  const data = await response.json();
+                  if (!response.ok) throw new Error(data.error || data.message || 'Error');
+                  toast({ title: 'Verifactu Activado', description: data.message });
+                  if (addNotification) addNotification('Verifactu Activado', data.message, 'success');
+                }
+                onClose();
+              } catch (error: any) {
+                toast({ variant: 'destructive', title: 'Error', description: error.message });
+              } finally {
+                setActivatingVerifacti(false);
+              }
+            }}
+          >
+            {activatingVerifacti && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+            {user.verifactiStatus === 'active' ? 'Desactivar Verifactu' : 'Activar Verifactu'}
+          </Button>
+          {(user.role !== 'pro' && user.role !== 'empresa') && (
+            <p className="text-xs text-amber-600 text-center">El usuario debe tener rol Pro o Empresa.</p>
+          )}
+        </div>
         <div className="flex justify-end gap-2 pt-4">
           <Button type="button" variant="outline" onClick={onClose} disabled={form.formState.isSubmitting}>
             Cancelar

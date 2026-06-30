@@ -51,7 +51,8 @@ export async function createCheckoutSession(
       }
       
       if (sessionData?.error) {
-        throw new Error(`Error en checkout: ${sessionData.error}`);
+        console.log('[stripe-extension] sessionData completo:', sessionData);
+        throw new Error(`Error en checkout: ${sessionData.error?.message || JSON.stringify(sessionData.error)}`);
       }
       
       attempts++;

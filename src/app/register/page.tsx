@@ -18,12 +18,12 @@ import { GoogleIcon } from '../dashboard/conexiones/google-icon';
 import { createCheckoutSession } from '@/lib/stripe-extension';
 
 
-// 1. TUS PRECIOS DE STRIPE (Los que me pasaste)
-const STRIPE_PRICES: Record<string, string> = {
-  'pro_mensual': 'price_1SdamoDaJWPk1oF9vTeHa0g4',      // Plan Pro (Autónomo) mes a mes
-  'pro_anual': 'price_1Sdam5DaJWPk1oF9IQyia1Ui',        // Plan Pro (Autónomo) anual
-  'empresa_mensual': 'price_1SdanqDaJWPk1oF94oQKfJ4c',  // Plan empresa mes a mes
-  'empresa_anual': 'price_1Sdan8DaJWPk1oF9fRGdppbU',    // Plan empresa anual
+// 1. TUS PRECIOS DE STRIPE (desde variables de entorno)
+const STRIPE_PRICES: Record<string, string | undefined> = {
+  'pro_mensual': process.env.NEXT_PUBLIC_STRIPE_PRICE_PRO_MENSUAL,
+  'pro_anual': process.env.NEXT_PUBLIC_STRIPE_PRICE_PRO_ANUAL,
+  'empresa_mensual': process.env.NEXT_PUBLIC_STRIPE_PRICE_EMPRESA_MENSUAL,
+  'empresa_anual': process.env.NEXT_PUBLIC_STRIPE_PRICE_EMPRESA_ANUAL,
 };
 
 function RegisterForm() {
@@ -69,7 +69,7 @@ function RegisterForm() {
   }, [user, authLoading, router, isPaymentRedirecting, loading, googleLoading, facebookLoading, isPaidPlan]);
 
 
-  // --- FUNCIÓN ACTUALIZADA PARA USAR LA EXTENSIÓN DE FIREBASE ---
+  // --- FUNCIÓN ACTUALIZADA PARA USAR EL ENDPOINT DIRECTO DE STRIPE ---
   const handlePostRegistration = async (user: any) => {
     console.log("Procesando post-registro. Plan:", planKey);
 
@@ -79,20 +79,43 @@ function RegisterForm() {
       return;
     }
 
-    // Si es de pago, iniciamos Stripe usando la extensión
+    // Si es de pago, iniciamos Stripe usando el endpoint directo
     setIsPaymentRedirecting(true);
     setError(null);
 
     try {
       const priceId = STRIPE_PRICES[planKey];
-      console.log("Conectando con Stripe Extension. ID Precio:", priceId);
+      console.log("Conectando con Stripe. ID Precio:", priceId);
 
       // URL de éxito y cancelación
       const successUrl = `${window.location.origin}/dashboard?payment_success=true`;
       const cancelUrl = `${window.location.origin}/register?canceled=true`;
 
-      // Llamar a la extensión de Firebase
-      await createCheckoutSession(user.uid, priceId, successUrl, cancelUrl);
+      // Llamar al endpoint directo de checkout
+      const response = await fetch('/api/billing/create-checkout', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          priceId,
+          userId: user.uid,
+          successUrl,
+          cancelUrl,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Error al crear sesión de checkout');
+      }
+
+      if (data.url) {
+        window.location.assign(data.url);
+      } else {
+        throw new Error('No se recibió URL de checkout');
+      }
 
     } catch (err: any) {
       console.error('Error de checkout:', err);

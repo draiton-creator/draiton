@@ -45,6 +45,7 @@ export type CompanySettings = {
     terminos?: string;
     phone?: string;
     convenio?: string;
+    /** @deprecated Migrado a verifactiStatus en users/{uid} (campo plano). Mantener para compatibilidad hacia atrás. */
     verifactuByDefault?: boolean;
     holidays?: Holiday[];
     invoiceSeries?: InvoiceSeriesSettings;

@@ -78,10 +78,10 @@ service cloud.firestore {
           isAdmin()
       );
 
-      // Edición: Admin puede editar todo (incluido manualPlan*)
+      // Edición: Admin puede editar todo (incluido manualPlan* y verifacti*)
       allow update: if isAdmin();
 
-      // Edición: El propio usuario puede editar EXCEPTO campos manualPlan*
+      // Edición: El propio usuario puede editar EXCEPTO campos manualPlan* y verifacti*
       allow update: if request.auth != null &&
                     request.auth.uid == userId &&
                     !request.resource.data.diff(resource.data).affectedKeys().hasAny([
@@ -89,7 +89,16 @@ service cloud.firestore {
                       'manualPlanReason',
                       'manualPlanExpiry',
                       'manualPlanAssignedBy',
-                      'manualPlanAssignedAt'
+                      'manualPlanAssignedAt',
+                      'verifactiStatus',
+                      'verifactiNifId',
+                      'verifactiApiKey',
+                      'verifactiMandateAcceptedAt',
+                      'verifactiMandateAcceptedBy',
+                      'verifactiMandatePdfUrl',
+                      'verifactiSuspendedAt',
+                      'verifactiSuspendedReason',
+                      'verifactiRepresentacionStatus'
                     ]);
 
       // Listado: Propio usuario, empleados de empresa, o ADMIN
@@ -255,10 +264,10 @@ service cloud.firestore {
           isAdmin()
       );
 
-      // Edición: Admin puede editar todo (incluido manualPlan*)
+      // Edición: Admin puede editar todo (incluido manualPlan* y verifacti*)
       allow update: if isAdmin();
 
-      // Edición: El propio usuario puede editar EXCEPTO campos manualPlan*
+      // Edición: El propio usuario puede editar EXCEPTO campos manualPlan* y verifacti*
       allow update: if request.auth != null &&
                     request.auth.uid == userId &&
                     !request.resource.data.diff(resource.data).affectedKeys().hasAny([
@@ -266,7 +275,16 @@ service cloud.firestore {
                       'manualPlanReason',
                       'manualPlanExpiry',
                       'manualPlanAssignedBy',
-                      'manualPlanAssignedAt'
+                      'manualPlanAssignedAt',
+                      'verifactiStatus',
+                      'verifactiNifId',
+                      'verifactiApiKey',
+                      'verifactiMandateAcceptedAt',
+                      'verifactiMandateAcceptedBy',
+                      'verifactiMandatePdfUrl',
+                      'verifactiSuspendedAt',
+                      'verifactiSuspendedReason',
+                      'verifactiRepresentacionStatus'
                     ]);
 
       // Listado: Propio usuario, empleados de empresa, o ADMIN

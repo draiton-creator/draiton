@@ -56,6 +56,24 @@
           "order": "DESCENDING"
         }
       ]
+    },
+    {
+      "collectionGroup": "invoices",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "userId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "verifactuStatus",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "verifactuMonth",
+          "order": "ASCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": []

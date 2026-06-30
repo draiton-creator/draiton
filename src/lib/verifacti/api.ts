@@ -7,19 +7,20 @@ interface VerifactuResponse {
 }
 
 class VerifactiClient {
-  private apiKey: string;
+  private masterApiKey: string;
   private baseUrl: string;
 
   constructor() {
-    const apiKey = process.env.VERIFACTU_API_KEY;
+    const apiKey = process.env.VERIFACTI_MASTER_API_KEY || process.env.VERIFACTU_API_KEY;
     if (!apiKey) {
-      throw new Error('VERIFACTU_API_KEY no está definida. Configura el secreto en Cloud Secret Manager.');
+      throw new Error('VERIFACTI_MASTER_API_KEY o VERIFACTU_API_KEY no está definida. Configura el secreto en .env.local.');
     }
-    this.apiKey = apiKey;
+    this.masterApiKey = apiKey;
     this.baseUrl = process.env.VERIFACTU_API_URL || 'https://api.verifacti.com';
   }
 
-  async crearFactura(payload: any): Promise<VerifactuResponse> {
+  async crearFactura(payload: any, userApiKey?: string): Promise<VerifactuResponse> {
+    const apiKey = userApiKey || this.masterApiKey;
     console.log("📡 [Veri*factu API] Enviando factura:", payload.serie, payload.numero);
 
     try {
@@ -27,7 +28,7 @@ class VerifactiClient {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${this.apiKey}`,
+          'Authorization': `Bearer ${apiKey}`,
         },
         body: JSON.stringify(payload)
       });

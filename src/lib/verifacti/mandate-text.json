@@ -1,0 +1,65 @@
+{
+  "version": "1.1.0-draft",
+  "title": "Mandato de autorización para uso de Verifactu/TicketBai",
+  "status": "BORRADOR — Pendiente de revisión legal. Válido para entorno de test.",
+  "parties": {
+    "provider": {
+      "name": "Draiton",
+      "legalName": "Espacios Castellanos de Innovación, SLU",
+      "nif": "B45732302",
+      "address": "Calle Candilejo 17, COBISA, 45111, Toledo",
+      "role": "Encargado del tratamiento de datos"
+    },
+    "client": {
+      "role": "Responsable del tratamiento de datos y emisor de las facturas"
+    }
+  },
+  "clauses": [
+    {
+      "id": "authorization",
+      "heading": "Autorización de uso de Verifactu/TicketBai",
+      "body": "El cliente autoriza a Draiton, como encargado del tratamiento, a utilizar el sistema Verifactu (o TicketBai según corresponda) en su nombre, mediante la plataforma Verifacti, para el envío de registros de facturación a la Agencia Estatal de Administración Tributaria (AEAT) o Hacienda Foral correspondiente. Esta autorización se limita al envío técnico de los registros generados por el cliente en la aplicación Draiton."
+    },
+    {
+      "id": "responsibility_data",
+      "heading": "Responsabilidad sobre los datos fiscales",
+      "body": "El cliente, como responsable del tratamiento y emisor de las facturas, es único responsable de la veracidad y corrección de los datos fiscales introducidos en la aplicación, incluyendo pero no limitándose a: NIF, razón social, dirección, tipos impositivos, bases imponibles y cualquier otro dato relevante para la facturación. Draiton no se hace responsable de errores derivados de datos incorrectos introducidos por el cliente, ni de las consecuencias fiscales o sancionadoras que de ello pudieran derivarse."
+    },
+    {
+      "id": "responsibility_third_parties",
+      "heading": "Exención de responsabilidad por fallos de terceros",
+      "body": "Draiton actúa como intermediario técnico entre el cliente y la plataforma Verifacti, y entre Verifacti y la AEAT/Hacienda Foral. Draiton no se hace responsable de: (a) fallos, interrupciones o errores en la plataforma de Verifacti; (b) fallos, interrupciones o errores en los sistemas de la AEAT o Haciendas Forales. No obstante, Draiton sí será responsable de los errores que se produzcan exclusivamente por fallos en su propio software de envío, en cuyo caso su responsabilidad se limitará a la corrección del error y, en su caso, al reenvío del registro afectado, sin perjuicio de lo establecido en la cláusula de limitación de responsabilidad."
+    },
+    {
+      "id": "responsibility_platform",
+      "heading": "Limitación de responsabilidad por indisponibilidad del servicio",
+      "body": "Draiton no garantiza la disponibilidad ininterrumpida del servicio de Verifactu. El servicio puede experimentar interrupciones por mantenimiento, actualizaciones, o causas fuera del control de Draiton. Draiton se compromete a restaurar el servicio en el menor tiempo posible. La responsabilidad de Draiton por indisponibilidad del servicio se limita al importe de la suscripción mensual del cliente correspondiente al mes en que se produzca la incidencia. En ningún caso Draiton será responsable de daños indirectos o pérdidas derivadas de la indisponibilidad temporal del servicio, excepto en caso de dolo o negligencia grave."
+    },
+    {
+      "id": "billing",
+      "heading": "Coste y facturación",
+      "body": "La activación de Verifactu está incluida en el plan de suscripción contratado (Pro o Empresa). Draiton asume el coste del servicio Verifacti por NIF registrado. Si el cliente deja de mantener una suscripción activa, el servicio Verifactu será desactivado automáticamente, sin que ello afecte a las facturas ya emitidas y registradas en la AEAT/Hacienda Foral."
+    },
+    {
+      "id": "data_protection",
+      "heading": "Protección de datos personales (RGPD/LOPDGDD)",
+      "body": "En cumplimiento del Reglamento (UE) 2016/679 (RGPD) y de la Ley Orgánica 3/2018 (LOPDGDD), se informa al cliente de lo siguiente: (a) El cliente es el responsable del tratamiento de los datos de sus clientes y proveedores incluidos en las facturas; (b) Draiton actúa como encargado del tratamiento, limitándose a procesar los datos necesarios para el envío de registros a la AEAT conforme a las instrucciones del cliente; (c) Los datos personales incluidos en las facturas se tratan con la finalidad de cumplimiento de obligaciones legales (facturación y comunicación a la AEAT); (d) El cliente garantiza que dispone del consentimiento o base jurídica adecuada para el tratamiento de los datos de terceros incluidos en sus facturas; (e) Los registros enviados a la AEAT son conservados por Verifacti y por la administración tributaria conforme a la normativa aplicable. Draiton almacena metadatos de las facturas (estado, QR, hash) para su consulta, pero no almacena el contenido completo de las facturas más allá del tiempo necesario para el envío."
+    },
+    {
+      "id": "data_retention",
+      "heading": "Conservación de registros",
+      "body": "El cliente reconoce que, conforme a la normativa vigente, los registros de facturación enviados a la AEAT a través de Verifacti son conservados tanto por Verifacti como por la administración tributaria durante los plazos legalmente establecidos. Draiton conserva copia de los metadatos de las facturas (estado, QR, hash) durante la vigencia de la suscripción del cliente y durante el plazo legalmente exigible de conservación de registros de facturación."
+    },
+    {
+      "id": "revocation",
+      "heading": "Revocación",
+      "body": "El cliente puede revocar esta autorización en cualquier momento solicitando la desactivación de Verifactu desde la configuración de la aplicación o contactando con soporte. La revocación no afecta retroactivamente a las facturas ya emitidas y registradas en la AEAT/Hacienda Foral, que mantienen su validez legal."
+    },
+    {
+      "id": "jurisdiction",
+      "heading": "Legislación aplicable y jurisdicción",
+      "body": "El presente mandato se rige por la legislación española. Para la resolución de cualesquiera controversias derivadas o relacionadas con el presente mandato, las partes se someten a los juzgados y tribunales del domicilio del cliente consumidor, o en su defecto, a los juzgados y tribunales correspondientes al domicilio social de Draiton. Si el cliente actúa en calidad de empresario o profesional, las partes se someten expresamente a los juzgados y tribunales de Toledo, renunciando a su propio fuero si lo tuviere."
+    }
+  ],
+  "footer": "Al aceptar este mandato, el cliente declara haber leído y comprendido todas las cláusulas anteriores, estar actuando en nombre propio o en representación legal de la entidad emisora de las facturas, y autoriza a Draiton a proceder con la activación del servicio Verifactu/TicketBai en su nombre. Este documento es un borrador pendiente de revisión legal y es válido únicamente para el entorno de test."
+}

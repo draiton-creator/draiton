@@ -24,6 +24,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/component
 import { ConvenioFinder } from './convenio-finder';
 import { Switch } from '@/components/ui/switch';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 
 
@@ -64,6 +65,9 @@ export function EmpresaSettings() {
     const [convenioFileName, setConvenioFileName] = useState('');
     const [verifactuByDefault, setVerifactuByDefault] = useState(user?.company?.verifactuByDefault || false);
     const [showVerifactuConfirm, setShowVerifactuConfirm] = useState(false);
+    const [showVerifactiMandate, setShowVerifactiMandate] = useState(false);
+    const [verifactiActivating, setVerifactiActivating] = useState(false);
+    const [mandateAccepted, setMandateAccepted] = useState(false);
 
     // Holidays State
     const [holidays, setHolidays] = useState<Holiday[]>(user?.company?.holidays || []);
@@ -231,6 +235,43 @@ export function EmpresaSettings() {
             title: 'Veri*factu por Defecto Activado',
             description: 'Las nuevas facturas se crearán con Veri*factu activado.'
         });
+    };
+
+    const verifactiStatus = user?.verifactiStatus || 'inactive';
+    const canActivateVerifacti = (user?.role === 'pro' || user?.role === 'empresa') &&
+        (user?.subscriptionStatus === 'active' || user?.subscriptionStatus === 'trialing');
+
+    const handleActivateVerifacti = async () => {
+        if (!mandateAccepted || !user?.uid) return;
+        setVerifactiActivating(true);
+        try {
+            const response = await fetch('/api/verifactu/activate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    userId: user.uid,
+                    acceptMandate: true,
+                }),
+            });
+            const data = await response.json();
+            if (!response.ok) {
+                throw new Error(data.message || data.error || 'Error al activar Verifactu');
+            }
+            toast({
+                title: 'Verifactu Activado',
+                description: 'Ya puedes emitir facturas con registro Verifactu.',
+            });
+            setShowVerifactiMandate(false);
+            setTimeout(() => window.location.reload(), 1500);
+        } catch (error: any) {
+            toast({
+                variant: 'destructive',
+                title: 'Error',
+                description: error.message || 'No se pudo activar Verifactu.',
+            });
+        } finally {
+            setVerifactiActivating(false);
+        }
     };
 
 
@@ -476,6 +517,90 @@ export function EmpresaSettings() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+
+            <Dialog open={showVerifactiMandate} onOpenChange={setShowVerifactiMandate}>
+                <DialogContent className="sm:max-w-2xl max-h-[90vh] flex flex-col">
+                    <DialogHeader>
+                        <DialogTitle className="flex items-center gap-2">
+                            <ShieldCheck className="h-5 w-5 text-primary" />
+                            Mandato de Activación de Verifactu
+                        </DialogTitle>
+                        <DialogDescription>
+                            Revisa el siguiente mandato. Para activar Verifactu debes aceptar todas las cláusulas.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="flex-1 overflow-y-auto pr-6 -mr-6">
+                        <div className="space-y-4 py-4 pr-2">
+                            <div className="rounded-lg border p-4 space-y-3 max-h-[50vh] overflow-y-auto">
+                                <p className="text-sm font-semibold">Mandato de autorización para uso de Verifactu/TicketBai</p>
+                                <div className="space-y-3">
+                                    <div>
+                                        <p className="text-xs font-semibold text-muted-foreground">1. Autorización de uso de Verifactu/TicketBai</p>
+                                        <p className="text-xs text-muted-foreground">El cliente autoriza a Draiton, como encargado del tratamiento, a utilizar el sistema Verifactu (o TicketBai según corresponda) en su nombre, mediante la plataforma Verifacti, para el envío de registros de facturación a la AEAT o Hacienda Foral correspondiente. Esta autorización se limita al envío técnico de los registros generados por el cliente en la aplicación Draiton.</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-xs font-semibold text-muted-foreground">2. Responsabilidad sobre los datos fiscales</p>
+                                        <p className="text-xs text-muted-foreground">El cliente, como responsable del tratamiento y emisor de las facturas, es único responsable de la veracidad y corrección de los datos fiscales. Draiton no se hace responsable de errores derivados de datos incorrectos ni de las consecuencias fiscales o sancionadoras que de ello pudieran derivarse.</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-xs font-semibold text-muted-foreground">3. Exención de responsabilidad por fallos de terceros</p>
+                                        <p className="text-xs text-muted-foreground">Draiton no se hace responsable de fallos en Verifacti o AEAT. No obstante, Draiton sí será responsable de errores producidos exclusivamente por fallos en su propio software, limitándose a la corrección del error y reenvío del registro afectado.</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-xs font-semibold text-muted-foreground">4. Limitación de responsabilidad por indisponibilidad</p>
+                                        <p className="text-xs text-muted-foreground">Draiton no garantiza disponibilidad ininterrumpida. La responsabilidad por indisponibilidad se limita al importe de la suscripción mensual del mes de la incidencia. No se responsabiliza de daños indirectos, excepto dolo o negligencia grave.</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-xs font-semibold text-muted-foreground">5. Coste y facturación</p>
+                                        <p className="text-xs text-muted-foreground">La activación está incluida en el plan contratado. Si el cliente deja de mantener suscripción activa, el servicio se desactivará automáticamente sin afectar a facturas ya registradas.</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-xs font-semibold text-muted-foreground">6. Protección de datos personales (RGPD/LOPDGDD)</p>
+                                        <p className="text-xs text-muted-foreground">El cliente es responsable del tratamiento de datos de terceros en sus facturas. Draiton actúa como encargado del tratamiento para el envío a la AEAT. Los datos se tratan para cumplimiento de obligaciones legales. Draiton almacena metadatos (estado, QR, hash) pero no el contenido completo de facturas más allá del necesario para el envío.</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-xs font-semibold text-muted-foreground">7. Conservación de registros</p>
+                                        <p className="text-xs text-muted-foreground">Los registros enviados a la AEAT son conservados por Verifacti y la administración tributaria durante los plazos legalmente establecidos. Draiton conserva metadatos durante la vigencia de la suscripción y el plazo legal exigible.</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-xs font-semibold text-muted-foreground">8. Revocación</p>
+                                        <p className="text-xs text-muted-foreground">El cliente puede revocar esta autorización en cualquier momento desde la configuración o contactando con soporte. La revocación no afecta a facturas ya emitidas, que mantienen su validez legal.</p>
+                                    </div>
+                                    <div>
+                                        <p className="text-xs font-semibold text-muted-foreground">9. Legislación aplicable y jurisdicción</p>
+                                        <p className="text-xs text-muted-foreground">El presente mandato se rige por la legislación española. Para consumidores, jurisdicción del domicilio del cliente. Para empresarios o profesionales, jurisdicción de los tribunales del domicilio social de Draiton.</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="flex items-start gap-3">
+                                <input
+                                    type="checkbox"
+                                    id="mandate-accept"
+                                    checked={mandateAccepted}
+                                    onChange={(e) => setMandateAccepted(e.target.checked)}
+                                    className="mt-1"
+                                />
+                                <Label htmlFor="mandate-accept" className="text-sm font-medium cursor-pointer">
+                                    He leído y acepto el mandato de activación de Verifactu
+                                </Label>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="flex justify-end gap-2 pt-4 border-t">
+                        <Button type="button" variant="outline" onClick={() => setShowVerifactiMandate(false)} disabled={verifactiActivating}>
+                            Cancelar
+                        </Button>
+                        <Button
+                            type="button"
+                            onClick={handleActivateVerifacti}
+                            disabled={!mandateAccepted || verifactiActivating}
+                        >
+                            {verifactiActivating && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
+                            Acepto y activo Verifactu
+                        </Button>
+                    </div>
+                </DialogContent>
+            </Dialog>
             <Card>
                 <input type="file" ref={fileInputRef} onChange={handleLogoChange} className="hidden" accept="image/png, image/jpeg, image/webp" />
                 <input type="file" ref={convenioFileRef} onChange={handleConvenioFileChange} className="hidden" accept=".pdf" />
@@ -528,19 +653,149 @@ export function EmpresaSettings() {
                                     <Label htmlFor="companyIban">Número de cuenta (IBAN)</Label>
                                     <Input id="companyIban" name="companyIban" placeholder="ES00 0000 0000 0000 0000 0000" defaultValue={companyData?.iban} />
                                 </div>
-                                <div className="space-y-2 rounded-lg border p-4">
+                                <div className="space-y-4 rounded-lg border p-4">
                                     <div className="flex items-center justify-between">
                                         <div className="space-y-0.5">
-                                            <Label htmlFor="verifactu-default" className="text-base font-medium flex items-center gap-2">
+                                            <Label className="text-base font-medium flex items-center gap-2">
                                                 <ShieldCheck className="h-5 w-5 text-primary" />
-                                                Veri*factu por Defecto
+                                                Verifactu / TicketBai
                                             </Label>
                                             <p className="text-sm text-muted-foreground">
-                                                {verifactuByDefault ? 'Activado: Las nuevas facturas se crearán como Verifactu.' : 'Desactivado: Deberás activar Verifactu factura a factura.'}
+                                                Sistema de facturación electrónica obligatoria para Hacienda.
                                             </p>
                                         </div>
-                                        <Switch id="verifactu-default" checked={verifactuByDefault} onCheckedChange={handleVerifactuToggle} />
+                                        <Badge variant={verifactiStatus === 'active' ? 'default' : verifactiStatus === 'suspended' ? 'destructive' : verifactiStatus === 'pending_mandate' ? 'secondary' : 'outline'}>
+                                            {verifactiStatus === 'active' ? 'Activo' : verifactiStatus === 'suspended' ? 'Suspendido' : verifactiStatus === 'pending_mandate' ? 'Pendiente' : 'Inactivo'}
+                                        </Badge>
                                     </div>
+
+                                    {verifactiStatus !== 'active' && (
+                                        <>
+                                            {canActivateVerifacti ? (
+                                                <Button
+                                                    type="button"
+                                                    variant="default"
+                                                    className="w-full"
+                                                    onClick={() => setShowVerifactiMandate(true)}
+                                                    disabled={!companyData?.cif || !companyData?.name}
+                                                >
+                                                    <ShieldCheck className="h-4 w-4 mr-2" />
+                                                    Activar Verifactu
+                                                </Button>
+                                            ) : (
+                                                <p className="text-sm text-muted-foreground text-center py-2">
+                                                    Requiere plan Pro o Empresa con suscripción activa.
+                                                </p>
+                                            )}
+                                            {(!companyData?.cif || !companyData?.name) && canActivateVerifacti && (
+                                                <p className="text-xs text-amber-600 text-center">
+                                                    Guarda tus datos fiscales primero (no olvides pulsar el botón Guardar) y luego podrás activar Verifactu.
+                                                </p>
+                                            )}
+                                        </>
+                                    )}
+
+                                    {verifactiStatus === 'active' && (
+                                        <div className="flex items-center justify-between pt-2 border-t">
+                                            <div className="space-y-0.5">
+                                                <Label htmlFor="verifactu-default" className="text-sm font-medium">
+                                                    Veri*factu por Defecto
+                                                </Label>
+                                                <p className="text-xs text-muted-foreground">
+                                                    {verifactuByDefault ? 'Las nuevas facturas se crearán como Verifactu.' : 'Activa Verifactu factura a factura.'}
+                                                </p>
+                                            </div>
+                                            <Switch id="verifactu-default" checked={verifactuByDefault} onCheckedChange={handleVerifactuToggle} />
+                                        </div>
+                                    )}
+
+                                    {verifactiStatus === 'active' && (
+                                        <div className="pt-2 border-t space-y-3">
+                                            <div className="space-y-0.5">
+                                                <p className="text-sm font-medium">Modelo de Representación</p>
+                                                <p className="text-xs text-muted-foreground">
+                                                    Necesario para producción. Descarga el PDF, fírmalo digitalmente y súbelo.
+                                                </p>
+                                            </div>
+                                            <div className="flex items-center gap-2">
+                                                <Badge variant={
+                                                    user?.verifactiRepresentacionStatus === 'signed' ? 'default' :
+                                                    user?.verifactiRepresentacionStatus === 'pending' ? 'secondary' :
+                                                    user?.verifactiRepresentacionStatus === 'rejected' ? 'destructive' : 'outline'
+                                                }>
+                                                    {user?.verifactiRepresentacionStatus === 'signed' ? 'Firmado' :
+                                                     user?.verifactiRepresentacionStatus === 'pending' ? 'Pendiente' :
+                                                     user?.verifactiRepresentacionStatus === 'rejected' ? 'Rechazado' : 'Sin firmar'}
+                                                </Badge>
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={async () => {
+                                                        try {
+                                                            const response = await fetch('/api/verifactu/representacion/generar', {
+                                                                method: 'POST',
+                                                                headers: { 'Content-Type': 'application/json' },
+                                                                body: JSON.stringify({ userId: user?.uid }),
+                                                            });
+                                                            if (!response.ok) {
+                                                                const data = await response.json();
+                                                                throw new Error(data.error || 'Error al generar PDF');
+                                                            }
+                                                            const blob = await response.blob();
+                                                            const url = window.URL.createObjectURL(blob);
+                                                            const a = document.createElement('a');
+                                                            a.href = url;
+                                                            a.download = `modelo-representacion.pdf`;
+                                                            a.click();
+                                                            window.URL.revokeObjectURL(url);
+                                                            toast({ title: 'PDF Descargado', description: 'Fírmalo digitalmente y súbelo abajo.' });
+                                                        } catch (error: any) {
+                                                            toast({ variant: 'destructive', title: 'Error', description: error.message });
+                                                        }
+                                                    }}
+                                                >
+                                                    <FileUp className="h-4 w-4 mr-2" />
+                                                    Descargar PDF
+                                                </Button>
+                                            </div>
+                                            {user?.verifactiRepresentacionStatus !== 'signed' && (
+                                                <div className="space-y-2">
+                                                    <Label htmlFor="representacion-file" className="text-xs">Subir PDF firmado</Label>
+                                                    <Input
+                                                        id="representacion-file"
+                                                        type="file"
+                                                        accept=".pdf"
+                                                        onChange={async (e) => {
+                                                            const file = e.target.files?.[0];
+                                                            if (!file || !user?.uid) return;
+                                                            try {
+                                                                const formData = new FormData();
+                                                                formData.append('userId', user.uid);
+                                                                formData.append('file', file);
+                                                                const response = await fetch('/api/verifactu/representacion/enviar', {
+                                                                    method: 'POST',
+                                                                    body: formData,
+                                                                });
+                                                                const data = await response.json();
+                                                                if (!response.ok) throw new Error(data.error || 'Error');
+                                                                toast({ title: 'Modelo Enviado', description: 'Tu modelo firmado ha sido enviado a Verifacti.' });
+                                                                setTimeout(() => window.location.reload(), 1500);
+                                                            } catch (error: any) {
+                                                                toast({ variant: 'destructive', title: 'Error', description: error.message });
+                                                            }
+                                                        }}
+                                                    />
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {verifactiStatus === 'suspended' && (
+                                        <p className="text-sm text-destructive text-center py-2">
+                                            Tu suscripción está inactiva. Reanuda tu suscripción para volver a emitir facturas Verifactu.
+                                        </p>
+                                    )}
                                 </div>
                             </CollapsibleContent>
                         </Collapsible>

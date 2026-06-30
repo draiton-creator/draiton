@@ -20,6 +20,8 @@ import { useIsBrowser } from '@/hooks/useIsBrowser';
 
 export type UserRole = 'free' | 'pro' | 'admin' | 'empresa' | 'employee';
 
+export type VerifactiStatus = 'inactive' | 'pending_mandate' | 'active' | 'suspended';
+
 export interface User extends FirebaseUser {
   plan?: 'free' | 'pro' | 'empresa';
   role?: UserRole;
@@ -27,6 +29,16 @@ export interface User extends FirebaseUser {
   companyOwnerId?: string;
   extraSeats?: number;
   createdAt?: any;
+  verifactiStatus?: VerifactiStatus;
+  verifactiNifId?: string;
+  verifactiApiKey?: string;
+  verifactiMandateAcceptedAt?: any;
+  verifactiMandateAcceptedBy?: string;
+  verifactiMandatePdfUrl?: string;
+  verifactiSuspendedAt?: any;
+  verifactiSuspendedReason?: string;
+  verifactiRepresentacionStatus?: 'none' | 'pending' | 'signed' | 'rejected';
+  subscriptionStatus?: string;
 }
 
 interface AuthContextType {

@@ -47,6 +47,7 @@ export async function POST(req: Request) {
       // Revocar plan manual: limpiar todos los campos manualPlan*
       await adminDb.collection('users').doc(targetUserId).update({
         role: 'free',
+        subscriptionStatus: FieldValue.delete(),
         manualPlan: FieldValue.delete(),
         manualPlanReason: FieldValue.delete(),
         manualPlanExpiry: FieldValue.delete(),
@@ -60,6 +61,7 @@ export async function POST(req: Request) {
 
       await adminDb.collection('users').doc(targetUserId).update({
         role: plan,
+        subscriptionStatus: 'active',
         manualPlan: plan,
         manualPlanReason: reason || null,
         manualPlanExpiry: expiryTimestamp,

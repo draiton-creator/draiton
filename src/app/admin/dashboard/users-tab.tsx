@@ -50,6 +50,7 @@ export type User = {
   role: UserRole;
   registered: Date;
   provider: string;
+  verifactiStatus?: string;
 };
 
 const userFormSchema = z.object({
@@ -316,7 +317,8 @@ export function UsersTab({ addNotification }: UsersTabProps) {
                         email: data.email,
                         role: data.role || 'free',
                         registered: registeredDate,
-                        provider: provider
+                        provider: provider,
+                        verifactiStatus: data.verifactiStatus || 'inactive'
                     };
                 });
 
@@ -354,7 +356,8 @@ export function UsersTab({ addNotification }: UsersTabProps) {
                         email: data.email,
                         role: data.role || 'free',
                         registered: registeredDate,
-                        provider: provider
+                        provider: provider,
+                        verifactiStatus: data.verifactiStatus || 'inactive'
                     };
                 });
 
