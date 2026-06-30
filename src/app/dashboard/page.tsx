@@ -115,8 +115,8 @@ export default function DashboardPage() {
                     const urlParams = new URLSearchParams(window.location.search);
                     const paymentSuccess = urlParams.get('payment_success') === 'true';
 
-                    if (paymentSuccess && userData.role === 'free') {
-                        console.log("Detectado retorno de pago. Sincronizando suscripción...");
+                    if (paymentSuccess && (!userData.subscriptionStatus || userData.role === 'free' || !userData.stripeCustomerId)) {
+                        console.log("Detectado retorno de pago. Sincronizando suscripción...", { role: userData.role, hasSubStatus: !!userData.subscriptionStatus, hasCustomerId: !!userData.stripeCustomerId });
                         try {
                             const idToken = await user.getIdToken();
                             const res = await fetch('/api/sync-subscription', {
