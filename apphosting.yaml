@@ -55,33 +55,39 @@ env:
       - BUILD
       - RUNTIME
   
-  # Stripe Públicas
+  # Stripe Públicas (cuenta nueva Et7E3y0JCw)
   - variable: NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
-    value: "pk_test_51Sd7nzDaJWPk1oF9WSWO23OD8HPeKcyi4vN3VWcGURDXcUQ0pKh1GVgyPH07jOm6g7UASTEpRp9ggXUbrY6YEo5000cX0L5pcJ"
+    value: "pk_test_51Lmv76Et7E3y0JCw5DvvARqZY9lQtRAUnIXfaWpqTVnm9cDNB9bLapKpIlR36wEqxWWoaobzav21lkiTjRLkU4Wm00ILINf41Q"
     availability:
       - BUILD
       - RUNTIME
 
-  - variable: NEXT_PUBLIC_STRIPE_PRO_PRICE_ID_MENSUAL
-    value: "price_1SdamoDaJWPk1oF9vTeHa0g4"
+  - variable: NEXT_PUBLIC_STRIPE_PRICE_PRO_MENSUAL
+    value: "price_1SpsmnEt7E3y0JCwCVMzQRw9"
     availability:
       - BUILD
       - RUNTIME
 
-  - variable: NEXT_PUBLIC_STRIPE_PRO_PRICE_ID_ANUAL
-    value: "price_1Sdam5DaJWPk1oF9IQyia1Ui"
+  - variable: NEXT_PUBLIC_STRIPE_PRICE_PRO_ANUAL
+    value: "price_1SpspFEt7E3y0JCw0Ogbax4e"
     availability:
       - BUILD
       - RUNTIME
 
-  - variable: NEXT_PUBLIC_STRIPE_EMPRESA_PRICE_ID_MENSUAL
-    value: "price_1SdanqDaJWPk1oF94oQKfJ4c"
+  - variable: NEXT_PUBLIC_STRIPE_PRICE_EMPRESA_MENSUAL
+    value: "price_1SpssTEt7E3y0JCwfNFJFQjd"
     availability:
       - BUILD
       - RUNTIME
 
-  - variable: NEXT_PUBLIC_STRIPE_EMPRESA_PRICE_ID_ANUAL
-    value: "price_1Sdan8DaJWPk1oF9fRGdppbU"
+  - variable: NEXT_PUBLIC_STRIPE_PRICE_EMPRESA_ANUAL
+    value: "price_1SpsrDEt7E3y0JCwchVxyBzR"
+    availability:
+      - BUILD
+      - RUNTIME
+
+  - variable: NEXT_PUBLIC_STRIPE_EXTRA_SEAT_PRICE_ID
+    value: "price_1SdaoVDaJWPk1oF9xYZ1ABC2"
     availability:
       - BUILD
       - RUNTIME
@@ -93,14 +99,38 @@ env:
       - BUILD
       - RUNTIME
   
-  # Veri*Factu
+  - variable: NEXT_PUBLIC_APP_URL
+    value: "https://draiton.es"
+    availability:
+      - BUILD
+      - RUNTIME
+  
+  - variable: BASE_URL
+    value: "https://draiton.es"
+    availability:
+      - BUILD
+      - RUNTIME
+  
+  # Veri*Factu / Verifacti
   - variable: VERIFACTU_API_URL
     value: "https://api.verifacti.com"
     availability:
       - BUILD
       - RUNTIME
   
-  # Secretos (usaremos Cloud Secret Manager)
+  - variable: VERIFACTU_ENABLED
+    value: "true"
+    availability:
+      - BUILD
+      - RUNTIME
+  
+  - variable: VERIFACTU_MODE
+    value: "test"
+    availability:
+      - BUILD
+      - RUNTIME
+  
+  # Secretos (Cloud Secret Manager)
   - variable: FIREBASE_PRIVATE_KEY_ID
     secret: firebase-private-key-id
   
@@ -116,5 +146,20 @@ env:
   - variable: VERIFACTU_API_KEY
     secret: verifactu-api-key
   
+  - variable: VERIFACTI_MASTER_API_KEY
+    secret: verifacti-master-api-key
+  
   - variable: GEMINI_API_KEY
     secret: gemini-api-key
+  
+  - variable: GOOGLE_GENAI_API_KEY
+    secret: google-genai-api-key
+  
+  - variable: RESEND_API_KEY
+    secret: resend-api-key
+  
+  - variable: UPSTASH_REDIS_REST_URL
+    secret: upstash-redis-rest-url
+  
+  - variable: UPSTASH_REDIS_REST_TOKEN
+    secret: upstash-redis-rest-token

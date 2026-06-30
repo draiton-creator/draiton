@@ -51,6 +51,7 @@ export type User = {
   registered: Date;
   provider: string;
   verifactiStatus?: string;
+  verifactiSuspendedReason?: string;
 };
 
 const userFormSchema = z.object({
