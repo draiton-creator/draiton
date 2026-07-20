@@ -119,7 +119,7 @@ Acknowledge that the analysis is based SOLELY on extracted text and lacks full H
     try {
         // PASO 3: Llamamos a la IA para que analice el TEXTO
         const llmResponse = await ai.generate({
-            model: googleAI.model('gemini-2.5-flash-lite'), // Modelo estándar
+            model: googleAI.model('gemini-3.1-flash-lite'), // Modelo estándar
             prompt: prompt,
             output: { schema: AnalyzeWebsiteOutputSchema },
         });

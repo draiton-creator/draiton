@@ -67,7 +67,7 @@ const generateImageForPostFlow = ai.defineFlow(
     try {
       // PASO 1: Generar un prompt de imagen de alta calidad.
       const promptResult = await generateImagePrompt(input, {
-        model: googleAI.model('gemini-2.5-flash-lite'),
+        model: googleAI.model('gemini-3.1-flash-lite'),
       });
       const detailedPrompt = promptResult.output?.imagePrompt;
 

@@ -41,7 +41,7 @@ export const findCollectiveAgreement = ai.defineFlow(
     let searchResultsText = '';
     try {
       const searchResponse = await ai.generate({
-        model: googleAI.model('gemini-2.5-flash-lite'),
+        model: googleAI.model('gemini-3.1-flash-lite'),
         prompt: searchPrompt,
         config: {
           tools: [{ googleSearch: {} }],
@@ -72,7 +72,7 @@ export const findCollectiveAgreement = ai.defineFlow(
 
     try {
       const llmResponse = await ai.generate({
-        model: googleAI.model('gemini-2.5-flash-lite'),
+        model: googleAI.model('gemini-3.1-flash-lite'),
         prompt: formatPrompt,
         output: { schema: FindCollectiveAgreementOutputSchema },
       });

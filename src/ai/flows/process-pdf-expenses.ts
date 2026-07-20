@@ -74,7 +74,7 @@ const processPdfExpensesFlow = ai.defineFlow(
     try {
       // 1. Llamamos al prompt especificando el modelo
       const { output } = await prompt(input, {
-        model: googleAI.model('gemini-2.5-flash'), // Modelo cambiado a gemini-2.5
+        model: googleAI.model('gemini-3.5-flash'),
       });
 
       // 2. Validamos la salida con safeParse

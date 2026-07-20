@@ -140,7 +140,7 @@ const fiscalAssistantFlow = ai.defineFlow(
     // --- PASO 2: LLAMADA A LA IA (SOLO PARA EXPLICAR Y FORMATEAR) ---
     try {
       const { output } = await prompt({ ...input, calculatedResults }, { // Pasamos input original + calculatedResults
-        model: googleAI.model('gemini-2.5-flash-lite'),
+        model: googleAI.model('gemini-3.1-flash-lite'),
       });
 
       // Aplicamos robustez con safeParse

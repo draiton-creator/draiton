@@ -90,7 +90,7 @@ const extractInvoiceDataFlow = ai.defineFlow(
     try {
       // 1. Llamamos al prompt correcto y especificamos el modelo
       const { output } = await extractInvoiceDataPrompt(input, {
-        model: googleAI.model('gemini-2.5-flash-lite'),
+        model: googleAI.model('gemini-3.1-flash-lite'),
       });
 
       // 2. Validamos la salida con safeParse

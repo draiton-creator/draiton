@@ -58,7 +58,7 @@ const findGrantsAndNewsFlow = ai.defineFlow(
     let searchResultsText = '';
     try {
       const searchResponse = await ai.generate({
-        model: googleAI.model('gemini-2.5-flash-lite'), 
+        model: googleAI.model('gemini-3.1-flash-lite'), 
         prompt: searchPrompt,
         // NO pedimos JSON aquí para evitar el error 400
         // 2. CORRECCIÓN DEFINITIVA: La búsqueda se activa así, en 'config'
@@ -92,7 +92,7 @@ const findGrantsAndNewsFlow = ai.defineFlow(
 
     try {
       const llmResponse = await ai.generate({
-        model: googleAI.model('gemini-2.5-flash-lite'),
+        model: googleAI.model('gemini-3.1-flash-lite'),
         prompt: formatPrompt,
         output: { schema: FindGrantsAndNewsOutputSchema }, 
         // NO activamos tools aquí

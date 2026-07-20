@@ -61,7 +61,7 @@ const findPotentialClientsFlow = ai.defineFlow(
     let searchResultsText = '';
     try {
       const searchResponse = await ai.generate({
-        model: googleAI.model('gemini-2.5-flash-lite'),
+        model: googleAI.model('gemini-3.1-flash-lite'),
         prompt: searchPrompt,
         // NO 'output: { schema: ... }'
         // 2. CORRECCIÓN: La búsqueda se activa así, en 'config'
@@ -99,7 +99,7 @@ const findPotentialClientsFlow = ai.defineFlow(
 
     try {
       const llmResponse = await ai.generate({
-        model: googleAI.model('gemini-2.5-flash-lite'),
+        model: googleAI.model('gemini-3.1-flash-lite'),
         prompt: formatPrompt,
         output: { schema: FindPotentialClientsOutputSchema }, // SÍ pedimos JSON aquí
         // NO activamos tools aquí

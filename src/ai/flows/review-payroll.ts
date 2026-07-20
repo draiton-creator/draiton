@@ -60,7 +60,7 @@ const reviewPayrollFlow = ai.defineFlow(
 
       // 2. Llamamos al prompt con el string ya preparado
       const { output } = await prompt({ ...input, payrollDataString }, {
-        model: googleAI.model('gemini-2.5-flash'),
+        model: googleAI.model('gemini-3.5-flash'),
       });
 
       // 3. Validamos la salida con safeParse

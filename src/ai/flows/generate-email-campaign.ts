@@ -25,7 +25,7 @@ const prompt = ai.definePrompt({
   input: { schema: GenerateEmailCampaignInputSchema },
   output: { schema: GenerateEmailCampaignOutputSchema },
   // 2. CORRECCIÓN: Modelo estandarizado
-  model: googleAI.model('gemini-2.5-flash-lite'), 
+  model: googleAI.model('gemini-3.1-flash-lite'), 
   prompt: `Eres un experto en email marketing. Tu tarea es escribir un correo electrónico convincente basado en los siguientes objetivos.
 
 **Objetivo de la Campaña:** {{{campaignGoal}}}

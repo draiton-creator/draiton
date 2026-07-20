@@ -77,24 +77,37 @@ const taxAssistantFlow = ai.defineFlow(
       { role: 'user', content: userMessageContent },
     ];
 
-    try {
-      const response = await ai.generate({
-        model: googleAI.model('gemini-2.5-flash'),
-        messages: history,
-      });
+    const models = ['gemini-3.5-flash', 'gemini-3.1-flash-lite'];
+    let lastError: unknown = null;
 
-      const text = response.text;
+    for (const modelName of models) {
+      try {
+        const response = await ai.generate({
+          model: googleAI.model(modelName),
+          messages: history,
+        });
 
-      if (text === undefined || text === '') {
-        console.error('La respuesta de la IA vino vacía.');
-        throw new Error('El asistente de IA fiscal no pudo generar una respuesta esta vez.');
+        const text = response.text;
+
+        if (text === undefined || text === '') {
+          console.error('La respuesta de la IA vino vacía.');
+          throw new Error('El asistente de IA fiscal no pudo generar una respuesta esta vez.');
+        }
+        return { response: text };
+
+      } catch (error) {
+        lastError = error;
+        const errMsg = error instanceof Error ? error.message : String(error);
+        console.error(`Error en taxAssistantFlow con ${modelName}:`, errMsg);
+        if (errMsg.includes('503') || errMsg.includes('502') || errMsg.includes('500')) {
+          console.log(`Intentando con modelo fallback...`);
+          continue;
+        }
+        throw new Error(`No se pudo obtener respuesta del asistente fiscal. Error: ${errMsg}`);
       }
-      return { response: text };
-
-    } catch (error) {
-      console.error(`Error en taxAssistantFlow:`, error);
-      const message = error instanceof Error ? error.message : String(error);
-      throw new Error(`No se pudo obtener respuesta del asistente fiscal. Error: ${message}`);
     }
+
+    const message = lastError instanceof Error ? lastError.message : String(lastError);
+    throw new Error(`No se pudo obtener respuesta del asistente fiscal. Error: ${message}`);
   }
 );
